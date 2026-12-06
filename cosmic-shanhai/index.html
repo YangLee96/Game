@@ -138,6 +138,29 @@
   .end-stats div { padding: 8px; background: #0d0b26; box-shadow: inset 0 0 0 2px var(--line); font-size: 11px; color: var(--muted); }
   .end-stats b { display: block; font: 900 18px var(--mono); color: var(--yellow); }
   .row-btns { display: flex; justify-content: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  /* 符箓 */
+  .fu-grid { display: grid; grid-template-columns: repeat(3, 230px); gap: 18px; justify-content: center; margin-top: 18px; }
+  .fu { position: relative; border: 0; cursor: pointer; padding: 16px 14px 14px; text-align: center; color: #5b1a0a;
+    background: linear-gradient(180deg, #fbeeb0, #ecc964); box-shadow: inset 0 0 0 3px #b91c1c, inset 0 0 0 7px #fbeeb0, inset 0 0 0 9px #b91c1c, 6px 8px 0 rgba(0,0,0,0.45);
+    display: flex; flex-direction: column; align-items: center; gap: 6px; transition: transform 0.12s; }
+  .fu:hover { transform: translateY(-8px) rotate(-1deg); }
+  .fu.rare { box-shadow: inset 0 0 0 3px #7c3aed, inset 0 0 0 7px #fbeeb0, inset 0 0 0 9px #7c3aed, 0 0 22px rgba(255, 46, 136, 0.55), 6px 8px 0 rgba(0,0,0,0.45); }
+  .fu .rar { position: absolute; top: 12px; right: 14px; font: 900 11px var(--cn); color: #fff; background: #b91c1c; padding: 1px 6px; }
+  .fu.rare .rar { background: #7c3aed; }
+  .fu .gl { width: 74px; height: 74px; display: grid; place-items: center; font: 900 50px "Kaiti SC", "STKaiti", "KaiTi", serif; color: #fff; background: #b91c1c; box-shadow: 0 0 0 3px #7f1d1d; transform: rotate(-4deg); }
+  .fu.rare .gl { background: #7c3aed; box-shadow: 0 0 0 3px #4c1d95; }
+  .fu h3 { font-size: 17px; color: #7f1d1d; margin-top: 4px; }
+  .fu p { font-size: 13px; line-height: 1.55; font-weight: 800; color: #5b1a0a; min-height: 40px; }
+  .fu .own { font: 900 11px var(--mono); color: #92400e; }
+  #fu-bar { position: absolute; left: 12px; top: 224px; display: flex; flex-direction: column; gap: 5px; pointer-events: auto; }
+  #fu-bar i { position: relative; display: grid; place-items: center; width: 30px; height: 34px; font: 900 17px "Kaiti SC", "STKaiti", "KaiTi", serif; font-style: normal; color: #fff;
+    background: #b91c1c; box-shadow: 0 0 0 2px #fbeeb0, 0 0 0 4px #7f1d1d; cursor: help; }
+  #fu-bar i.rare { background: #7c3aed; box-shadow: 0 0 0 2px #fbeeb0, 0 0 0 4px #4c1d95; }
+  #fu-bar i b { position: absolute; right: -6px; bottom: -6px; font: 900 10px var(--mono); color: #111; background: var(--yellow); padding: 0 3px; }
+  #fu-tip { position: absolute; left: 52px; top: 0; width: 220px; padding: 7px 9px; font-size: 12px; line-height: 1.5; color: var(--text); pointer-events: none; }
+  .rot-btns { display: flex; gap: 4px; margin-left: auto; }
+  .rot-btns .btn { padding: 4px 8px; font-size: 14px; }
+
   #rotate-tip { position: fixed; inset: 0; z-index: 99; display: none; align-items: center; justify-content: center; text-align: center; background: #07061a; color: var(--yellow); font: 900 18px var(--cn); padding: 20px; }
   @media (orientation: portrait) and (max-width: 700px) { #rotate-tip { display: flex; } }
 </style>
@@ -170,11 +193,14 @@
         </div>
       </div>
       <div id="banner" class="panel px hidden"></div>
+      <div id="fu-bar"></div>
+      <div id="fu-tip" class="panel px hidden"></div>
       <div class="hud-bottom">
         <div class="dock panel px" id="dock"></div>
         <div class="side">
           <div class="insp panel px hidden" id="insp">
-            <div class="insp-h"><span class="el" id="insp-el">金</span><span id="insp-name">后羿神弓 Lv.1</span></div>
+            <div class="insp-h"><span class="el" id="insp-el">金</span><span id="insp-name">后羿神弓 Lv.1</span>
+              <span class="rot-btns"><button class="btn px" id="btn-rot-l" title="逆时针转动这一圈星轨（Z）">⟲</button><button class="btn px" id="btn-rot-r" title="顺时针转动这一圈星轨（C）">⟳</button></span></div>
             <div class="insp-l" id="insp-rel"></div>
             <div class="insp-l" id="insp-stat"></div>
             <div class="insp-btns">
@@ -218,7 +244,7 @@
           </div>
         </div>
         <div class="title-foot">
-          <div class="keys"><span><kbd>1-6</kbd>建塔</span><span><kbd>按住空白</kbd>灵力弹</span><span><kbd>Q</kbd>天火陨星</span><span><kbd>W</kbd>补天结界</span><span><kbd>Space</kbd>暂停</span></div>
+          <div class="keys"><span><kbd>1-6</kbd>建塔</span><span><kbd>按住空白</kbd>灵力弹</span><span><kbd>Q</kbd>天火陨星</span><span><kbd>W</kbd>补天结界</span><span><kbd>拖动星轨</kbd>/<kbd>滚轮</kbd>旋转整圈</span><span><kbd>Space</kbd>暂停</span></div>
           <span id="title-best"></span>
           <button class="btn gold big px" id="btn-launch">进驻星轨 ▶</button>
         </div>
@@ -240,6 +266,17 @@
         <h2 style="font-size:28px;color:var(--green);margin-top:4px;">七玉齐聚 · 应龙现世</h2>
         <p class="sub">应龙愿为你实现一个愿望，选择后立即生效：</p>
         <div class="wish-grid" id="wish-grid"></div>
+      </div>
+    </div>
+
+    <!-- 符箓三选一 -->
+    <div id="m-fu" class="modal hidden">
+      <div class="card panel px" style="width:820px;text-align:center;">
+        <div class="kicker" style="color:var(--yellow);">TALISMAN</div>
+        <h2 style="font-size:26px;color:var(--yellow);margin-top:4px;" id="fu-title">选一张符箓</h2>
+        <p class="sub" id="fu-sub">符箓效果持续到本星域结束，可以叠加。</p>
+        <div class="fu-grid" id="fu-grid"></div>
+        <div class="row-btns"><button class="btn px" id="btn-fu-skip">不要符箓，换 80 星尘</button></div>
       </div>
     </div>
 
@@ -287,7 +324,10 @@ const RINGS = [
   { r: 198, angles: [-135, -45, 45, 135] },
   { r: 268, angles: [-90, -18, 54, 126, 198] }
 ];
-const ringRot = [0, 0, 0]; // 第二阶段：轨道旋转
+const ringRot = [0, 0, 0];     // 当前角度
+const ringTarget = [0, 0, 0];  // 目标角度（拖动 / 滚轮 / 按键设置，按最大转速追上）
+const ROT_SPEED = 2.2;         // 弧度 / 秒
+const ROT_STEP = 15 * D2R;
 
 const PLANETS = [
   { id: 'buzhou', name: '不周山', elem: 'water', boss: 0, bossName: '相柳', bossSkill: '九首寒息', trait: '水行星域 · 新手试炼',
@@ -326,6 +366,32 @@ const ENEMIES = {
   pixiu:    { name: '貔貅宝船', elem: null,  hp: 260, spd: 66, r: 18, dust: 90, coreDmg: 0, carrier: true }
 };
 const WAVE_POOL = { 1: ['ershu', 'jingwei'], 2: ['ershu', 'jingwei', 'wenyao', 'jiuwei'], 3: ['ershu', 'jingwei', 'wenyao', 'jiuwei', 'xingtian'], 4: ['ershu', 'jingwei', 'wenyao', 'jiuwei', 'xingtian'] };
+
+// 符箓：每波守住后三选一，效果持续到本星域结束
+const FU = [
+  { id: 'jin',   gl: '金', el: 'metal', name: '庚金破甲符', rar: 1, max: 2, desc: '金属性炮台伤害 +30%', fn: b => { b.elemDmg.metal += 0.3; } },
+  { id: 'mu',    gl: '木', el: 'wood',  name: '乙木蔓生符', rar: 1, max: 2, desc: '建木缠根范围 +30%，减速再强 15%', fn: b => { b.elemDmg.wood += 0.1; b.rootR += 0.3; b.rootSlow += 0.15; } },
+  { id: 'shui',  gl: '雷', el: 'water', name: '癸水连雷符', rar: 1, max: 2, desc: '雷泽神鼓的雷链多跳 2 次', fn: b => { b.chainExtra += 2; } },
+  { id: 'huo',   gl: '燎', el: 'fire',  name: '丙火燎原符', rar: 1, max: 2, desc: '灼烧伤害 ×2，持续多 1.5 秒', fn: b => { b.burnMult *= 2; b.burnDur += 1.5; } },
+  { id: 'tu',    gl: '震', el: 'earth', name: '戊土地动符', rar: 1, max: 2, desc: '息壤石灵震地范围 +25，击退 ×2', fn: b => { b.slamR += 25; b.slamPush *= 2; } },
+  { id: 'ke',    gl: '克', name: '五行相克符', rar: 2, max: 1, desc: '克制伤害由 ×2 提升到 ×2.6', fn: b => { b.keMult = 2.6; } },
+  { id: 'sheng', gl: '生', name: '生生不息符', rar: 2, max: 1, desc: '相生加成由 +25% 提升到 +50%', fn: b => { b.shengBonus = 0.5; } },
+  { id: 'liu',   gl: '转', name: '星轨流转符', rar: 2, max: 1, desc: '星轨转动时，那一圈炮台攻速 +40%；转速 ×1.5', fn: b => { b.flowSpd = 0.4; b.rotSpd *= 1.5; } },
+  { id: 'yuan',  gl: '远', name: '百步穿杨符', rar: 1, max: 2, desc: '所有炮台射程 +12%', fn: b => { b.rangeMult += 0.12; } },
+  { id: 'ji',    gl: '疾', name: '疾风符', rar: 1, max: 3, desc: '所有炮台攻速 +12%', fn: b => { b.atkSpd += 0.12; } },
+  { id: 'bao',   gl: '宝', name: '聚宝符', rar: 1, max: 2, desc: '立即获得 200 星尘，之后每波清场多 40', fn: b => { dust += 200; b.waveBonus += 40; } },
+  { id: 'chun',  gl: '春', name: '回春符', rar: 1, max: 2, desc: '核心上限 +150，并回复 300', fn: () => { maxCoreHp += 150; coreHp = Math.min(maxCoreHp, coreHp + 300); } },
+  { id: 'ling',  gl: '灵', name: '灵力符', rar: 1, max: 2, desc: '灵力弹伤害 +60%，灵力回复 +50%', fn: b => { b.kiDmg += 0.6; b.kiRegen += 0.5; } },
+  { id: 'tian',  gl: '陨', name: '天火符', rar: 2, max: 1, desc: '天火陨星冷却 -40%，伤害 +30%', fn: b => { b.qCd *= 0.6; b.qDmg += 0.3; } },
+  { id: 'bu',    gl: '补', name: '补天符', rar: 1, max: 2, desc: '补天结界护盾 +120，冷却 -25%', fn: b => { b.wShield += 120; b.wCd *= 0.75; } },
+  { id: 'luo',   gl: '洛', name: '洛书符', rar: 2, max: 1, desc: '洛书灵龟的加速效果翻倍，产星尘 +50%', fn: b => { b.turtleMult = 2; b.turtleDust = 1.5; } },
+  { id: 'jian',  gl: '俭', name: '节俭符', rar: 1, max: 1, desc: '建造与升级费用 -15%', fn: b => { b.costMult = 0.85; } }
+];
+const freshBuffs = () => ({
+  elemDmg: { metal: 0, wood: 0, water: 0, fire: 0, earth: 0 }, rootR: 0, rootSlow: 0, chainExtra: 0, burnMult: 1, burnDur: 0,
+  slamR: 0, slamPush: 1, keMult: 2, shengBonus: 0.25, flowSpd: 0, rotSpd: 1, rangeMult: 1, atkSpd: 1, waveBonus: 0,
+  kiDmg: 1, kiRegen: 1, qCd: 1, qDmg: 1, wShield: 0, wCd: 1, turtleMult: 1, turtleDust: 1, costMult: 1
+});
 
 // ==================== 2. 音效与五声 BGM ====================
 const sfx = {
@@ -404,6 +470,10 @@ let selType = null, selSlot = -1, hoverSlot = -1, hoverType = null, aimQ = false
 let qCd = 0, wCd = 0;
 let slots = [], enemies = [], bullets = [], fx = [], particles = [], floats = [], orbs = [], meteors = [];
 let shakeT = 0, shakeMag = 0, flashT = 0, flashCol = '#fff', vignetteT = 0, bossDeathT = 0;
+let buffs = freshBuffs(), owned = {}, fuOffer = [];
+let dragRing = -1, dragA0 = 0, dragBase = 0, hoverRing = -1, rotHintShown = false;
+const costOf = (i) => Math.round(TOWERS[i].cost * buffs.costMult);
+const ringMoving = (ri) => Math.abs(ringTarget[ri] - ringRot[ri]) > 0.01;
 let bgCanvas = null, twinkles = [], planetTex = null, planetPal = null;
 const mouse = { x: W / 2, y: H / 2, down: false, fireCd: 0 };
 let bannerT = 0;
@@ -533,15 +603,16 @@ function towerStat(t) {
     const nt = n.tower; if (!nt || nt.stun > 0) return;
     const nd = TOWERS[nt.type];
     if (nd.elem && def.elem && SHENG[nd.elem] === def.elem) shengFrom = nd.elem;
-    if (nd.kind === 'support') turtle = Math.max(turtle, 1.3 + (nt.lv - 1) * 0.15);
+    if (nd.kind === 'support') turtle = Math.max(turtle, 1 + (0.3 + (nt.lv - 1) * 0.15) * buffs.turtleMult);
   });
   const lvMult = 1 + (t.lv - 1) * 0.55;
-  const dmg = Math.round(def.dmg * lvMult * (blessed ? 1.35 : 1) * (shengFrom ? 1.25 : 1));
-  const spd = (blessed ? 1.3 : 1) * (1 + (t.lv - 1) * 0.12) * turtle;
+  const dmg = Math.round(def.dmg * lvMult * (blessed ? 1.35 : 1) * (shengFrom ? 1 + buffs.shengBonus : 1) * (1 + (def.elem ? buffs.elemDmg[def.elem] : 0)));
+  const flow = buffs.flowSpd && ringMoving(slot.ring) ? 1 + buffs.flowSpd : 1;
+  const spd = (blessed ? 1.3 : 1) * (1 + (t.lv - 1) * 0.12) * turtle * buffs.atkSpd * flow;
   return {
     dmg, cd: def.cd / spd, shengFrom, turtle,
-    range: Math.round(def.range * P().rangeMult * (1 + (t.lv - 1) * 0.1)),
-    upCost: Math.round(def.cost * (t.lv === 1 ? 0.9 : 1.45)),
+    range: Math.round(def.range * P().rangeMult * buffs.rangeMult * (1 + (t.lv - 1) * 0.1) + (def.kind === 'slam' ? buffs.slamR : 0)),
+    upCost: Math.round(def.cost * buffs.costMult * (t.lv === 1 ? 0.9 : 1.45)),
     slot
   };
 }
@@ -556,12 +627,13 @@ function startPlanet(idx) {
   enemies = []; bullets = []; fx = []; particles = []; floats = []; orbs = []; meteors = [];
   qCd = 0; wCd = 0; kills = 0; runScore = 0; blessed = false; bossDeathT = 0; slowmoT = 0; timeScale = 1;
   selType = null; selSlot = -1; aimQ = false;
-  ringRot[0] = ringRot[1] = ringRot[2] = 0;
+  ringRot[0] = ringRot[1] = ringRot[2] = 0; ringTarget[0] = ringTarget[1] = ringTarget[2] = 0; dragRing = -1;
+  buffs = freshBuffs(); owned = {}; renderFuBar(); buildDock();
   buildSlots();
   bgCanvas = buildBackground(p, idx);
   planetTex = buildPlanetTex(idx);
   planetPal = p.tex.map(hexRgb);
-  ['m-title', 'm-map', 'm-pause', 'm-end', 'm-wish'].forEach(id => $(id).classList.add('hidden'));
+  ['m-title', 'm-map', 'm-pause', 'm-end', 'm-wish', 'm-fu'].forEach(id => $(id).classList.add('hidden'));
   $('hud').classList.remove('hidden');
   gameState = 'PLAYING';
   refreshInspector();
@@ -571,6 +643,7 @@ function startPlanet(idx) {
     banner(`本星域异兽多属【${ELEM[p.elem].zh}】· ${ELEM[counter].zh}克${ELEM[p.elem].zh}：多建【${tw.name}】`, 5);
   }
   sfx.startBgm();
+  if (!rotHintShown) { rotHintShown = true; setTimeout(() => { if (gameState === 'PLAYING') banner('提示：拖动星轨或滚动滚轮，可以整圈旋转炮台；转动后相邻关系也会变', 5); }, 5200); }
 }
 
 function waveList(w) {
@@ -586,7 +659,7 @@ function waveList(w) {
   const sum = weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < n; i++) {
     let x = Math.random() * sum, k = 0;
-    while (x > weights[k]) { x -= weights[k]; k++; }
+    while (k < weights.length - 1 && x > weights[k]) { x -= weights[k]; k++; }
     list.push(pool[k]);
   }
   if (w === 2 || w === 4) list.splice(Math.floor(n / 2), 0, 'pixiu');
@@ -624,9 +697,10 @@ const curElem = (e) => (e.isBoss && P().elem === 'all') ? ORDER[Math.floor(world
 function build(slotIdx, type) {
   const s = slots[slotIdx], def = TOWERS[type];
   if (!s || s.tower) return false;
-  if (dust < def.cost) { banner(`星尘不足：需要 ${def.cost}`, 1.6); return false; }
-  dust -= def.cost;
-  s.tower = { type, slot: slotIdx, lv: 1, cd: 0.25, stun: 0, spent: def.cost, kills: 0, aim: s.base + ringRot[s.ring], kick: 0 };
+  const cost = costOf(type);
+  if (dust < cost) { banner(`星尘不足：需要 ${cost}`, 1.6); return false; }
+  dust -= cost;
+  s.tower = { type, slot: slotIdx, lv: 1, cd: 0.25, stun: 0, spent: cost, kills: 0, aim: s.base + ringRot[s.ring], kick: 0 };
   sfx.build();
   burst(s.x, s.y - 10, [def.elem ? ELEM[def.elem].c : '#5eead4', '#ffffff'], 14, 120, 4);
   ring(s.x, s.y, 6, 40, def.elem ? ELEM[def.elem].c : '#5eead4', 0.3);
@@ -681,16 +755,66 @@ function showWish() {
   $('m-wish').classList.remove('hidden');
 }
 
+// ==================== 8b. 符箓 ====================
+function offerTalisman() {
+  const p = P();
+  const pool = FU.filter(f => (owned[f.id] || 0) < f.max);
+  const weightOf = (f) => (f.rar === 2 ? 1.2 : 3) * (f.el && p.elem !== 'all' && f.el === KE_BY[p.elem] ? 2.2 : 1);
+  fuOffer = [];
+  while (fuOffer.length < 3 && pool.length) {
+    const sum = pool.reduce((a, f) => a + weightOf(f), 0);
+    let x = Math.random() * sum, k = 0;
+    while (k < pool.length - 1 && x > weightOf(pool[k])) { x -= weightOf(pool[k]); k++; }
+    fuOffer.push(pool.splice(Math.min(k, pool.length - 1), 1)[0]);
+  }
+  if (!fuOffer.length) return;
+  gameState = 'TALISMAN';
+  $('fu-title').textContent = `第 ${wave} 波守住了 · 选一张符箓`;
+  $('fu-grid').innerHTML = fuOffer.map((f, i) => `
+    <button class="fu ${f.rar === 2 ? 'rare' : ''}" data-i="${i}">
+      <span class="rar">${f.rar === 2 ? '稀有' : '常见'}</span>
+      <span class="gl">${f.gl}</span>
+      <h3>${f.name}</h3>
+      <p>${f.desc}</p>
+      <span class="own">${owned[f.id] ? `已有 ${owned[f.id]} / ${f.max}` : f.el ? `${ELEM[f.el].zh}行` : '通用'}</span>
+    </button>`).join('');
+  $('fu-grid').querySelectorAll('.fu').forEach(el => el.onclick = () => {
+    const f = fuOffer[Number(el.dataset.i)];
+    owned[f.id] = (owned[f.id] || 0) + 1;
+    f.fn(buffs);
+    sfx.jade();
+    closeTalisman();
+    banner(`📜 ${f.name}：${f.desc}`, 3);
+    if (f.id === 'jian') buildDock();
+  });
+  $('m-fu').classList.remove('hidden');
+  sfx.tone(392, 523, 0.2, 'triangle', 0.04);
+}
+function closeTalisman() {
+  $('m-fu').classList.add('hidden');
+  gameState = 'PLAYING';
+  renderFuBar();
+}
+function renderFuBar() {
+  const bar = $('fu-bar');
+  bar.innerHTML = FU.filter(f => owned[f.id]).map(f => `<i class="px ${f.rar === 2 ? 'rare' : ''}" data-id="${f.id}">${f.gl}${owned[f.id] > 1 ? `<b>×${owned[f.id]}</b>` : ''}</i>`).join('');
+  bar.querySelectorAll('i').forEach(el => {
+    const f = FU.find(x => x.id === el.dataset.id);
+    el.onpointerenter = () => { const tip = $('fu-tip'); tip.innerHTML = `<b style="color:var(--yellow)">${f.name}</b><br>${f.desc}`; tip.style.top = `${el.offsetTop + 224}px`; tip.classList.remove('hidden'); };
+    el.onpointerleave = () => $('fu-tip').classList.add('hidden');
+  });
+}
+
 // ==================== 9. 主动技能 ====================
 function castMeteor(x, y) {
   if (qCd > 0) return;
-  qCd = 18; aimQ = false;
+  qCd = 18 * buffs.qCd; aimQ = false;
   meteors.push({ x, y, t: 1.1, max: 1.1 });
   sfx.tone(900, 120, 1.1, 'sawtooth', 0.025);
 }
 function castBarrier() {
   if (wCd > 0 || gameState !== 'PLAYING') return;
-  wCd = 14; coreShield = Math.min(400, coreShield + 180); coreShieldTimer = 6;
+  wCd = 14 * buffs.wCd; coreShield = Math.min(400 + buffs.wShield, coreShield + 180 + buffs.wShield); coreShieldTimer = 6;
   sfx.tone(523, 1046, 0.4, 'triangle', 0.05);
   ORDER.forEach((el, k) => ring(CX, CY, CORE_R, 300 + k * 12, ELEM[el].c, 0.45 + k * 0.05, 4));
   shake(4, 0.25);
@@ -704,8 +828,8 @@ function castBarrier() {
 // ==================== 10. 伤害与击杀 ====================
 function damage(e, raw, src = {}) {
   if (e.hp <= 0) return;
-  const m = src.elem ? elemMult(src.elem, curElem(e)) : 1;
-  const dmg = Math.max(1, Math.round(raw * m));
+  let m = src.elem ? elemMult(src.elem, curElem(e)) : 1;
+  const dmg = Math.max(1, Math.round(raw * (m === 2 ? buffs.keMult : m)));
   e.hp -= dmg; e.hit = 0.09;
   if (m === 2) {
     addFloat(e.x + rand(-6, 6), e.y - e.r - 12, `${dmg}`, ELEM[src.elem].c, 16, '克');
@@ -786,7 +910,7 @@ function pickTarget(s, def, st) {
 }
 function towerFire(s, t, def, st) {
   if (def.kind === 'support') {
-    t.cd = st.cd; const inc = 12 + t.lv * 8; dust += inc;
+    t.cd = st.cd; const inc = Math.round((12 + t.lv * 8) * buffs.turtleDust); dust += inc;
     addFloat(s.x, s.y - 40, `+${inc}`, '#5eead4', 12); embers(s.x, s.y - 20, '#fef08a', 5); t.kick = 1;
     return;
   }
@@ -799,7 +923,7 @@ function towerFire(s, t, def, st) {
     enemies.forEach(e => {
       if (e.dead || Math.hypot(e.x - s.x, e.y - s.y) > st.range) return;
       damage(e, st.dmg, { elem: def.elem, tower: t });
-      if (!e.carrier) e.dist = Math.min(460, e.dist + (e.isBoss ? 6 : 22));
+      if (!e.carrier) e.dist = Math.min(460, e.dist + (e.isBoss ? 6 : 22) * buffs.slamPush);
     });
     return;
   }
@@ -817,7 +941,7 @@ function towerFire(s, t, def, st) {
     bullets.push({ kind: 'arrow', x: s.x, y: s.y - 15, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: (st.range + 60) / sp, dmg: st.dmg, elem: def.elem, tower: t, hitSet: new Set(), lv: t.lv });
     sfx.arrow();
   } else if (def.kind === 'chain') {
-    const max = 2 + t.lv, hitSet = new Set([target]);
+    const max = 2 + t.lv + buffs.chainExtra, hitSet = new Set([target]);
     let prev = { x: s.x, y: s.y - 18 }, cur = target;
     for (let c = 0; c < max && cur; c++) {
       fx.push({ kind: 'bolt', pts: boltPts(prev.x, prev.y, cur.x, cur.y), c: '#7dd3fc', life: 0.16, max: 0.16 });
@@ -829,12 +953,12 @@ function towerFire(s, t, def, st) {
     }
     sfx.drum();
   } else if (def.kind === 'roots') {
-    const R = 66 + t.lv * 8;
+    const R = (66 + t.lv * 8) * (1 + buffs.rootR);
     fx.push({ kind: 'roots', x: target.x, y: target.y, R, life: 0.55, max: 0.55, seed: Math.random() * 99 });
     enemies.forEach(e => {
       if (e.dead || Math.hypot(e.x - target.x, e.y - target.y) > R + e.r) return;
       damage(e, st.dmg, { elem: def.elem, tower: t });
-      if (!e.isBoss || Math.random() < 0.5) { e.slow = Math.max(e.slow, 0.38 + t.lv * 0.08); e.slowT = 1.6; }
+      if (!e.isBoss || Math.random() < 0.5) { e.slow = Math.min(0.85, Math.max(e.slow, 0.38 + t.lv * 0.08 + buffs.rootSlow)); e.slowT = 1.6; }
     });
     sfx.roots();
   } else if (def.kind === 'mortar') {
@@ -861,7 +985,19 @@ function update(dt) {
   if (qCd > 0) qCd = Math.max(0, qCd - sDt);
   if (wCd > 0) wCd = Math.max(0, wCd - sDt);
   if (coreShieldTimer > 0) { coreShieldTimer -= sDt; if (coreShieldTimer <= 0) coreShield = Math.max(0, coreShield - 120); }
-  ki = Math.min(maxKi, ki + 22 * sDt);
+  ki = Math.min(maxKi, ki + 22 * buffs.kiRegen * sDt);
+
+  // 星轨旋转：按最大转速追向目标角
+  let moved = false;
+  for (let ri = 0; ri < 3; ri++) {
+    const diff = ringTarget[ri] - ringRot[ri];
+    if (Math.abs(diff) > 0.0005) {
+      const stepMax = ROT_SPEED * buffs.rotSpd * sDt;
+      ringRot[ri] += Math.max(-stepMax, Math.min(stepMax, diff));
+      moved = true;
+    }
+  }
+  if (moved) placeSlots();
 
   // 手动灵力弹
   if (mouse.fireCd > 0) mouse.fireCd -= dt;
@@ -870,7 +1006,7 @@ function update(dt) {
     if (md > CORE_R + 10) {
       ki -= 8; mouse.fireCd = 0.16;
       const a = Math.atan2(mouse.y - CY, mouse.x - CX);
-      bullets.push({ kind: 'ki', x: CX + Math.cos(a) * (CORE_R + 8), y: CY + Math.sin(a) * (CORE_R + 8), vx: Math.cos(a) * 680, vy: Math.sin(a) * 680, life: 1.1, dmg: 22 + planetIdx * 6 });
+      bullets.push({ kind: 'ki', x: CX + Math.cos(a) * (CORE_R + 8), y: CY + Math.sin(a) * (CORE_R + 8), vx: Math.cos(a) * 680, vy: Math.sin(a) * 680, life: 1.1, dmg: (22 + planetIdx * 6) * buffs.kiDmg });
       sfx.shot();
     }
   }
@@ -882,10 +1018,11 @@ function update(dt) {
     if (spawnTimer <= 0) { const k = spawnQueue.shift(); spawn(k); spawnTimer = k === 'BOSS' ? 0.5 : 0.72; }
   } else if (waveActive && !spawnQueue.length && !enemies.length && wave < 5) {
     waveActive = false;
-    const bonus = 60 + wave * 15; dust += bonus;
+    const bonus = 60 + wave * 15 + buffs.waveBonus; dust += bonus;
     if (!waveCoreHit && wave === 3) grantJade('第 3 波无伤');
     else banner(`第 ${wave} 波守住了！+${bonus} 星尘`, 2.4);
     waveCountdown = 6.5;
+    offerTalisman();
   }
 
   // 炮台
@@ -907,7 +1044,7 @@ function update(dt) {
       sfx.boom(); shake(11, 0.45); flashT = 0.12; flashCol = '#fed7aa';
       ring(m.x, m.y, 20, 200, '#fb923c', 0.45, 6); ring(m.x, m.y, 10, 140, '#fde047', 0.35, 4);
       burst(m.x, m.y, ['#fb923c', '#fde047', '#7c2d12', '#ffffff'], 40, 340, 6, 0.8);
-      enemies.forEach(e => { if (!e.dead && Math.hypot(e.x - m.x, e.y - m.y) <= 200) damage(e, 460 + planetIdx * 120, { type: 'pure' }); });
+      enemies.forEach(e => { if (!e.dead && Math.hypot(e.x - m.x, e.y - m.y) <= 200) damage(e, (460 + planetIdx * 120) * buffs.qDmg, { type: 'pure' }); });
       orbs.forEach(o => { if (Math.hypot(o.x - m.x, o.y - m.y) <= 200) o.hp -= 500; });
       meteors.splice(i, 1);
     }
@@ -933,7 +1070,7 @@ function update(dt) {
     if (e.burn > 0) {
       e.burn -= sDt; e.burnTick -= sDt;
       if (Math.random() < 0.3) embers(e.x, e.y - 4, '#fb923c', 1);
-      if (e.burnTick <= 0) { e.burnTick = 0.5; damage(e, 14 + planetIdx * 4, { type: 'pure' }); if (e.dead) continue; }
+      if (e.burnTick <= 0) { e.burnTick = 0.5; damage(e, (14 + planetIdx * 4) * buffs.burnMult, { type: 'pure' }); if (e.dead) continue; }
     }
     const px = e.x;
     if (e.carrier) {
@@ -973,7 +1110,7 @@ function update(dt) {
       if (Math.random() < 0.7) embers(b.x, b.y - b.h, '#fb923c', 1);
       if (k >= 1) {
         ring(b.x, b.y, 8, b.splash, '#fb923c', 0.3, 4); burst(b.x, b.y, ['#fb923c', '#fde047', '#7c2d12'], 14, 180, 4, 0.45); shake(2, 0.1);
-        enemies.forEach(e => { if (!e.dead && Math.hypot(e.x - b.x, e.y - b.y) <= b.splash + e.r) { e.burn = 2.5; damage(e, b.dmg, { elem: b.elem, tower: b.tower }); } });
+        enemies.forEach(e => { if (!e.dead && Math.hypot(e.x - b.x, e.y - b.y) <= b.splash + e.r) { e.burn = 2.5 + buffs.burnDur; damage(e, b.dmg, { elem: b.elem, tower: b.tower }); } });
         bullets.splice(i, 1);
       }
       continue;
@@ -1058,6 +1195,15 @@ function render() {
 
   // 星轨
   RINGS.forEach((rg, ri) => {
+    const active = dragRing === ri || ringMoving(ri), hov = hoverRing === ri && dragRing < 0;
+    if (active || hov) {
+      ctx.strokeStyle = active ? 'rgba(34,227,255,0.55)' : 'rgba(34,227,255,0.3)'; ctx.lineWidth = active ? 10 : 6;
+      ctx.beginPath(); ctx.arc(CX, CY, rg.r, 0, Math.PI * 2); ctx.stroke();
+      if (hov && !active) {
+        ctx.fillStyle = 'rgba(34,227,255,0.85)'; ctx.font = '900 12px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('⟲ 拖动旋转 ⟳', CX, CY - rg.r - 10);
+      }
+    }
     ctx.strokeStyle = blessed ? 'rgba(255,210,63,0.28)' : 'rgba(150,160,255,0.16)'; ctx.lineWidth = 2;
     ctx.setLineDash([6, 10]); ctx.beginPath(); ctx.arc(CX, CY, rg.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     for (let k = 0; k < 12; k++) {
@@ -1105,7 +1251,7 @@ function render() {
   slots.forEach((s, i) => {
     const t = s.tower, sel = selSlot === i, hov = hoverSlot === i;
     if (sel && t) { ctx.strokeStyle = 'rgba(255,210,63,0.45)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(s.x, s.y, towerStat(t).range, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-    if (!t && hov && selType !== null) { ctx.strokeStyle = 'rgba(255,210,63,0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, TOWERS[selType].range * p.rangeMult, 0, Math.PI * 2); ctx.stroke(); }
+    if (!t && hov && selType !== null) { ctx.strokeStyle = 'rgba(255,210,63,0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, TOWERS[selType].range * p.rangeMult * buffs.rangeMult, 0, Math.PI * 2); ctx.stroke(); }
     ctx.save(); ctx.translate(Math.round(s.x), Math.round(s.y)); ctx.scale(2, 2);
     const def = t ? TOWERS[t.type] : null;
     S.drawPedestal(ctx, { empty: !t, hover: hov || (sel && !t), selected: sel, color: def ? (def.elem ? ELEM[def.elem].c : '#5eead4') : null });
@@ -1328,7 +1474,7 @@ function buildDock() {
       <span class="key">${t.key}</span>
       <canvas width="40" height="40"></canvas>
       <span class="nm">${t.name}</span>
-      <span class="meta"><span class="el ${t.elem || 'none'}">${t.elem ? ELEM[t.elem].zh : '中'}</span>${t.cost}</span>
+      <span class="meta"><span class="el ${t.elem || 'none'}">${t.elem ? ELEM[t.elem].zh : '中'}</span>${costOf(i)}</span>
     </button>`).join('');
   dock.querySelectorAll('.tc').forEach(btn => {
     const i = Number(btn.dataset.i), c = btn.querySelector('canvas'), g = c.getContext('2d');
@@ -1364,7 +1510,7 @@ function syncHUD() {
   const jk = `j${jades}`;
   if (txtCache.jade !== jk) { txtCache.jade = jk; $('jade-rack').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="jade px ${i < jades ? 'got' : ''}"></i>`).join(''); }
   $('btn-dragon').classList.toggle('hidden', jades < 7); $('btn-dragon').classList.toggle('ready', jades >= 7);
-  document.querySelectorAll('.tc').forEach((b, i) => { b.classList.toggle('sel', selType === i); b.classList.toggle('poor', dust < TOWERS[i].cost); });
+  document.querySelectorAll('.tc').forEach((b, i) => { b.classList.toggle('sel', selType === i); b.classList.toggle('poor', dust < costOf(i)); });
   const s = slots[selSlot];
   if (s && s.tower) {
     const t = s.tower, def = TOWERS[t.type], st = towerStat(t);
@@ -1380,8 +1526,8 @@ function syncHUD() {
     if (t.lv >= 3) { setText('btn-up', '已满级'); up.disabled = true; } else { setText('btn-up', `升级 ${st.upCost}`); up.disabled = dust < st.upCost; }
     setText('btn-sell', `回收 +${Math.round(t.spent * 0.75)}`);
   }
-  $('cd-q').style.height = `${(qCd / 18) * 100}%`; setText('sub-q', aimQ ? '点选落点' : qCd > 0 ? `${Math.ceil(qCd)}s` : '就绪'); $('btn-q').classList.toggle('aim', aimQ);
-  $('cd-w').style.height = `${(wCd / 14) * 100}%`; setText('sub-w', wCd > 0 ? `${Math.ceil(wCd)}s` : '就绪');
+  $('cd-q').style.height = `${(qCd / (18 * buffs.qCd)) * 100}%`; setText('sub-q', aimQ ? '点选落点' : qCd > 0 ? `${Math.ceil(qCd)}s` : '就绪'); $('btn-q').classList.toggle('aim', aimQ);
+  $('cd-w').style.height = `${(wCd / (14 * buffs.wCd)) * 100}%`; setText('sub-w', wCd > 0 ? `${Math.ceil(wCd)}s` : '就绪');
   const nb = $('btn-next'); nb.disabled = waveActive || wave >= 5;
   setText('btn-next', waveActive ? '激战中' : wave >= 5 ? '最终波' : `提前开波 ${Math.ceil(waveCountdown)}s`);
 }
@@ -1417,7 +1563,7 @@ function drawCards(t) {
 }
 function showTitle() {
   gameState = 'TITLE'; sfx.stopBgm();
-  ['m-pause', 'm-end', 'm-map', 'm-wish'].forEach(id => $(id).classList.add('hidden'));
+  ['m-pause', 'm-end', 'm-map', 'm-wish', 'm-fu'].forEach(id => $(id).classList.add('hidden'));
   $('hud').classList.add('hidden');
   planetIdx = Math.min(planetIdx, progress.unlocked - 1);
   planetCards('planet-grid', (i) => { planetIdx = i; showTitle(); });
@@ -1447,8 +1593,22 @@ function loop(ts) {
 }
 
 function toCanvas(e) { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; }
+function ringAt(x, y) { const d = Math.hypot(x - CX, y - CY); for (let i = 0; i < RINGS.length; i++) if (Math.abs(d - RINGS[i].r) <= 20) return i; return -1; }
+function rotateRing(ri, dir) { if (ri < 0 || gameState !== 'PLAYING') return; ringTarget[ri] += dir * ROT_STEP; }
 function slotAt(x, y) { for (let i = 0; i < slots.length; i++) if (Math.hypot(x - slots[i].x, y - (slots[i].y - 12)) <= 30) return i; return -1; }
-canvas.addEventListener('pointermove', e => { [mouse.x, mouse.y] = toCanvas(e); hoverSlot = gameState === 'PLAYING' ? slotAt(mouse.x, mouse.y) : -1; });
+canvas.addEventListener('pointermove', e => {
+  [mouse.x, mouse.y] = toCanvas(e);
+  hoverSlot = gameState === 'PLAYING' ? slotAt(mouse.x, mouse.y) : -1;
+  hoverRing = gameState === 'PLAYING' && hoverSlot < 0 && !aimQ && selType === null ? ringAt(mouse.x, mouse.y) : -1;
+  if (dragRing >= 0) {
+    let da = Math.atan2(mouse.y - CY, mouse.x - CX) - dragA0;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+    ringTarget[dragRing] = dragBase + da;
+    if (Math.abs(da) > 2.6) { dragA0 = Math.atan2(mouse.y - CY, mouse.x - CX); dragBase = ringTarget[dragRing]; }
+  }
+  canvas.style.cursor = dragRing >= 0 ? 'grabbing' : hoverRing >= 0 ? 'grab' : 'crosshair';
+});
 canvas.addEventListener('pointerdown', e => {
   sfx.init();
   if (gameState !== 'PLAYING') return;
@@ -1464,11 +1624,26 @@ canvas.addEventListener('pointerdown', e => {
     refreshInspector(); return;
   }
   selSlot = -1; refreshInspector();
+  const ri = ringAt(mouse.x, mouse.y);
+  if (ri >= 0) {
+    dragRing = ri; dragA0 = Math.atan2(mouse.y - CY, mouse.x - CX); dragBase = ringTarget[ri];
+    try { canvas.setPointerCapture(e.pointerId); } catch (_e) {}
+    return;
+  }
   mouse.down = true;
   try { canvas.setPointerCapture(e.pointerId); } catch (_e) {}
 });
-window.addEventListener('pointerup', () => { mouse.down = false; });
-window.addEventListener('pointercancel', () => { mouse.down = false; });
+window.addEventListener('pointerup', () => { mouse.down = false; dragRing = -1; });
+window.addEventListener('pointercancel', () => { mouse.down = false; dragRing = -1; });
+canvas.addEventListener('wheel', e => {
+  if (gameState !== 'PLAYING') return;
+  e.preventDefault();
+  const [x, y] = toCanvas(e);
+  let ri = ringAt(x, y);
+  if (ri < 0) { const d = Math.hypot(x - CX, y - CY); ri = d < 163 ? 0 : d < 233 ? 1 : d < 330 ? 2 : -1; }
+  if (ri < 0 && slots[selSlot]) ri = slots[selSlot].ring;
+  rotateRing(ri, e.deltaY > 0 ? 1 : -1);
+}, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 window.addEventListener('keydown', e => {
@@ -1483,6 +1658,10 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyW') castBarrier();
   else if (e.code === 'KeyU') upgrade();
   else if (e.code === 'KeyX') sell();
+  else if (e.code === 'KeyZ' || e.code === 'KeyC') {
+    const ri = slots[selSlot] ? slots[selSlot].ring : hoverRing >= 0 ? hoverRing : ringAt(mouse.x, mouse.y);
+    rotateRing(ri, e.code === 'KeyC' ? 1 : -1);
+  }
 });
 
 $('btn-launch').onclick = () => startPlanet(planetIdx);
@@ -1495,6 +1674,9 @@ $('btn-pause').onclick = togglePause; $('btn-resume').onclick = togglePause;
 $('btn-retry').onclick = () => startPlanet(planetIdx);
 $('btn-to-title').onclick = showTitle;
 $('btn-up').onclick = upgrade; $('btn-sell').onclick = sell;
+$('btn-rot-l').onclick = () => { if (slots[selSlot]) rotateRing(slots[selSlot].ring, -1); };
+$('btn-rot-r').onclick = () => { if (slots[selSlot]) rotateRing(slots[selSlot].ring, 1); };
+$('btn-fu-skip').onclick = () => { dust += 80; closeTalisman(); banner('换得 80 星尘', 1.6); };
 $('btn-q').onclick = () => { sfx.init(); if (qCd <= 0) { aimQ = !aimQ; selType = null; } };
 $('btn-w').onclick = () => { sfx.init(); castBarrier(); };
 $('btn-next').onclick = () => { sfx.init(); launchWave(true); };
