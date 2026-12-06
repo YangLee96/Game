@@ -3,1867 +3,1518 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>星海山海：七龙珠防线 - COSMIC SHANHAI ORBITAL TD</title>
+<title>星海山海 · COSMIC SHANHAI</title>
 <style>
+  :root {
+    --bg: #07061a; --ink: #04030d; --panel: #121033; --panel-2: #1a1745; --line: #2c2870;
+    --text: #eef2ff; --muted: #9aa3c7;
+    --pink: #ff2e88; --cyan: #22e3ff; --yellow: #ffd23f; --green: #3dff9a; --orange: #ff8a3d;
+    --metal: #facc15; --wood: #4ade80; --water: #38bdf8; --fire: #fb923c; --earth: #e0a85a;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --cn: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  html, body {
-    width: 100%; height: 100%;
-    background: #03050d;
-    color: #f8fafc;
-    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-    overflow: hidden;
-    display: flex; align-items: center; justify-content: center;
-  }
+  html, body { width: 100%; height: 100%; background: #000; color: var(--text); font-family: var(--cn); overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
   #game-wrap {
-    position: relative;
-    width: 100vw; height: 100vh;
-    max-width: 177.78vh; max-height: 56.25vw;
-    background: #050814;
-    border: 3px solid #020617;
-    box-shadow: 0 0 60px rgba(0, 0, 0, 0.92);
-    overflow: hidden;
+    position: relative; width: 100vw; height: 56.25vw; max-height: 100vh; max-width: 177.78vh;
+    background: var(--bg); overflow: hidden; box-shadow: 0 0 0 2px var(--ink), 0 0 80px rgba(34, 227, 255, 0.08);
   }
-  canvas {
-    display: block; width: 100%; height: 100%;
-    cursor: crosshair;
-  }
+  #gameCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; image-rendering: pixelated; }
+  /* UI 以 1280×720 设计稿排版，再整体缩放到画布大小 */
+  #ui { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; pointer-events: none; }
+  #ui > * { pointer-events: auto; }
   .hidden { display: none !important; }
 
-  /* ==================== 硬朗街机星图 HUD ==================== */
-  .arc-box {
-    background: #0b1120;
-    border: 2px solid #020617;
-    box-shadow: 3px 3px 0 #020617, inset 0 1.5px 0 #334155;
-    border-radius: 4px;
+  .px { clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
+  .panel { background: linear-gradient(180deg, var(--panel-2), var(--panel)); box-shadow: inset 0 0 0 2px var(--line), inset 0 -3px 0 rgba(0, 0, 0, 0.35); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; cursor: pointer; text-decoration: none; white-space: nowrap;
+    background: var(--panel-2); color: var(--text); font: 900 13px var(--cn); letter-spacing: 0.04em;
+    box-shadow: inset 0 0 0 2px var(--line), inset 0 -3px 0 rgba(0, 0, 0, 0.4);
+    transition: transform 0.08s, filter 0.1s;
   }
-  .arc-btn {
-    padding: 5px 10px; border-radius: 4px;
-    border: 2px solid #020617;
-    box-shadow: 2px 2px 0 #020617, inset 0 1.5px 0 rgba(255,255,255,0.22);
-    background: #1e293b; color: #f8fafc;
-    font-size: 12px; font-weight: 900; cursor: pointer;
-    transition: transform 0.08s, background 0.1s;
-    text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
-    white-space: nowrap;
-  }
-  .arc-btn:hover { background: #334155; transform: translate(-1px, -1px); }
-  .arc-btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #020617; }
-  .arc-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
-  .arc-btn.gold { background: #d97706; color: #ffffff; }
-  .arc-btn.gold:hover { background: #f59e0b; color: #050814; }
-  .arc-btn.crimson { background: #e11d48; color: #ffffff; }
-  .arc-btn.crimson:hover { background: #be123c; }
-  .arc-btn.jade { background: #059669; color: #ffffff; }
-  .arc-btn.jade:hover { background: #10b981; color: #050814; }
-  .arc-btn.cobalt { background: #1d4ed8; color: #ffffff; }
-  .arc-btn.cobalt:hover { background: #2563eb; }
+  .btn:hover { filter: brightness(1.25); transform: translateY(-1px); }
+  .btn:active { transform: translateY(2px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; filter: none; }
+  .btn.gold { background: var(--yellow); color: #1a1205; box-shadow: inset 0 -3px 0 #b8860b; }
+  .btn.pink { background: var(--pink); color: #fff; box-shadow: inset 0 -3px 0 #a3125a; }
+  .btn.green { background: #10b981; color: #02140c; box-shadow: inset 0 -3px 0 #047857; }
+  .btn.big { padding: 12px 26px; font-size: 18px; }
+  .wip { display: inline-flex; align-items: center; padding: 3px 9px; font: 900 12px var(--cn); color: #111; background: repeating-linear-gradient(-45deg, var(--yellow) 0 8px, #f5b800 8px 16px); box-shadow: 0 0 0 2px #111; text-shadow: none; letter-spacing: 0.04em; }
+  .mono { font-family: var(--mono); }
+  .el { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; font: 900 12px var(--cn); color: #111; box-shadow: 0 0 0 2px var(--ink); }
+  .el.metal { background: var(--metal); } .el.wood { background: var(--wood); } .el.water { background: var(--water); }
+  .el.fire { background: var(--fire); } .el.earth { background: var(--earth); } .el.none { background: #5eead4; } .el.all { background: linear-gradient(90deg, var(--wood), var(--fire), var(--earth), var(--metal), var(--water)); }
 
-  #hud {
-    position: absolute; inset: 0; z-index: 10; pointer-events: none;
-    opacity: 0; transition: opacity 0.2s ease;
-  }
-  #hud.visible { opacity: 1; }
+  /* ==================== HUD ==================== */
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  .hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  .grp { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+  .chip { display: flex; align-items: center; gap: 7px; padding: 6px 10px; font: 900 13px var(--cn); }
+  .stats { display: flex; align-items: center; gap: 9px; padding: 6px 12px; font: 900 12px var(--cn); }
+  .stats .lbl { color: var(--muted); font-size: 11px; }
+  .stats b { font-family: var(--mono); font-size: 14px; }
+  .wave { color: var(--cyan); min-width: 96px; }
+  .bar { display: inline-block; width: 86px; height: 10px; background: #050414; box-shadow: 0 0 0 2px var(--ink); position: relative; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; }
+  .bar.hp i { background: linear-gradient(90deg, #22c55e, #86efac); }
+  .bar.ki { width: 60px; } .bar.ki i { background: linear-gradient(90deg, #0ea5e9, #67e8f9); }
+  .dust { color: var(--yellow); } .shield { color: var(--water); }
+  .jade-rack { display: flex; gap: 4px; padding: 6px 8px; }
+  .jade { width: 16px; height: 20px; background: #1e1b3a; box-shadow: inset 0 0 0 2px #2c2870; }
+  .jade.got { background: linear-gradient(180deg, #d1fae5, #34d399 55%, #047857); box-shadow: 0 0 0 2px var(--ink), 0 0 10px rgba(52, 211, 153, 0.7); }
+  @keyframes pulse { 50% { filter: brightness(1.5); transform: scale(1.05); } }
+  .ready { animation: pulse 0.8s infinite; }
 
-  /* 顶部栏 */
-  #hud-top {
-    position: absolute; top: 8px; left: 8px; right: 8px;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    pointer-events: none;
+  .hud-bottom { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; pointer-events: none; }
+  .dock { display: flex; gap: 6px; padding: 7px; pointer-events: auto; }
+  .tc {
+    position: relative; width: 104px; padding: 5px 6px 6px; border: 0; cursor: pointer; text-align: left; color: var(--text);
+    background: #0d0b26; box-shadow: inset 0 0 0 2px var(--line); display: grid; grid-template-columns: 40px 1fr; gap: 2px 6px; align-items: center;
+    transition: transform 0.08s;
   }
-  .top-group {
-    display: flex; align-items: center; gap: 6px; pointer-events: auto; flex-wrap: wrap;
-  }
-  .stat-pill {
-    padding: 5px 10px; display: flex; align-items: center; gap: 10px;
-    font-size: 12px; font-weight: 900;
-  }
-  .stat-pill b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .hp-val { color: #34d399; }
-  .shield-val { color: #38bdf8; }
-  .dust-val { color: #facc15; }
-  .ki-track {
-    width: 60px; height: 8px; background: #020617; border: 1.5px solid #334155; border-radius: 2px; overflow: hidden;
-  }
-  .ki-fill { height: 100%; width: 100%; background: #38bdf8; transition: width 0.08s linear; }
+  .tc:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 2px var(--cyan); }
+  .tc.sel { transform: translateY(-5px); box-shadow: inset 0 0 0 2px var(--yellow), 0 0 14px rgba(255, 210, 63, 0.35); background: #221d55; }
+  .tc.poor { opacity: 0.5; }
+  .tc canvas { grid-row: span 2; width: 40px; height: 40px; image-rendering: pixelated; }
+  .tc .nm { font: 900 12px var(--cn); white-space: nowrap; }
+  .tc .meta { display: flex; justify-content: space-between; align-items: center; font: 900 11px var(--mono); color: var(--yellow); }
+  .tc .key { position: absolute; top: 3px; right: 4px; font: 900 10px var(--mono); color: var(--muted); }
+  .tc .el { width: 16px; height: 16px; font-size: 10px; }
+  .side { display: flex; align-items: flex-end; gap: 6px; pointer-events: auto; }
+  .insp { width: 270px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .insp-h { display: flex; align-items: center; gap: 7px; font: 900 14px var(--cn); color: var(--yellow); }
+  .insp-l { color: #c9cff0; }
+  .insp-l .k { color: var(--green); } .insp-l .r { color: #fb7185; } .insp-l .s { color: var(--cyan); }
+  .insp-btns { display: flex; gap: 6px; margin-top: 6px; }
+  .skills { display: flex; gap: 6px; padding: 7px; align-items: stretch; }
+  .sk { position: relative; width: 98px; padding: 7px 6px; border: 0; cursor: pointer; color: var(--text); background: #0d0b26; box-shadow: inset 0 0 0 2px var(--line); overflow: hidden; text-align: center; }
+  .sk:hover { box-shadow: inset 0 0 0 2px var(--cyan); }
+  .sk.aim { box-shadow: inset 0 0 0 2px var(--yellow); background: #3a2a05; }
+  .sk .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(4, 3, 13, 0.78); }
+  .sk b { position: relative; display: block; font: 900 12px var(--cn); }
+  .sk span { position: relative; font: 900 11px var(--mono); color: var(--cyan); }
+  #banner { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); padding: 7px 16px; font: 900 14px var(--cn); color: var(--yellow); white-space: nowrap; pointer-events: none; box-shadow: inset 0 0 0 2px var(--yellow), 0 0 18px rgba(255, 210, 63, 0.25); }
 
-  .db-rack {
-    padding: 4px 8px; display: flex; align-items: center; gap: 4px;
-  }
-  .db-ball {
-    width: 20px; height: 20px; border-radius: 50%;
-    border: 1.5px solid #020617;
-    background: #1e293b; color: #475569;
-    font-size: 9px; font-weight: 900;
-    display: flex; align-items: center; justify-content: center;
-    font-family: monospace;
-  }
-  .db-ball.got {
-    background: radial-gradient(circle at 35% 30%, #fef08a 0%, #f59e0b 65%, #b45309 100%);
-    color: #991b1b; border-color: #fde047;
-    box-shadow: 0 0 8px rgba(250, 204, 21, 0.7);
-  }
-  @keyframes shenronGlow {
-    0%, 100% { box-shadow: 2px 2px 0 #020617, 0 0 8px #facc15; }
-    50% { box-shadow: 2px 2px 0 #020617, 0 0 18px #fde047; }
-  }
-  .shenron-ready { animation: shenronGlow 0.9s infinite; }
-
-  /* 底部指挥坞 */
-  #hud-bottom {
-    position: absolute; bottom: 8px; left: 8px; right: 8px;
-    display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;
-    pointer-events: none;
-  }
-  .tower-dock {
-    pointer-events: auto;
-    display: flex; gap: 5px; padding: 6px;
-  }
-  .t-card {
-    position: relative; width: 108px; padding: 6px 7px;
-    border-radius: 3px; border: 2px solid #020617;
-    background: #1e293b; color: #f8fafc; cursor: pointer;
-    text-align: left; display: flex; flex-direction: column; gap: 2px;
-    box-shadow: 2px 2px 0 #020617; transition: transform 0.08s, border-color 0.1s;
-  }
-  .t-card:hover { background: #283548; transform: translateY(-2px); border-color: #38bdf8; }
-  .t-card.selected { background: #1e3a8a; border-color: #facc15; transform: translateY(-3px); }
-  .t-card.cant-afford { opacity: 0.56; }
-  .t-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 900; }
-  .t-key {
-    padding: 0 4px; background: #020617; color: #facc15;
-    font-family: monospace; font-size: 10px; border-radius: 2px;
-  }
-  .t-name { font-size: 11.5px; font-weight: 900; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .t-meta { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: #94a3b8; font-weight: 700; }
-  .t-cost { color: #facc15; font-family: monospace; font-weight: 900; }
-
-  .side-dock {
-    pointer-events: auto; display: flex; align-items: flex-end; gap: 6px;
-  }
-  .inspector-dock {
-    padding: 7px 10px; display: flex; align-items: center; gap: 10px;
-    min-width: 248px;
-  }
-  .insp-info { flex: 1; font-size: 11px; line-height: 1.35; }
-  .insp-title { font-size: 12.5px; font-weight: 900; color: #facc15; }
-  .insp-btns { display: flex; gap: 5px; }
-
-  .skills-dock {
-    padding: 6px; display: flex; gap: 5px; align-items: center;
-  }
-  .sk-btn {
-    position: relative; padding: 6px 9px; min-width: 84px;
-    border-radius: 3px; border: 2px solid #020617;
-    background: #1e293b; color: #f8fafc; cursor: pointer;
-    box-shadow: 2px 2px 0 #020617; text-align: center;
-    overflow: hidden;
-  }
-  .sk-btn:hover { border-color: #38bdf8; background: #26354d; }
-  .sk-btn.targeting { border-color: #facc15; background: #713f12; }
-  .sk-cd {
-    position: absolute; bottom: 0; left: 0; right: 0;
-    background: rgba(2, 6, 23, 0.78); pointer-events: none;
-  }
-  .sk-name { position: relative; z-index: 1; font-size: 11px; font-weight: 900; display: block; }
-  .sk-sub { position: relative; z-index: 1; font-size: 10px; color: #7dd3fc; font-family: monospace; font-weight: 800; }
-
-  /* 提示横幅 */
-  #banner-tip {
-    position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
-    z-index: 15; padding: 6px 14px; font-size: 12.5px; font-weight: 900;
-    color: #fde047; border-color: #f59e0b; pointer-events: none;
-    white-space: nowrap;
-  }
-
-  /* ==================== 标题页 / 星图 / 许愿 / 结算弹窗 ==================== */
-  .overlay-backdrop {
-    position: absolute; inset: 0; z-index: 30;
-    background: rgba(3, 5, 13, 0.82);
-    display: flex; align-items: center; justify-content: center; padding: 16px;
-  }
-  .modal-card {
-    width: 100%; max-width: 820px; max-height: 92%; overflow-y: auto;
-    background: #0b1120; border: 3px solid #020617;
-    box-shadow: 6px 6px 0 #020617, inset 0 2px 0 #f59e0b;
-    border-radius: 4px; padding: 20px 22px;
-  }
-  .title-hero {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
-    border-bottom: 2px solid #1e293b; padding-bottom: 12px; margin-bottom: 14px;
-  }
-  .title-hero h1 {
-    font-size: clamp(26px, 3.6vw, 38px); font-weight: 900; color: #facc15;
-    text-shadow: 0 3px 0 #b45309, 0 5px 0 #020617; letter-spacing: 1px;
-  }
-  .title-sub { font-size: 12.5px; color: #cbd5e1; margin-top: 4px; font-weight: 700; }
-
-  .planet-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px;
-  }
-  .p-card {
-    padding: 10px; border-radius: 4px; border: 2px solid #020617;
-    background: #1e293b; color: #f8fafc; cursor: pointer; text-align: left;
-    box-shadow: 3px 3px 0 #020617; display: flex; flex-direction: column; gap: 5px;
-    transition: transform 0.08s, border-color 0.1s;
-  }
-  .p-card:hover:not(.locked) { transform: translate(-1px, -1px); border-color: #38bdf8; }
-  .p-card.active { background: #1e3a8a; border-color: #facc15; }
-  .p-card.locked { opacity: 0.45; cursor: not-allowed; }
-  .p-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #020617; }
-  .p-name { font-size: 13px; font-weight: 900; color: #fff; }
-  .p-boss { font-size: 10.5px; color: #fda4af; font-weight: 800; }
-  .p-trait { font-size: 10.5px; color: #94a3b8; line-height: 1.35; }
-
-  .wish-grid {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px;
-  }
-  .wish-card {
-    padding: 14px; border-radius: 4px; border: 2px solid #f59e0b;
-    background: #1e293b; color: #f8fafc; cursor: pointer; text-align: left;
-    box-shadow: 4px 4px 0 #020617; display: flex; flex-direction: column; gap: 6px;
-  }
-  .wish-card:hover { background: #451a03; transform: translate(-2px, -2px); }
-
-  .guide-strip {
-    display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 9px 12px;
-    background: #0f172a; border: 2px solid #020617; border-radius: 3px;
-    font-size: 11.5px; color: #cbd5e1; font-weight: 700; margin-bottom: 14px;
-  }
-  .guide-strip kbd {
-    padding: 1px 5px; background: #1e293b; border: 1px solid #475569;
-    color: #facc15; font-family: monospace; font-size: 10.5px; font-weight: 900;
-  }
-
-  @media (max-width: 960px) {
-    .t-card { width: 82px; padding: 5px; }
-    .t-meta { font-size: 9px; }
-    .wish-grid { grid-template-columns: 1fr; }
-  }
+  /* ==================== 弹窗 ==================== */
+  .modal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(4, 3, 13, 0.78); }
+  .card { padding: 22px 26px; max-height: 690px; overflow: auto; }
+  .kicker { font: 900 12px var(--mono); letter-spacing: 0.3em; color: var(--cyan); }
+  h1.logo { margin-top: 4px; font-size: 54px; font-weight: 900; letter-spacing: 0.06em; color: #fff; text-shadow: 4px 4px 0 #059669, 7px 7px 0 var(--ink); display: flex; align-items: center; gap: 16px; }
+  .sub { margin-top: 6px; font-size: 14px; color: #c9cff0; font-weight: 700; }
+  .sec { font: 900 13px var(--cn); color: var(--yellow); margin-bottom: 8px; letter-spacing: 0.06em; }
+  .title-card { width: 1180px; }
+  .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .title-grid { display: grid; grid-template-columns: 1fr 270px; gap: 16px; }
+  .planets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .pc { position: relative; border: 0; cursor: pointer; text-align: left; color: var(--text); padding: 8px; background: #0d0b26; box-shadow: inset 0 0 0 2px var(--line); display: flex; flex-direction: column; gap: 4px; transition: transform 0.1s; }
+  .pc:hover:not(.locked) { transform: translateY(-4px); box-shadow: inset 0 0 0 2px var(--cyan); }
+  .pc.on { box-shadow: inset 0 0 0 3px var(--yellow), 0 0 16px rgba(255, 210, 63, 0.3); background: #1a1745; }
+  .pc.locked { cursor: not-allowed; }
+  .pc.locked canvas { filter: brightness(0.15) saturate(0); }
+  .pc canvas { width: 100%; aspect-ratio: 96 / 92; image-rendering: pixelated; box-shadow: inset 0 0 0 2px #000; }
+  .pc .top { display: flex; justify-content: space-between; align-items: center; font: 900 12px var(--mono); color: var(--yellow); }
+  .pc .nm { font: 900 16px var(--cn); }
+  .pc .bs { font-size: 12px; font-weight: 800; color: #fb7185; }
+  .pc .tr { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .pc .lock { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); font: 900 13px var(--mono); color: var(--muted); letter-spacing: 0.1em; }
+  .wx { padding: 12px 14px; }
+  .wx canvas { display: block; margin: 0 auto; width: 220px; height: 200px; }
+  .wx ul { list-style: none; margin-top: 6px; font-size: 12.5px; line-height: 1.75; color: #c9cff0; font-weight: 700; }
+  .wx ul b { display: inline-block; width: 22px; text-align: center; margin-right: 6px; color: #111; }
+  .wx .k { background: var(--green); } .wx .r { background: #94a3b8; } .wx .s { background: var(--cyan); }
+  .title-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; }
+  .keys { font-size: 12px; color: #c9cff0; font-weight: 700; display: flex; gap: 12px; flex-wrap: wrap; }
+  kbd { padding: 1px 6px; margin-right: 4px; background: #0d0b26; box-shadow: inset 0 0 0 1px var(--line); color: var(--yellow); font: 900 11px var(--mono); }
+  #title-best { font: 900 12px var(--mono); color: var(--muted); }
+  .wish-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+  .wish { border: 0; cursor: pointer; text-align: left; color: var(--text); padding: 14px; background: #0d0b26; box-shadow: inset 0 0 0 2px #047857; display: flex; flex-direction: column; gap: 6px; }
+  .wish:hover { box-shadow: inset 0 0 0 2px var(--green), 0 0 16px rgba(61, 255, 154, 0.3); transform: translateY(-3px); }
+  .wish h3 { font-size: 16px; color: var(--green); }
+  .wish p { font-size: 12.5px; color: #c9cff0; line-height: 1.55; }
+  .end-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .end-stats div { padding: 8px; background: #0d0b26; box-shadow: inset 0 0 0 2px var(--line); font-size: 11px; color: var(--muted); }
+  .end-stats b { display: block; font: 900 18px var(--mono); color: var(--yellow); }
+  .row-btns { display: flex; justify-content: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  #rotate-tip { position: fixed; inset: 0; z-index: 99; display: none; align-items: center; justify-content: center; text-align: center; background: #07061a; color: var(--yellow); font: 900 18px var(--cn); padding: 20px; }
+  @media (orientation: portrait) and (max-width: 700px) { #rotate-tip { display: flex; } }
 </style>
 </head>
 <body>
+<div id="rotate-tip">请把手机横过来玩 ⟳<br><span style="font-size:13px;color:#9aa3c7;font-weight:700;">星海山海是横屏游戏</span></div>
 <div id="game-wrap">
   <canvas id="gameCanvas" width="1280" height="720"></canvas>
-
-  <!-- 1. 战局 HUD -->
-  <div id="hud">
-    <div id="hud-top">
-      <div class="top-group">
-        <a class="arc-btn" href="../">← 游戏厅</a>
-        <span class="arc-box" style="padding:4px 10px; font-size:12px; font-weight:900; color:#111; background:repeating-linear-gradient(-45deg,#ffd23f 0 8px,#f5b800 8px 16px); border-color:#111;" title="游戏仍在开发中，内容与进度可能调整">🚧 开发中</span>
-        <button class="arc-btn cobalt" id="btn-map">🗺️ <span id="hud-planet-name">那美克·不周山星</span></button>
-        <div class="arc-box stat-pill">
-          <span id="hud-wave" style="color:#38bdf8;">第 1/4 波</span>
-          <span>核心 <b class="hp-val" id="hud-hp">1000</b><b class="shield-val" id="hud-shield"></b></span>
-          <span>✨ <b class="dust-val" id="hud-dust">280</b></span>
-          <span style="display:inline-flex;align-items:center;gap:4px;">⚡气 <span class="ki-track"><span class="ki-fill" id="hud-ki"></span></span></span>
-        </div>
-      </div>
-
-      <div class="top-group">
-        <div class="arc-box db-rack" id="db-rack" title="集齐7颗龙珠召唤神龙许愿"></div>
-        <button class="arc-btn gold hidden" id="btn-shenron">🐉 召唤神龙</button>
-        <button class="arc-btn" id="btn-speed">1x</button>
-        <button class="arc-btn" id="btn-mute">🔊</button>
-        <button class="arc-btn" id="btn-pause">⏸</button>
-      </div>
-    </div>
-
-    <div id="banner-tip" class="arc-box hidden"></div>
-
-    <div id="hud-bottom">
-      <div class="arc-box tower-dock" id="tower-dock"></div>
-
-      <div class="side-dock">
-        <div class="arc-box inspector-dock hidden" id="tower-inspector">
-          <div class="insp-info">
-            <div class="insp-title" id="insp-title">龟派气功炮 Lv.1</div>
-            <div style="color:#cbd5e1;" id="insp-stats">伤害 38 · 射程 225</div>
-          </div>
-          <div class="insp-btns">
-            <button class="arc-btn gold" id="btn-upgrade">升级</button>
-            <button class="arc-btn crimson" id="btn-sell">回收</button>
+  <div id="ui">
+    <!-- 战局 HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="grp">
+          <a class="btn px" href="../">◀ 游戏厅</a>
+          <span class="wip px">🚧 开发中</span>
+          <button class="chip panel px btn" id="btn-map"><span class="el" id="hud-el">水</span><span id="hud-planet">不周山</span></button>
+          <div class="stats panel px">
+            <span class="wave" id="hud-wave">准备中</span>
+            <span class="lbl">核心</span><span class="bar hp"><i id="hud-hp-bar"></i></span><b id="hud-hp">1000</b><b class="shield" id="hud-shield"></b>
+            <span class="lbl">星尘</span><b class="dust" id="hud-dust">0</b>
+            <span class="lbl">灵力</span><span class="bar ki"><i id="hud-ki"></i></span>
           </div>
         </div>
-
-        <div class="arc-box skills-dock">
-          <button class="sk-btn" id="btn-sk-q" title="快捷键 Q：蓄力元气弹轰炸目标区域">
-            <div class="sk-cd" id="cd-q" style="height:0%"></div>
-            <span class="sk-name">☄️ 元气弹 [Q]</span>
-            <span class="sk-sub" id="sub-q">就绪</span>
-          </button>
-          <button class="sk-btn" id="btn-sk-w" title="快捷键 W：女娲补天结界，护盾+震退敌人">
-            <div class="sk-cd" id="cd-w" style="height:0%"></div>
-            <span class="sk-name">🛡️ 补天阵 [W]</span>
-            <span class="sk-sub" id="sub-w">就绪</span>
-          </button>
-          <button class="arc-btn jade" id="btn-next-wave" title="提前召唤下一波敌人，奖励额外星尘">⚡ 提前开波</button>
+        <div class="grp">
+          <div class="jade-rack panel px" id="jade-rack" title="集齐七枚山海玉，召唤应龙许愿"></div>
+          <button class="btn gold px hidden" id="btn-dragon">🐉 召唤应龙</button>
+          <button class="btn px mono" id="btn-speed">1x</button>
+          <button class="btn px" id="btn-mute">🔊</button>
+          <button class="btn px mono" id="btn-pause">II</button>
+        </div>
+      </div>
+      <div id="banner" class="panel px hidden"></div>
+      <div class="hud-bottom">
+        <div class="dock panel px" id="dock"></div>
+        <div class="side">
+          <div class="insp panel px hidden" id="insp">
+            <div class="insp-h"><span class="el" id="insp-el">金</span><span id="insp-name">后羿神弓 Lv.1</span></div>
+            <div class="insp-l" id="insp-rel"></div>
+            <div class="insp-l" id="insp-stat"></div>
+            <div class="insp-btns">
+              <button class="btn gold px" id="btn-up">升级</button>
+              <button class="btn pink px" id="btn-sell">回收</button>
+            </div>
+          </div>
+          <div class="skills panel px">
+            <button class="sk px" id="btn-q" title="快捷键 Q：选择落点，召下天火陨星"><div class="cd" id="cd-q"></div><b>☄️ 天火陨星 Q</b><span id="sub-q">就绪</span></button>
+            <button class="sk px" id="btn-w" title="快捷键 W：女娲五色石结界，护盾并震退异兽"><div class="cd" id="cd-w"></div><b>🛡️ 补天结界 W</b><span id="sub-w">就绪</span></button>
+            <button class="btn green px" id="btn-next" style="width:104px;justify-content:center;">提前开波</button>
+          </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- 2. 标题与星域远征选择界面 -->
-  <div id="modal-title" class="overlay-backdrop">
-    <div class="modal-card">
-      <div class="title-hero">
-        <div>
-          <h1>星海山海：七龙珠防线 <span style="display:inline-block; vertical-align:middle; margin-left:8px; padding:3px 10px; font-size:13px; font-weight:900; letter-spacing:1px; color:#111; background:repeating-linear-gradient(-45deg,#ffd23f 0 8px,#f5b800 8px 16px); border:2px solid #111; border-radius:3px;">🚧 开发中</span></h1>
-          <p class="title-sub">360° 星球轨道塔防 × 山海异兽 × 七龙珠神龙许愿</p>
+    <!-- 标题：选星域 -->
+    <div id="m-title" class="modal">
+      <div class="card panel px title-card">
+        <div class="title-row">
+          <div>
+            <div class="kicker">COSMIC SHANHAI · 九州星轨防线</div>
+            <h1 class="logo">星海山海 <span class="wip px">🚧 开发中</span></h1>
+            <p class="sub">山海异兽撕开星海涌向你的星球。在三圈星轨上布阵，用五行相克镇住它们。</p>
+          </div>
+          <a class="btn px" href="../">◀ 返回游戏厅</a>
         </div>
-        <a class="arc-btn" href="../">← 返回游戏厅</a>
-      </div>
-
-      <div class="guide-strip">
-        <span><kbd>1-6</kbd> 选择炮台并点击轨道槽位建造（或先点空槽再选塔）</span>
-        <span><kbd>左键空白处</kbd> 手动发射气功弹点射漏网敌舰/貔貅宝船</span>
-        <span><kbd>Q</kbd> 元气弹范围轰炸</span>
-        <span><kbd>W</kbd> 女娲补天结界震退</span>
-      </div>
-
-      <div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:8px;">🗺️ 选择远征星球（通关解锁下一星域）：</div>
-      <div class="planet-grid" id="planet-grid"></div>
-
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-        <span id="title-best-info" style="font-size:12px;color:#94a3b8;font-weight:800;"></span>
-        <button class="arc-btn gold" id="btn-launch" style="padding:11px 28px;font-size:16px;">🚀 进驻轨道 · 开始布防</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 3. 星图切星弹窗 -->
-  <div id="modal-map" class="overlay-backdrop hidden">
-    <div class="modal-card" style="max-width:760px;">
-      <div class="title-hero">
-        <div>
-          <h2 style="font-size:20px;font-weight:900;color:#38bdf8;">🗺️ 银河远征星图</h2>
-          <p class="title-sub">切换已解锁星球重新布防刷高分</p>
+        <div class="title-grid">
+          <div>
+            <div class="sec">▍选择星域 · 通关解锁下一个</div>
+            <div class="planets" id="planet-grid"></div>
+          </div>
+          <div class="wx panel px">
+            <div class="sec">▍五行速览</div>
+            <canvas id="wx-canvas" width="220" height="200"></canvas>
+            <ul>
+              <li><b class="k">克</b>克制对方：伤害 ×2</li>
+              <li><b class="r">抗</b>被对方克制：伤害 ×0.5</li>
+              <li><b class="s">生</b>相邻炮台相生：伤害 +25%</li>
+            </ul>
+          </div>
         </div>
-        <button class="arc-btn" id="btn-map-close">关闭</button>
-      </div>
-      <div class="planet-grid" id="map-planet-grid"></div>
-    </div>
-  </div>
-
-  <!-- 4. 神龙许愿弹窗 -->
-  <div id="modal-wish" class="overlay-backdrop hidden">
-    <div class="modal-card" style="max-width:740px;box-shadow:6px 6px 0 #020617, inset 0 2px 0 #fde047;">
-      <div style="text-align:center;">
-        <div style="font-size:34px;">🐉</div>
-        <h2 style="font-size:24px;font-weight:900;color:#fde047;">七龙珠集齐 · 神龙现世！</h2>
-        <p style="font-size:13px;color:#cbd5e1;margin-top:4px;">说出你的愿望，此愿望将即刻扭转战局：</p>
-      </div>
-      <div class="wish-grid" id="wish-grid"></div>
-    </div>
-  </div>
-
-  <!-- 5. 暂停弹窗 -->
-  <div id="modal-pause" class="overlay-backdrop hidden">
-    <div class="modal-card" style="max-width:360px;text-align:center;">
-      <h2 style="font-size:22px;font-weight:900;color:#facc15;">防线已暂停</h2>
-      <p style="font-size:12px;color:#94a3b8;margin-top:4px;">轨道炮台正在待命充能</p>
-      <div style="display:flex;flex-direction:column;gap:9px;margin-top:16px;">
-        <button class="arc-btn cobalt" id="btn-resume" style="justify-content:center;padding:9px;">继续防守</button>
-        <button class="arc-btn" id="btn-retry-planet" style="justify-content:center;padding:9px;">重开本星防线</button>
-        <button class="arc-btn" id="btn-to-title" style="justify-content:center;padding:9px;">返回星图大厅</button>
+        <div class="title-foot">
+          <div class="keys"><span><kbd>1-6</kbd>建塔</span><span><kbd>按住空白</kbd>灵力弹</span><span><kbd>Q</kbd>天火陨星</span><span><kbd>W</kbd>补天结界</span><span><kbd>Space</kbd>暂停</span></div>
+          <span id="title-best"></span>
+          <button class="btn gold big px" id="btn-launch">进驻星轨 ▶</button>
+        </div>
       </div>
     </div>
-  </div>
 
-  <!-- 6. 胜负结算弹窗 -->
-  <div id="modal-end" class="overlay-backdrop hidden">
-    <div class="modal-card" style="max-width:480px;text-align:center;">
-      <h2 id="end-title" style="font-size:25px;font-weight:900;color:#fde047;">防线守卫成功！</h2>
-      <p id="end-sub" style="font-size:13px;color:#cbd5e1;margin-top:6px;"></p>
-      <div id="end-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;"></div>
-      <div style="display:flex;justify-content:center;gap:10px;margin-top:16px;flex-wrap:wrap;">
-        <button class="arc-btn gold hidden" id="btn-next-planet" style="padding:9px 18px;">🚀 前往下一星域</button>
-        <button class="arc-btn cobalt" id="btn-end-retry" style="padding:9px 18px;">再战本星</button>
-        <button class="arc-btn" id="btn-end-title" style="padding:9px 18px;">返回星图</button>
+    <!-- 星图（战斗中切换） -->
+    <div id="m-map" class="modal hidden">
+      <div class="card panel px" style="width:1000px;">
+        <div class="title-row"><div><div class="kicker">STAR MAP</div><h2 style="font-size:24px;">切换星域重新布阵</h2></div><button class="btn px" id="btn-map-close">关闭</button></div>
+        <div class="planets" id="map-grid"></div>
+      </div>
+    </div>
+
+    <!-- 应龙许愿 -->
+    <div id="m-wish" class="modal hidden">
+      <div class="card panel px" style="width:820px;text-align:center;">
+        <div class="kicker" style="color:var(--green);">SEVEN JADES</div>
+        <h2 style="font-size:28px;color:var(--green);margin-top:4px;">七玉齐聚 · 应龙现世</h2>
+        <p class="sub">应龙愿为你实现一个愿望，选择后立即生效：</p>
+        <div class="wish-grid" id="wish-grid"></div>
+      </div>
+    </div>
+
+    <!-- 暂停 -->
+    <div id="m-pause" class="modal hidden">
+      <div class="card panel px" style="width:340px;text-align:center;">
+        <h2 style="font-size:24px;color:var(--yellow);">暂停</h2>
+        <div style="display:flex;flex-direction:column;gap:9px;margin-top:16px;">
+          <button class="btn px" id="btn-resume" style="justify-content:center;">继续守卫</button>
+          <button class="btn px" id="btn-retry" style="justify-content:center;">重开本星域</button>
+          <button class="btn px" id="btn-to-title" style="justify-content:center;">返回星域选择</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 结算 -->
+    <div id="m-end" class="modal hidden">
+      <div class="card panel px" style="width:520px;text-align:center;">
+        <h2 id="end-title" style="font-size:28px;color:var(--yellow);">守卫成功</h2>
+        <p class="sub" id="end-sub"></p>
+        <div class="end-stats" id="end-stats"></div>
+        <div class="row-btns">
+          <button class="btn gold px hidden" id="btn-next-planet">前往下一星域 ▶</button>
+          <button class="btn px" id="btn-end-retry">再战本星域</button>
+          <button class="btn px" id="btn-end-title">返回星域选择</button>
+        </div>
       </div>
     </div>
   </div>
 </div>
 
+<script src="shanhai-sprites.js?v=1" charset="utf-8"></script>
 <script>
 (() => {
 'use strict';
+const S = window.CSSprites;
+const { ELEM, ORDER, KE, KE_BY, SHENG, elemMult } = S;
+const $ = (id) => document.getElementById(id);
 
-// ==================== 1. 常量与星球/炮台/异兽配置 ====================
-const W = 1280, H = 720;
-const CX = 640, CY = 352;
-const CORE_R = 64;
-const RING_RADII = [128, 198, 268];
+// ==================== 1. 配置 ====================
+const W = 1280, H = 720, CX = 640, CY = 360, CORE_R = 64;
+const D2R = Math.PI / 180;
+const RINGS = [
+  { r: 128, angles: [-90, 30, 150] },
+  { r: 198, angles: [-135, -45, 45, 135] },
+  { r: 268, angles: [-90, -18, 54, 126, 198] }
+];
+const ringRot = [0, 0, 0]; // 第二阶段：轨道旋转
 
 const PLANETS = [
-  {
-    id: 'namek', name: '那美克·不周山星',
-    bossName: '相柳·弗利萨形态', bossTag: '霜冻死光',
-    trait: '标准重力 · 新手绿洲星域',
-    coreCol: ['#059669', '#10b981', '#064e3b'], ringCol: '#34d399', bgTint: '#051412',
-    spdMult: 1.0, rangeMult: 1.0, hpMult: 1.0, startDust: 300,
-    bossHp: 3200, bossAbility: 'freeze'
-  },
-  {
-    id: 'kaio', name: '炎火山·界王星',
-    bossName: '祝融·布罗利', bossTag: '狂暴冲撞',
-    trait: '高重力：敌速 +18% / 炮台射程 +12%',
-    coreCol: ['#dc2626', '#f97316', '#450a0a'], ringCol: '#fb923c', bgTint: '#140807',
-    spdMult: 1.18, rangeMult: 1.12, hpMult: 1.25, startDust: 340,
-    bossHp: 4600, bossAbility: 'berserk'
-  },
-  {
-    id: 'penglai', name: '蓬莱·赛博黑洞边缘',
-    bossName: '混沌·魔人布欧', bossTag: '吞噬分裂',
-    trait: '强引力涌动 · 仙山浮岛环绕',
-    coreCol: ['#7c3aed', '#22d3ee', '#1e1b4b'], ringCol: '#c084fc', bgTint: '#0d0718',
-    spdMult: 1.1, rangeMult: 1.0, hpMult: 1.5, startDust: 380,
-    bossHp: 6200, bossAbility: 'absorb'
-  },
-  {
-    id: 'kunlun', name: '昆仑·人造人机械星',
-    bossName: '饕餮·沙鲁完全体', bossTag: '太阳拳致盲',
-    trait: '高护盾人造人高发 · 机械齿轮轨道',
-    coreCol: ['#0284c7', '#94a3b8', '#0f172a'], ringCol: '#38bdf8', bgTint: '#060f1a',
-    spdMult: 1.15, rangeMult: 1.05, hpMult: 1.8, startDust: 420,
-    bossHp: 8200, bossAbility: 'solar_flare'
-  },
-  {
-    id: 'guixu', name: '归墟·力之大会星域',
-    bossName: '烛龙·破坏神比鲁斯', bossTag: '破坏能量球',
-    trait: '终极双界裂隙 · 破坏神降临',
-    coreCol: ['#4f46e5', '#e11d48', '#020617'], ringCol: '#f43f5e', bgTint: '#100514',
-    spdMult: 1.22, rangeMult: 1.08, hpMult: 2.2, startDust: 480,
-    bossHp: 11000, bossAbility: 'hakai'
-  }
+  { id: 'buzhou', name: '不周山', elem: 'water', boss: 0, bossName: '相柳', bossSkill: '九首寒息', trait: '水行星域 · 新手试炼',
+    spdMult: 1.0, rangeMult: 1.0, hpMult: 1.0, startDust: 320, bossHp: 3200, ability: 'freeze',
+    bg: '#030b1c', neb: ['#0ea5e9', '#6366f1', '#22d3ee'], isle: ['#1e3a5f', '#e0f2fe'], tex: ['#082f49', '#0369a1', '#bae6fd', '#f8fafc'] },
+  { id: 'yanhuo', name: '炎火山', elem: 'fire', boss: 1, bossName: '祝融', bossSkill: '焚天冲撞', trait: '火行星域 · 异兽更快',
+    spdMult: 1.15, rangeMult: 1.06, hpMult: 1.25, startDust: 350, bossHp: 4600, ability: 'berserk',
+    bg: '#160507', neb: ['#f97316', '#dc2626', '#facc15'], isle: ['#3b0d0d', '#f97316'], tex: ['#450a0a', '#991b1b', '#f97316', '#fde047'] },
+  { id: 'penglai', name: '蓬莱', elem: 'earth', boss: 2, bossName: '混沌', bossSkill: '吞噬万物', trait: '土行星域 · 浮岛环绕',
+    spdMult: 1.1, rangeMult: 1.0, hpMult: 1.5, startDust: 380, bossHp: 6200, ability: 'absorb',
+    bg: '#100a14', neb: ['#e0a85a', '#a3e635', '#c084fc'], isle: ['#3f2a14', '#84cc16'], tex: ['#3f2a14', '#8a5a1c', '#65a30d', '#d9f99d'] },
+  { id: 'kunlun', name: '昆仑', elem: 'metal', boss: 3, bossName: '饕餮', bossSkill: '晶核强光', trait: '金行星域 · 重甲横行',
+    spdMult: 1.15, rangeMult: 1.05, hpMult: 1.8, startDust: 420, bossHp: 8200, ability: 'flare',
+    bg: '#060b14', neb: ['#94a3b8', '#38bdf8', '#facc15'], isle: ['#1e293b', '#cbd5e1'], tex: ['#1e293b', '#475569', '#cbd5e1', '#facc15'] },
+  { id: 'guixu', name: '归墟', elem: 'all', boss: 4, bossName: '烛龙', bossSkill: '烛照之球 · 五行轮转', trait: '五行俱全 · 终焉之战',
+    spdMult: 1.2, rangeMult: 1.08, hpMult: 2.2, startDust: 480, bossHp: 11000, ability: 'orb',
+    bg: '#0b0414', neb: ['#7c3aed', '#e11d48', '#22d3ee', '#facc15'], isle: ['#2e1065', '#f0abfc'], tex: ['#1e1b4b', '#4c1d95', '#db2777', '#fde047'] }
 ];
 
-const TOWER_DEFS = [
-  { id: 'kame',    key: '1', name: '龟派气功炮', cost: 80,  color: '#38bdf8', dmg: 44,  cd: 0.95, range: 235, kind: 'beam',    tag: '穿透激光' },
-  { id: 'yinglong',key: '2', name: '应龙雷霆塔', cost: 110, color: '#a855f7', dmg: 38,  cd: 0.85, range: 215, kind: 'chain',   tag: '链式闪电' },
-  { id: 'sword',   key: '3', name: '筋斗云飞剑阵', cost: 120, color: '#facc15', dmg: 34,  cd: 0.42, range: 195, kind: 'sword',   tag: '物理破盾' },
-  { id: 'kunpeng', key: '4', name: '鲲鹏引力黑洞', cost: 100, color: '#22d3ee', dmg: 18,  cd: 0.35, range: 175, kind: 'vortex',  tag: '减速聚怪' },
-  { id: 'bifang',  key: '5', name: '毕方太阳火炮', cost: 140, color: '#f97316', dmg: 68,  cd: 1.45, range: 280, kind: 'mortar',  tag: '范围灼烧' },
-  { id: 'chamber', key: '6', name: '精神时光屋', cost: 130, color: '#34d399', dmg: 0,   cd: 4.0,  range: 170, kind: 'support', tag: '加速产尘' }
+const TOWERS = [
+  { id: 'bow',    key: '1', name: '后羿神弓', elem: 'metal', cost: 90,  dmg: 46, cd: 0.9,  range: 240, kind: 'arrow',  tag: '穿云箭，贯穿一线' },
+  { id: 'drum',   key: '2', name: '雷泽神鼓', elem: 'water', cost: 110, dmg: 36, cd: 0.9,  range: 215, kind: 'chain',  tag: '雷链跳跃多个目标' },
+  { id: 'tree',   key: '3', name: '建木灵根', elem: 'wood',  cost: 100, dmg: 24, cd: 1.1,  range: 205, kind: 'roots',  tag: '破土缠根，范围减速' },
+  { id: 'bird',   key: '4', name: '毕方火鸟', elem: 'fire',  cost: 140, dmg: 64, cd: 1.45, range: 275, kind: 'mortar', tag: '火雨轰炸并灼烧' },
+  { id: 'stone',  key: '5', name: '息壤石灵', elem: 'earth', cost: 120, dmg: 42, cd: 1.25, range: 150, kind: 'slam',   tag: '震地击退周围异兽' },
+  { id: 'turtle', key: '6', name: '洛书灵龟', elem: null,    cost: 130, dmg: 0,  cd: 5.0,  range: 170, kind: 'support', tag: '邻塔攻速 +30%，产星尘' }
 ];
 
-const ENEMY_DEFS = {
-  ershu:   { name: '耳鼠侦察艇',   hp: 65,  spd: 58, r: 10, color: '#34d399', dust: 14, coreDmg: 40 },
-  xingtian:{ name: '刑天无头重甲', hp: 230, spd: 28, r: 16, color: '#ef4444', dust: 28, coreDmg: 95 },
-  dijiang: { name: '帝江空间虫',   hp: 115, spd: 44, r: 13, color: '#c084fc', dust: 22, coreDmg: 60, blink: true },
-  saibaman:{ name: '栽培人自爆荚', hp: 90,  spd: 50, r: 12, color: '#84cc16', dust: 20, coreDmg: 55, stunner: true },
-  jingwei: { name: '精卫陨石手',   hp: 130, spd: 38, r: 13, color: '#fb923c', dust: 24, coreDmg: 45, ranged: true },
-  android: { name: '人造人吸能机', hp: 185, spd: 36, r: 15, color: '#38bdf8', dust: 30, coreDmg: 75, beamResist: 0.7 },
-  kitsune: { name: '九尾妖狐',     hp: 155, spd: 46, r: 14, color: '#f43f5e', dust: 26, coreDmg: 60, split: true },
-  foxfire: { name: '妖狐鬼火',     hp: 45,  spd: 68, r: 8,  color: '#fda4af', dust: 8,  coreDmg: 25 },
-  pixiu:   { name: '貔貅·皮拉夫宝船', hp: 260, spd: 66, r: 16, color: '#facc15', dust: 90, coreDmg: 0, carrier: true }
+const ENEMIES = {
+  ershu:    { name: '耳鼠',   elem: 'earth', hp: 62,  spd: 60, r: 12, dust: 14, coreDmg: 40 },
+  jingwei:  { name: '精卫',   elem: 'fire',  hp: 120, spd: 40, r: 12, dust: 24, coreDmg: 45, ranged: true },
+  wenyao:   { name: '文鳐鱼', elem: 'water', hp: 110, spd: 46, r: 13, dust: 22, coreDmg: 60, blink: true },
+  jiuwei:   { name: '九尾狐', elem: 'wood',  hp: 150, spd: 44, r: 14, dust: 26, coreDmg: 60, split: true },
+  xingtian: { name: '刑天',   elem: 'metal', hp: 240, spd: 27, r: 16, dust: 30, coreDmg: 95 },
+  huhuo:    { name: '狐火',   elem: 'fire',  hp: 42,  spd: 70, r: 8,  dust: 8,  coreDmg: 25 },
+  pixiu:    { name: '貔貅宝船', elem: null,  hp: 260, spd: 66, r: 18, dust: 90, coreDmg: 0, carrier: true }
+};
+const WAVE_POOL = { 1: ['ershu', 'jingwei'], 2: ['ershu', 'jingwei', 'wenyao', 'jiuwei'], 3: ['ershu', 'jingwei', 'wenyao', 'jiuwei', 'xingtian'], 4: ['ershu', 'jingwei', 'wenyao', 'jiuwei', 'xingtian'] };
+
+// ==================== 2. 音效与五声 BGM ====================
+const sfx = {
+  ctx: null, muted: localStorage.getItem('csh_muted') === '1', last: {},
+  init() {
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  tone(f1, f2, dur, type = 'sine', vol = 0.04, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  },
+  throttle(key, gap) { const now = performance.now(); if (now - (this.last[key] || 0) < gap) return false; this.last[key] = now; return true; },
+  build()  { this.tone(392, 784, 0.1, 'square', 0.035); },
+  arrow()  { if (this.throttle('arrow', 60)) this.tone(980, 420, 0.07, 'triangle', 0.03); },
+  drum()   { if (this.throttle('drum', 80)) { this.tone(150, 55, 0.2, 'sine', 0.08); this.tone(1500, 300, 0.07, 'sawtooth', 0.015); } },
+  roots()  { if (this.throttle('roots', 80)) this.tone(240, 120, 0.12, 'square', 0.022); },
+  fire()   { if (this.throttle('fire', 80)) this.tone(320, 90, 0.22, 'sawtooth', 0.03); },
+  slam()   { if (this.throttle('slam', 80)) this.tone(95, 38, 0.24, 'square', 0.055); },
+  boom()   { this.tone(140, 34, 0.32, 'sawtooth', 0.06); },
+  ke()     { if (this.throttle('ke', 70)) this.tone(1320, 1760, 0.05, 'square', 0.018); },
+  pop()    { if (this.throttle('pop', 40)) this.tone(520, 180, 0.07, 'square', 0.022); },
+  shot()   { if (this.throttle('shot', 50)) this.tone(660, 380, 0.06, 'triangle', 0.024); },
+  core()   { if (this.throttle('core', 120)) this.tone(130, 55, 0.3, 'sawtooth', 0.06); },
+  jade()   { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f * 1.02, 0.16, 'triangle', 0.045, i * 0.07)); },
+  roar()   { this.tone(110, 46, 0.7, 'sawtooth', 0.07); this.tone(70, 40, 0.8, 'square', 0.04, 0.05); },
+  dragon() { [196, 262, 294, 392, 440, 523].forEach((f, i) => this.tone(f, f * 1.04, 0.3, 'triangle', 0.05, i * 0.09)); },
+  win()    { [392, 440, 523, 587, 659, 784].forEach((f, i) => this.tone(f, f, 0.2, 'square', 0.04, i * 0.1)); },
+  // 五声音阶慢速 BGM（宫商角徵羽）
+  bgmTimer: null, bgmStep: 0,
+  startBgm() {
+    this.stopBgm();
+    const scale = [262, 294, 330, 392, 440, 523, 587, 659];
+    const phrase = [4, -1, 3, 2, -1, 0, 1, -1, 2, 4, -1, 5, 4, -1, 3, -1, 2, -1, 1, 2, 0, -1, -1, -1, 5, 6, 5, 4, -1, 3, 2, -1];
+    const bass = [131, 98, 110, 98];
+    this.bgmStep = 0;
+    this.bgmTimer = setInterval(() => {
+      if (this.muted || !this.ctx || gameState !== 'PLAYING') return;
+      const s = this.bgmStep++;
+      const n = phrase[s % phrase.length];
+      if (n >= 0) this.tone(scale[n], scale[n] * 1.003, 0.42, 'triangle', 0.016);
+      if (s % 8 === 0) this.tone(bass[(s / 8) % 4], bass[(s / 8) % 4], 1.6, 'sine', 0.03);
+    }, 300);
+  },
+  stopBgm() { if (this.bgmTimer) clearInterval(this.bgmTimer); this.bgmTimer = null; }
 };
 
-// ==================== 2. Web Audio API 音效引擎 ====================
-class SoundFX {
-  constructor() { this.ctx = null; this.muted = false; }
-  init() {
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) this.ctx = new AC();
-    }
-    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
-  }
-  tone(f1, f2, dur, type = 'sine', vol = 0.04) {
-    if (this.muted || !this.ctx) return;
-    const t = this.ctx.currentTime;
-    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(f1, t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.ctx.destination);
-    o.start(t); o.stop(t + dur);
-  }
-  build()   { this.tone(360, 680, 0.09, 'square', 0.04); }
-  beam()    { this.tone(720, 260, 0.14, 'sawtooth', 0.032); }
-  thunder() { this.tone(1100, 160, 0.12, 'sawtooth', 0.032); }
-  sword()   { this.tone(620, 980, 0.06, 'triangle', 0.025); }
-  boom()    { this.tone(140, 38, 0.24, 'sawtooth', 0.055); }
-  ki()      { this.tone(540, 320, 0.07, 'triangle', 0.028); }
-  ball()    { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.05, 0.14, 'triangle', 0.045), i * 65)); }
-  shenron() { [130, 196, 261, 392, 523].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.15, 0.28, 'sawtooth', 0.05), i * 95)); }
-  wish()    { [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => this.tone(f, f, 0.18, 'square', 0.045), i * 70)); }
-  warn()    { this.tone(240, 180, 0.18, 'sawtooth', 0.045); }
-}
-const sfx = new SoundFX();
-
-// ==================== 3. 全局状态与持久化 ====================
-const canvas = document.getElementById('gameCanvas');
+// ==================== 3. 状态 ====================
+const canvas = $('gameCanvas');
 const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
 
-const STORAGE_KEY = 'csh_progress_v1';
+const STORAGE_KEY = 'csh_progress_v2';
 let progress = { unlocked: 1, bestScores: {} };
 try {
-  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+  const old = JSON.parse(localStorage.getItem('csh_progress_v1') || 'null');
   if (saved && typeof saved.unlocked === 'number') progress = { unlocked: Math.max(1, Math.min(5, saved.unlocked)), bestScores: saved.bestScores || {} };
+  else if (old && typeof old.unlocked === 'number') progress.unlocked = Math.max(1, Math.min(5, old.unlocked));
 } catch (_e) {}
+const saveProgress = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (_e) {} };
 
-function saveProgress() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (_e) {}
-}
-
-let gameState = 'TITLE'; // TITLE, PLAYING, PAUSED, WISH, SHENRON_INTRO, MAP, END
-let planetIdx = 0;
-let speedMult = 1;
-let worldTime = 0, lastTs = 0, runScore = 0;
-let dust = 300, coreHp = 1000, maxCoreHp = 1000, coreShield = 0, coreShieldTimer = 0;
-let ki = 100, maxKi = 100;
-let dragonBalls = 0, ssjAwakened = false, shenronTimer = 0;
-let wave = 0, waveActive = false, waveCountdown = 5.5, spawnQueue = [], spawnTimer = 0, waveCoreHit = false;
-let kills = 0, orbsDropped = 0;
-
-let selectedTowerType = null; // 0..5
-let selectedSlotIdx = -1;
-let targetingMode = null; // 'q' | null
+let gameState = 'TITLE'; // TITLE PLAYING PAUSED MAP DRAGON WISH END
+let planetIdx = Math.min(progress.unlocked - 1, 0);
+let speedMult = 1, timeScale = 1, slowmoT = 0;
+let worldTime = 0, lastTs = 0, runScore = 0, kills = 0;
+let dust = 0, coreHp = 1000, maxCoreHp = 1000, coreShield = 0, coreShieldTimer = 0;
+let ki = 100; const maxKi = 100;
+let jades = 0, blessed = false, dragonT = 0;
+let wave = 0, waveActive = false, waveCountdown = 8, spawnQueue = [], spawnTimer = 0, waveCoreHit = false;
+let selType = null, selSlot = -1, hoverSlot = -1, hoverType = null, aimQ = false;
 let qCd = 0, wCd = 0;
-let spiritBombs = [];
-let slots = [], enemies = [], bullets = [], beams = [], particles = [], floatTexts = [], stars = [];
-let hakaiOrbs = [];
-
+let slots = [], enemies = [], bullets = [], fx = [], particles = [], floats = [], orbs = [], meteors = [];
+let shakeT = 0, shakeMag = 0, flashT = 0, flashCol = '#fff', vignetteT = 0, bossDeathT = 0;
+let bgCanvas = null, twinkles = [], planetTex = null, planetPal = null;
 const mouse = { x: W / 2, y: H / 2, down: false, fireCd: 0 };
-let bannerTimer = 0;
+let bannerT = 0;
 
-function showBanner(msg, dur = 3.0) {
-  const el = document.getElementById('banner-tip');
-  el.textContent = msg;
-  el.classList.remove('hidden');
-  bannerTimer = dur;
-}
+const P = () => PLANETS[planetIdx];
+const rand = (a, b) => a + Math.random() * (b - a);
 
-function addFloat(x, y, text, color = '#fff', size = 13) {
-  floatTexts.push({ x, y, text, color, size, life: 0.85, maxLife: 0.85 });
-}
-
-function addSparks(x, y, color, count = 7) {
-  for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2, s = 50 + Math.random() * 140;
-    particles.push({ kind: 'dot', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, color, life: 0.32, maxLife: 0.32, sz: 3.5 });
+// ==================== 4. 工具：飘字 / 粒子 / 震屏 ====================
+function banner(msg, dur = 3) { const el = $('banner'); el.textContent = msg; el.classList.remove('hidden'); bannerT = dur; }
+function addFloat(x, y, text, color = '#fff', size = 13, tag = '') { floats.push({ x, y, text, color, size, tag, life: 0.9, max: 0.9 }); }
+function shake(mag, dur) { if (mag >= shakeMag || shakeT <= 0) { shakeMag = mag; shakeT = dur; } }
+function burst(x, y, colors, n = 10, spd = 160, size = 4, life = 0.45) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = spd * (0.35 + Math.random() * 0.75);
+    particles.push({ kind: 'px', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, c: colors[i % colors.length], sz: size * (0.6 + Math.random() * 0.8), life: life * (0.6 + Math.random() * 0.6), max: life });
   }
 }
+function ring(x, y, r0, r1, color, life = 0.35, w = 3) { particles.push({ kind: 'ring', x, y, r0, r1, c: color, life, max: life, w }); }
+function embers(x, y, color, n = 3) {
+  for (let i = 0; i < n; i++) particles.push({ kind: 'px', x: x + rand(-6, 6), y: y + rand(-4, 4), vx: rand(-15, 15), vy: rand(-60, -20), c: color, sz: rand(2, 3.5), life: rand(0.3, 0.6), max: 0.6 });
+}
+function pointToSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2)) : 0;
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
-function initStars() {
-  stars = [];
-  for (let i = 0; i < 140; i++) {
-    stars.push({
-      x: Math.random() * W, y: Math.random() * H,
-      r: Math.random() < 0.2 ? 2 : 1.2,
-      a: 0.25 + Math.random() * 0.7,
-      tw: Math.random() * 6
-    });
+// ==================== 5. 星域背景与像素星球 ====================
+function buildBackground(p, idx) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const rnd = mulberry(1000 + idx * 77);
+  g.fillStyle = p.bg; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 8; k++) {
+    const x = rnd() * W, y = rnd() * H, rr = 200 + rnd() * 260;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+    const [cr, cg, cb] = hexRgb(p.neb[k % p.neb.length]);
+    gr.addColorStop(0, `rgba(${cr},${cg},${cb},0.13)`); gr.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
   }
+  g.globalCompositeOperation = 'source-over';
+  for (let k = 0; k < 260; k++) {
+    g.globalAlpha = 0.2 + rnd() * 0.6;
+    g.fillStyle = rnd() < 0.15 ? '#fde68a' : '#e0e7ff';
+    const s = rnd() < 0.12 ? 2 : 1;
+    g.fillRect(Math.floor(rnd() * W), Math.floor(rnd() * H), s, s);
+  }
+  g.globalAlpha = 1;
+  // 远处浮岛剪影
+  [[110, 430, 1], [1180, 300, 1], [1110, 610, 0.8], [190, 200, 0.7], [960, 150, 0.6]].forEach(([x, y, k]) => drawIsland(g, x, y, k, p, rnd));
+  twinkles = Array.from({ length: 46 }, () => ({ x: Math.floor(rnd() * W), y: Math.floor(rnd() * H), ph: rnd() * 6, s: rnd() < 0.3 ? 2 : 1 }));
+  return c;
+}
+function drawIsland(g, x, y, k, p, rnd) {
+  const px = 4, wCells = Math.round((14 + rnd() * 10) * k), hCells = Math.round(wCells * 0.75);
+  g.globalAlpha = 0.5 * k + 0.15;
+  for (let row = 0; row < hCells; row++) {
+    const frac = row / hCells;
+    const half = Math.max(1, Math.round((wCells / 2) * Math.pow(1 - frac, 0.85) + (rnd() - 0.5) * 2));
+    g.fillStyle = row < 2 ? p.isle[1] : row % 3 === 0 ? shade(p.isle[0], 1.25) : p.isle[0];
+    g.fillRect(Math.round(x - half * px), Math.round(y + row * px), half * 2 * px, px);
+  }
+  g.fillStyle = shade(p.isle[0], 0.7);
+  const tx = Math.round(x + (rnd() - 0.5) * wCells * 1.4);
+  if (rnd() < 0.5) { // 亭
+    g.fillRect(tx - 10, y - 18, 20, 4); g.fillRect(tx - 6, y - 14, 3, 14); g.fillRect(tx + 3, y - 14, 3, 14); g.fillRect(tx - 14, y - 22, 28, 4);
+  } else { // 松
+    g.fillRect(tx - 2, y - 16, 4, 16); g.fillRect(tx - 12, y - 24, 24, 6); g.fillRect(tx - 8, y - 30, 16, 6);
+  }
+  g.globalAlpha = 1;
+}
+function shade(hex, k) { const [r, g, b] = hexRgb(hex); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+
+const PL = 32; // 星球像素分辨率（放大 4 倍画出 128px）
+const pCan = document.createElement('canvas'); pCan.width = pCan.height = PL;
+const pCtx = pCan.getContext('2d');
+const pImg = pCtx.createImageData(PL, PL);
+function buildPlanetTex(idx) {
+  const rnd = mulberry(500 + idx * 31), TW = 64, TH = 32;
+  const grid = (gw, gh) => Array.from({ length: gw * gh }, () => rnd());
+  const g1 = grid(8, 4), g2 = grid(16, 8);
+  const sample = (g, gw, gh, u, v) => {
+    const x = u * gw, y = v * (gh - 1), x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+    const at = (xx, yy) => g[(Math.min(gh - 1, yy)) * gw + ((xx % gw) + gw) % gw];
+    const a = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx, b = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
+    return a * (1 - fy) + b * fy;
+  };
+  const tex = new Float32Array(TW * TH);
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) tex[y * TW + x] = sample(g1, 8, 4, x / TW, y / TH) * 0.68 + sample(g2, 16, 8, x / TW, y / TH) * 0.32;
+  return tex;
+}
+function renderPlanet(t) {
+  const p = P(), d = pImg.data, L = [-0.45, -0.55, 0.7], ll = Math.hypot(...L);
+  const rot = t * 2.2;
+  for (let y = 0; y < PL; y++) for (let x = 0; x < PL; x++) {
+    const i = (y * PL + x) * 4;
+    const nx = (x + 0.5 - PL / 2) / (PL / 2), ny = (y + 0.5 - PL / 2) / (PL / 2), d2 = nx * nx + ny * ny;
+    if (d2 > 1) { d[i + 3] = 0; continue; }
+    const z = Math.sqrt(1 - d2);
+    const u = ((Math.atan2(nx, z) / Math.PI + 0.5) * 32 + rot) % 64;
+    const v = Math.min(31, Math.max(0, Math.floor((Math.asin(ny) / Math.PI + 0.5) * 31)));
+    const h = planetTex[v * 64 + (Math.floor(u) + 64) % 64];
+    const col = planetPal[h < 0.42 ? 0 : h < 0.55 ? 1 : h < 0.7 ? 2 : 3];
+    const lit = Math.max(0, (nx * L[0] + ny * L[1] + z * L[2]) / ll);
+    const k = 0.32 + 0.85 * lit - (d2 > 0.86 ? 0.1 : 0);
+    d[i] = Math.min(255, col[0] * k); d[i + 1] = Math.min(255, col[1] * k); d[i + 2] = Math.min(255, col[2] * k); d[i + 3] = 255;
+  }
+  pCtx.putImageData(pImg, 0, 0);
 }
 
+// ==================== 6. 星轨槽位 ====================
 function buildSlots() {
   slots = [];
-  const layouts = [
-    { ring: 0, r: RING_RADII[0], angles: [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6] },
-    { ring: 1, r: RING_RADII[1], angles: [-Math.PI * 0.75, -Math.PI * 0.25, Math.PI * 0.25, Math.PI * 0.75] },
-    { ring: 2, r: RING_RADII[2], angles: [-Math.PI / 2, -0.32, 0.94, Math.PI - 0.94, Math.PI + 0.32] }
-  ];
-  layouts.forEach(l => {
-    l.angles.forEach(a => {
-      slots.push({
-        ring: l.ring, r: l.r, angle: a,
-        x: CX + Math.cos(a) * l.r,
-        y: CY + Math.sin(a) * l.r,
-        tower: null
-      });
-    });
+  RINGS.forEach((rg, ri) => rg.angles.forEach(a => slots.push({ ring: ri, r: rg.r, base: a * D2R, x: 0, y: 0, tower: null })));
+  placeSlots();
+}
+function placeSlots() { slots.forEach(s => { const a = s.base + ringRot[s.ring]; s.x = CX + Math.cos(a) * s.r; s.y = CY + Math.sin(a) * s.r; }); }
+function neighborsOf(i) { const s = slots[i]; return slots.filter((o, j) => j !== i && Math.hypot(o.x - s.x, o.y - s.y) <= 165); }
+
+function towerStat(t) {
+  const def = TOWERS[t.type], slot = slots[t.slot];
+  let shengFrom = null, turtle = 1;
+  neighborsOf(t.slot).forEach(n => {
+    const nt = n.tower; if (!nt || nt.stun > 0) return;
+    const nd = TOWERS[nt.type];
+    if (nd.elem && def.elem && SHENG[nd.elem] === def.elem) shengFrom = nd.elem;
+    if (nd.kind === 'support') turtle = Math.max(turtle, 1.3 + (nt.lv - 1) * 0.15);
   });
+  const lvMult = 1 + (t.lv - 1) * 0.55;
+  const dmg = Math.round(def.dmg * lvMult * (blessed ? 1.35 : 1) * (shengFrom ? 1.25 : 1));
+  const spd = (blessed ? 1.3 : 1) * (1 + (t.lv - 1) * 0.12) * turtle;
+  return {
+    dmg, cd: def.cd / spd, shengFrom, turtle,
+    range: Math.round(def.range * P().rangeMult * (1 + (t.lv - 1) * 0.1)),
+    upCost: Math.round(def.cost * (t.lv === 1 ? 0.9 : 1.45)),
+    slot
+  };
 }
 
-// ==================== 4. 战局初始化与波次生成 ====================
+// ==================== 7. 开局与波次 ====================
 function startPlanet(idx) {
   sfx.init();
   planetIdx = idx;
-  const p = PLANETS[planetIdx];
-  dust = p.startDust;
-  maxCoreHp = 1000;
-  coreHp = 1000;
-  coreShield = 0;
-  coreShieldTimer = 0;
-  ki = 100;
-  wave = 0;
-  waveActive = false;
-  waveCountdown = 6.0;
-  spawnQueue = [];
-  spawnTimer = 0;
-  enemies = [];
-  bullets = [];
-  beams = [];
-  particles = [];
-  floatTexts = [];
-  spiritBombs = [];
-  hakaiOrbs = [];
-  qCd = 0;
-  wCd = 0;
-  kills = 0;
-  runScore = 0;
-  ssjAwakened = false;
-  selectedTowerType = null;
-  selectedSlotIdx = -1;
-  targetingMode = null;
-
+  const p = P();
+  dust = p.startDust; maxCoreHp = 1000; coreHp = 1000; coreShield = 0; coreShieldTimer = 0; ki = maxKi;
+  wave = 0; waveActive = false; waveCountdown = 9; spawnQueue = []; spawnTimer = 0;
+  enemies = []; bullets = []; fx = []; particles = []; floats = []; orbs = []; meteors = [];
+  qCd = 0; wCd = 0; kills = 0; runScore = 0; blessed = false; bossDeathT = 0; slowmoT = 0; timeScale = 1;
+  selType = null; selSlot = -1; aimQ = false;
+  ringRot[0] = ringRot[1] = ringRot[2] = 0;
   buildSlots();
-  document.getElementById('modal-title').classList.add('hidden');
-  document.getElementById('modal-map').classList.add('hidden');
-  document.getElementById('modal-pause').classList.add('hidden');
-  document.getElementById('modal-end').classList.add('hidden');
-  document.getElementById('modal-wish').classList.add('hidden');
-  document.getElementById('hud').classList.add('visible');
-
+  bgCanvas = buildBackground(p, idx);
+  planetTex = buildPlanetTex(idx);
+  planetPal = p.tex.map(hexRgb);
+  ['m-title', 'm-map', 'm-pause', 'm-end', 'm-wish'].forEach(id => $(id).classList.add('hidden'));
+  $('hud').classList.remove('hidden');
   gameState = 'PLAYING';
-  showBanner(`🚀 已降临【${p.name}】！先选炮台部署轨道防线，或点击提前开波`, 4.0);
-  syncHUD();
+  refreshInspector();
+  if (p.elem === 'all') banner('归墟异兽五行俱全，烛龙每 6 秒轮转属性：均衡布阵，善用相生', 5);
+  else {
+    const counter = KE_BY[p.elem], tw = TOWERS.find(t => t.elem === counter);
+    banner(`本星域异兽多属【${ELEM[p.elem].zh}】· ${ELEM[counter].zh}克${ELEM[p.elem].zh}：多建【${tw.name}】`, 5);
+  }
+  sfx.startBgm();
 }
 
-function getWaveComposition(wNum) {
-  const list = [];
-  if (wNum === 1) {
-    for (let i = 0; i < 8 + planetIdx * 2; i++) list.push(i % 4 === 3 ? 'xingtian' : 'ershu');
-  } else if (wNum === 2) {
-    for (let i = 0; i < 10 + planetIdx * 2; i++) {
-      list.push(i % 5 === 0 ? 'dijiang' : i % 3 === 0 ? 'jingwei' : 'ershu');
-    }
-    list.push('pixiu');
-  } else if (wNum === 3) {
-    for (let i = 0; i < 12 + planetIdx * 2; i++) {
-      const pool = ['ershu', 'xingtian', 'saibaman', 'android', 'kitsune'];
-      list.push(pool[i % pool.length]);
-    }
-  } else if (wNum === 4) {
-    for (let i = 0; i < 14 + planetIdx * 2; i++) {
-      const pool = ['xingtian', 'dijiang', 'saibaman', 'jingwei', 'android', 'kitsune'];
-      list.push(pool[i % pool.length]);
-    }
-    list.push('pixiu');
-  } else {
-    // 第 5 波：Boss + 护卫
-    for (let i = 0; i < 8; i++) list.push(i % 2 === 0 ? 'xingtian' : 'android');
+function waveList(w) {
+  const p = P(), list = [];
+  if (w === 5) {
+    const escorts = Object.keys(ENEMIES).filter(k => !ENEMIES[k].carrier && k !== 'huhuo' && (p.elem === 'all' || ENEMIES[k].elem === p.elem));
+    for (let i = 0; i < 8; i++) list.push(escorts[i % escorts.length]);
     list.push('BOSS');
+    return list;
   }
+  const pool = WAVE_POOL[w], n = [8, 10, 12, 14][w - 1] + planetIdx * 2;
+  const weights = pool.map(k => (ENEMIES[k].elem === p.elem ? 3 : 1));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < n; i++) {
+    let x = Math.random() * sum, k = 0;
+    while (x > weights[k]) { x -= weights[k]; k++; }
+    list.push(pool[k]);
+  }
+  if (w === 2 || w === 4) list.splice(Math.floor(n / 2), 0, 'pixiu');
   return list;
 }
 
-function launchNextWave(earlyBonus = false) {
+function launchWave(early = false) {
   if (waveActive || wave >= 5) return;
-  wave++;
-  waveActive = true;
-  waveCoreHit = false;
-  if (earlyBonus && wave > 1) {
-    const bonus = Math.round(waveCountdown * 8) + 25;
-    dust += bonus;
-    addFloat(CX, CY - 95, `提前开波 +${bonus} 星尘`, '#facc15', 15);
-  }
-  spawnQueue = getWaveComposition(wave);
-  spawnTimer = 0.2;
-  if (wave === 5) {
-    sfx.warn();
-    showBanner(`⚠️ 警告！【${PLANETS[planetIdx].bossName}】正在撕裂星域虫洞降临！`, 4.2);
-  } else {
-    showBanner(`第 ${wave}/4 波异兽潮来袭！`, 2.2);
-  }
-  syncHUD();
+  if (early && wave >= 1) { const bonus = Math.round(waveCountdown * 8) + 25; dust += bonus; addFloat(CX, CY - 100, `提前开波 +${bonus}`, '#ffd23f', 15); }
+  wave++; waveActive = true; waveCoreHit = false;
+  spawnQueue = waveList(wave); spawnTimer = 0.2;
+  if (wave === 5) { sfx.roar(); shake(6, 0.6); banner(`⚠️ 星域镇守【${P().bossName}】撕裂虫洞降临！`, 4); }
+  else banner(`第 ${wave} / 4 波异兽来袭`, 2.2);
 }
 
-function spawnEnemy(kind) {
-  const p = PLANETS[planetIdx];
-  const angle = Math.random() * Math.PI * 2;
-  const dist = 420 + Math.random() * 40;
-  const x = CX + Math.cos(angle) * dist;
-  const y = CY + Math.sin(angle) * dist;
-
+function spawn(kind) {
+  const p = P(), angle = Math.random() * Math.PI * 2, dist = 430 + Math.random() * 40;
   if (kind === 'BOSS') {
-    const bossHp = Math.round(p.bossHp);
-    enemies.push({
-      isBoss: true, kind: 'BOSS', name: p.bossName,
-      x, y, angle, dist, r: 28,
-      hp: bossHp, maxHp: bossHp,
-      spd: 14 * p.spdMult, color: '#e11d48', dust: 260, coreDmg: 450,
-      abilityCd: 6.5, hitFlash: 0, slow: 0, burn: 0, burnTick: 0,
-      shootCd: 2.8, dashTimer: 0
-    });
+    enemies.push({ isBoss: true, kind: 'boss', name: p.bossName, elem: p.elem === 'all' ? 'wood' : p.elem,
+      angle, dist, x: 0, y: 0, r: 34, hp: p.bossHp, maxHp: p.bossHp, spd: 14 * p.spdMult, dust: 260, coreDmg: 450,
+      abilityCd: 6, abilityFx: 0, hit: 0, slow: 0, slowT: 0, burn: 0, burnTick: 0, face: 1, spawnT: 0 });
     return;
   }
-
-  const d = ENEMY_DEFS[kind];
-  const hpScale = p.hpMult * (1 + (wave - 1) * 0.22);
-  const hp = Math.round(d.hp * hpScale);
-  enemies.push({
-    kind, name: d.name,
-    x, y, angle, dist, r: d.r,
-    hp, maxHp: hp,
-    spd: d.spd * p.spdMult, color: d.color, dust: d.dust, coreDmg: d.coreDmg,
-    carrier: !!d.carrier, carrierDir: Math.random() < 0.5 ? 1 : -1, carrierLife: 13.5,
-    blink: !!d.blink, blinkCd: 3.2,
-    stunner: !!d.stunner, ranged: !!d.ranged, shootCd: 2.2,
-    beamResist: d.beamResist || 0, split: !!d.split,
-    hitFlash: 0, slow: 0, burn: 0, burnTick: 0
-  });
+  const d = ENEMIES[kind];
+  const hp = Math.round(d.hp * p.hpMult * (1 + (Math.max(1, wave) - 1) * 0.22));
+  enemies.push({ kind, name: d.name, elem: d.elem, angle, dist, x: 0, y: 0, r: d.r, hp, maxHp: hp,
+    spd: d.spd * p.spdMult, dust: d.dust, coreDmg: d.coreDmg, carrier: !!d.carrier, carrierDir: Math.random() < 0.5 ? 1 : -1, carrierLife: 13.5,
+    blink: !!d.blink, blinkCd: 3.2, ranged: !!d.ranged, shootCd: 2.2, split: !!d.split,
+    hit: 0, slow: 0, slowT: 0, burn: 0, burnTick: 0, face: 1, spawnT: 0, ph: Math.random() * 6 });
 }
 
-// ==================== 5. 炮台建造、升级与龙珠许愿 ====================
-function getTowerStat(tower) {
-  const def = TOWER_DEFS[tower.typeIdx];
-  const p = PLANETS[planetIdx];
-  const lvMult = 1 + (tower.lv - 1) * 0.55;
-  const ssjDmg = ssjAwakened ? 1.35 : 1.0;
-  const ssjSpd = ssjAwakened ? 1.3 : 1.0;
+const curElem = (e) => (e.isBoss && P().elem === 'all') ? ORDER[Math.floor(worldTime / 6) % 5] : e.elem;
 
-  // 检查相邻的精神时光屋加成
-  let chamberMult = 1.0;
-  const slot = slots[tower.slotIdx];
-  slots.forEach(s => {
-    if (s.tower && s.tower !== tower && TOWER_DEFS[s.tower.typeIdx].kind === 'support' && s.tower.stun <= 0) {
-      if (Math.hypot(s.x - slot.x, s.y - slot.y) <= 175) {
-        chamberMult = Math.max(chamberMult, 1 + 0.3 + (s.tower.lv - 1) * 0.15);
-      }
-    }
-  });
-
-  return {
-    dmg: Math.round(def.dmg * lvMult * ssjDmg),
-    cd: def.cd / (ssjSpd * chamberMult * (1 + (tower.lv - 1) * 0.12)),
-    range: Math.round(def.range * p.rangeMult * (1 + (tower.lv - 1) * 0.1)),
-    upgradeCost: Math.round(def.cost * (tower.lv === 1 ? 0.9 : 1.45))
-  };
-}
-
-function buildTowerAt(slotIdx, typeIdx) {
-  const slot = slots[slotIdx];
-  if (!slot || slot.tower) return false;
-  const def = TOWER_DEFS[typeIdx];
-  if (dust < def.cost) {
-    showBanner(`星尘不足！需要 ${def.cost} 星尘`, 1.8);
-    return false;
-  }
+// ==================== 8. 建造 / 升级 / 山海玉 ====================
+function build(slotIdx, type) {
+  const s = slots[slotIdx], def = TOWERS[type];
+  if (!s || s.tower) return false;
+  if (dust < def.cost) { banner(`星尘不足：需要 ${def.cost}`, 1.6); return false; }
   dust -= def.cost;
-  slot.tower = {
-    typeIdx, slotIdx, lv: 1, cd: 0.2, stun: 0, totalSpent: def.cost,
-    kills: 0, aimAngle: slot.angle, swordAngle: 0
-  };
+  s.tower = { type, slot: slotIdx, lv: 1, cd: 0.25, stun: 0, spent: def.cost, kills: 0, aim: s.base + ringRot[s.ring], kick: 0 };
   sfx.build();
-  addSparks(slot.x, slot.y, def.color, 10);
-  selectedSlotIdx = slotIdx;
-  syncHUD();
+  burst(s.x, s.y - 10, [def.elem ? ELEM[def.elem].c : '#5eead4', '#ffffff'], 14, 120, 4);
+  ring(s.x, s.y, 6, 40, def.elem ? ELEM[def.elem].c : '#5eead4', 0.3);
+  selSlot = slotIdx; selType = null; refreshInspector();
   return true;
 }
-
-function upgradeSelectedTower() {
-  const slot = slots[selectedSlotIdx];
-  if (!slot || !slot.tower || slot.tower.lv >= 3) return;
-  const st = getTowerStat(slot.tower);
-  if (dust < st.upgradeCost) {
-    showBanner(`星尘不足！升级需要 ${st.upgradeCost} 星尘`, 1.8);
-    return;
-  }
-  dust -= st.upgradeCost;
-  slot.tower.totalSpent += st.upgradeCost;
-  slot.tower.lv++;
-  sfx.build();
-  addSparks(slot.x, slot.y, '#facc15', 14);
-  addFloat(slot.x, slot.y - 18, `升至 Lv.${slot.tower.lv}!`, '#facc15', 14);
-  syncHUD();
+function upgrade() {
+  const s = slots[selSlot]; if (!s || !s.tower || s.tower.lv >= 3) return;
+  const st = towerStat(s.tower);
+  if (dust < st.upCost) { banner(`星尘不足：升级需要 ${st.upCost}`, 1.6); return; }
+  dust -= st.upCost; s.tower.spent += st.upCost; s.tower.lv++;
+  sfx.build(); burst(s.x, s.y - 14, ['#ffd23f', '#ffffff'], 18, 140, 4); ring(s.x, s.y - 10, 8, 46, '#ffd23f', 0.35);
+  addFloat(s.x, s.y - 40, `Lv.${s.tower.lv}`, '#ffd23f', 16);
+  refreshInspector();
 }
-
-function sellSelectedTower() {
-  const slot = slots[selectedSlotIdx];
-  if (!slot || !slot.tower) return;
-  const refund = Math.round(slot.tower.totalSpent * 0.75);
-  dust += refund;
-  addFloat(slot.x, slot.y - 12, `+${refund} 星尘`, '#facc15', 14);
-  slot.tower = null;
-  selectedSlotIdx = -1;
-  sfx.ki();
-  syncHUD();
+function sell() {
+  const s = slots[selSlot]; if (!s || !s.tower) return;
+  const refund = Math.round(s.tower.spent * 0.75);
+  dust += refund; addFloat(s.x, s.y - 30, `+${refund} 星尘`, '#ffd23f', 14);
+  burst(s.x, s.y - 10, ['#9aa3c7', '#ffffff'], 10, 100, 3);
+  s.tower = null; selSlot = -1; sfx.pop(); refreshInspector();
 }
-
-function grantDragonBall(sourceLabel) {
-  if (dragonBalls >= 7) {
-    dust += 80;
-    addFloat(CX, CY - 80, `龙珠已满 +80 星尘`, '#facc15', 14);
-    return;
-  }
-  dragonBalls++;
-  sfx.ball();
-  showBanner(`🔮 获得第 ${dragonBalls} 颗龙珠（${sourceLabel}）！`, 3.0);
-  if (dragonBalls === 7) {
-    showBanner('✨ 七颗龙珠集齐！点击右上角【🐉 召唤神龙】许愿！', 5.0);
-  }
-  syncHUD();
+function grantJade(src) {
+  if (jades >= 7) { dust += 80; addFloat(CX, CY - 90, '山海玉已满 +80 星尘', '#ffd23f', 14); return; }
+  jades++; sfx.jade();
+  banner(`💠 获得第 ${jades} 枚山海玉（${src}）`, 3);
+  if (jades === 7) banner('✨ 七枚山海玉已集齐！点击右上角【召唤应龙】许愿', 5);
 }
-
-function openShenronWish() {
-  if (dragonBalls < 7 || gameState !== 'PLAYING') return;
-  sfx.shenron();
-  gameState = 'SHENRON_INTRO';
-  shenronTimer = 1.35;
+function summonDragon() {
+  if (jades < 7 || gameState !== 'PLAYING') return;
+  sfx.dragon(); gameState = 'DRAGON'; dragonT = 1.6;
 }
-
-function showWishModal() {
+function showWish() {
   gameState = 'WISH';
   const wishes = [
-    {
-      icon: '💖', title: '不死神躯 · 满血净空',
-      desc: '星球核心回复至满血 + 获得 350 护盾，并立刻蒸发场上所有非 Boss 敌舰！',
-      fn: () => {
-        coreHp = maxCoreHp;
-        coreShield += 350;
-        for (let i = enemies.length - 1; i >= 0; i--) {
-          if (!enemies[i].isBoss) {
-            addSparks(enemies[i].x, enemies[i].y, '#fde047', 10);
-            dust += enemies[i].dust;
-            enemies.splice(i, 1);
-          }
-        }
-        showBanner('🐉 神龙实现愿望：星球满血并清空普通敌舰！', 3.5);
-      }
-    },
-    {
-      icon: '⚡', title: '超级赛亚人觉醒',
-      desc: '所有炮台永久点亮金色超赛气焰：攻速 +30%，全伤害 +35%（本星持续生效）！',
-      fn: () => {
-        ssjAwakened = true;
-        showBanner('🐉 神龙实现愿望：全炮台觉醒超级赛亚人金焰！', 3.5);
-      }
-    },
-    {
-      icon: '💰', title: '星尘暴富 · 集体飞升',
-      desc: '立刻获得 +600 星尘，且场上全部已有炮台免费升 1 级（最高 Lv.3）！',
-      fn: () => {
-        dust += 600;
-        slots.forEach(s => {
-          if (s.tower && s.tower.lv < 3) {
-            s.tower.lv++;
-            addSparks(s.x, s.y, '#facc15', 10);
-          }
-        });
-        showBanner('🐉 神龙实现愿望：+600 星尘且全部炮台升阶！', 3.5);
-      }
-    }
+    { t: '💖 回春 · 净空', d: '星球核心回满并获得 350 护盾，场上所有普通异兽当场化为星尘。', fn: () => {
+      coreHp = maxCoreHp; coreShield += 350;
+      enemies.filter(e => !e.isBoss).forEach(e => { burst(e.x, e.y, ['#3dff9a', '#ffffff'], 8); dust += e.dust; e.hp = 0; e.dead = true; });
+    } },
+    { t: '⚡ 应龙之怒', d: '本星域内所有炮台燃起金色龙焰：伤害 +35%，攻速 +30%。', fn: () => { blessed = true; } },
+    { t: '💰 聚宝 · 飞升', d: '立即获得 600 星尘，场上每座炮台免费升 1 级（最高 Lv.3）。', fn: () => {
+      dust += 600; slots.forEach(s => { if (s.tower && s.tower.lv < 3) { s.tower.lv++; burst(s.x, s.y - 12, ['#ffd23f'], 10); } });
+    } }
   ];
-
-  const grid = document.getElementById('wish-grid');
-  grid.innerHTML = wishes.map((w, idx) => `
-    <button class="wish-card" data-w="${idx}">
-      <div style="font-size:26px;">${w.icon}</div>
-      <div style="font-size:15px;font-weight:900;color:#fde047;">${w.title}</div>
-      <div style="font-size:12px;color:#cbd5e1;line-height:1.5;">${w.desc}</div>
-    </button>
-  `).join('');
-  grid.querySelectorAll('.wish-card').forEach((el, idx) => {
-    el.onclick = () => {
-      sfx.wish();
-      dragonBalls = 0;
-      wishes[idx].fn();
-      document.getElementById('modal-wish').classList.add('hidden');
-      gameState = 'PLAYING';
-      syncHUD();
-    };
+  const grid = $('wish-grid');
+  grid.innerHTML = wishes.map((w, i) => `<button class="wish px" data-i="${i}"><h3>${w.t}</h3><p>${w.d}</p></button>`).join('');
+  grid.querySelectorAll('.wish').forEach(el => el.onclick = () => {
+    sfx.win(); jades = 0; wishes[Number(el.dataset.i)].fn();
+    $('m-wish').classList.add('hidden'); gameState = 'PLAYING'; refreshInspector();
+    banner('🐉 应龙已实现你的愿望', 2.5);
   });
-  document.getElementById('modal-wish').classList.remove('hidden');
+  $('m-wish').classList.remove('hidden');
 }
 
-// ==================== 6. 主动技能与核心战斗更新 ====================
-function castSpiritBomb(tx, ty) {
+// ==================== 9. 主动技能 ====================
+function castMeteor(x, y) {
   if (qCd > 0) return;
-  qCd = 18;
-  targetingMode = null;
-  spiritBombs.push({ x: tx, y: ty, timer: 1.35, maxTimer: 1.35 });
-  sfx.shenron();
-  showBanner('☄️ 元气弹聚能中！1.35 秒后引爆！', 1.6);
-  syncHUD();
+  qCd = 18; aimQ = false;
+  meteors.push({ x, y, t: 1.1, max: 1.1 });
+  sfx.tone(900, 120, 1.1, 'sawtooth', 0.025);
 }
-
-function castNuwaBarrier() {
-  if (wCd > 0) return;
-  wCd = 14;
-  coreShield = Math.min(400, coreShield + 180);
-  coreShieldTimer = 6.0;
-  sfx.wish();
-  particles.push({ kind: 'ring', x: CX, y: CY, r: CORE_R, maxR: 320, life: 0.45, maxLife: 0.45, color: '#38bdf8' });
+function castBarrier() {
+  if (wCd > 0 || gameState !== 'PLAYING') return;
+  wCd = 14; coreShield = Math.min(400, coreShield + 180); coreShieldTimer = 6;
+  sfx.tone(523, 1046, 0.4, 'triangle', 0.05);
+  ORDER.forEach((el, k) => ring(CX, CY, CORE_R, 300 + k * 12, ELEM[el].c, 0.45 + k * 0.05, 4));
+  shake(4, 0.25);
   enemies.forEach(e => {
     if (e.carrier) return;
-    const d = Math.hypot(e.x - CX, e.y - CY);
-    if (d < 310) {
-      const push = e.isBoss ? 55 : 110;
-      e.dist = Math.min(440, e.dist + push);
-      e.x = CX + Math.cos(e.angle) * e.dist;
-      e.y = CY + Math.sin(e.angle) * e.dist;
-      damageEnemy(e, 75, 'pure');
-    }
+    if (Math.hypot(e.x - CX, e.y - CY) < 310) { e.dist = Math.min(440, e.dist + (e.isBoss ? 55 : 110)); damage(e, 75, { type: 'pure' }); }
   });
-  showBanner('🛡️ 女娲补天结界展开：核心护盾 +180，外围敌舰被震退！', 2.4);
-  syncHUD();
+  banner('🛡️ 补天结界：核心护盾 +180，周围异兽被震退', 2.2);
 }
 
-function damageEnemy(e, dmg, dmgType = 'normal', sourceTower = null) {
+// ==================== 10. 伤害与击杀 ====================
+function damage(e, raw, src = {}) {
   if (e.hp <= 0) return;
-  if (dmgType === 'beam' && e.beamResist) dmg *= (1 - e.beamResist);
-  dmg = Math.max(1, Math.round(dmg));
-  e.hp -= dmg;
-  e.hitFlash = 0.08;
-  if (dmg >= 45 || dmgType === 'pure') addFloat(e.x, e.y - e.r - 6, `${dmg}`, dmgType === 'chain' ? '#c084fc' : '#facc15', 12);
-
-  if (e.hp <= 0) {
-    kills++;
-    dust += e.dust;
-    runScore += e.isBoss ? 1500 : e.carrier ? 450 : e.dust * 4;
-    if (sourceTower) sourceTower.kills++;
-    addSparks(e.x, e.y, e.color, e.isBoss ? 26 : 10);
-    addFloat(e.x, e.y - 16, `+${e.dust}✨`, '#facc15', 13);
-    if (e.carrier) {
-      grantDragonBall('击破貔貅宝船');
-    }
-    if (e.split) {
-      for (let k = 0; k < 2; k++) {
-        const d = ENEMY_DEFS.foxfire;
-        const offA = e.angle + (k === 0 ? -0.14 : 0.14);
-        enemies.push({
-          kind: 'foxfire', name: d.name,
-          x: CX + Math.cos(offA) * e.dist, y: CY + Math.sin(offA) * e.dist,
-          angle: offA, dist: e.dist, r: d.r,
-          hp: Math.round(d.hp * PLANETS[planetIdx].hpMult), maxHp: Math.round(d.hp * PLANETS[planetIdx].hpMult),
-          spd: d.spd * PLANETS[planetIdx].spdMult, color: d.color, dust: d.dust, coreDmg: d.coreDmg,
-          hitFlash: 0, slow: 0, burn: 0, burnTick: 0
-        });
-      }
-    }
-    if (e.isBoss) {
-      sfx.boom();
-      grantDragonBall(`击败${e.name}`);
-      endPlanet(true);
+  const m = src.elem ? elemMult(src.elem, curElem(e)) : 1;
+  const dmg = Math.max(1, Math.round(raw * m));
+  e.hp -= dmg; e.hit = 0.09;
+  if (m === 2) {
+    addFloat(e.x + rand(-6, 6), e.y - e.r - 12, `${dmg}`, ELEM[src.elem].c, 16, '克');
+    burst(e.x, e.y, [ELEM[src.elem].c, '#ffffff'], 4, 120, 3, 0.25); sfx.ke();
+  } else if (m === 0.5) {
+    if (Math.random() < 0.35) addFloat(e.x, e.y - e.r - 10, `${dmg}`, '#94a3b8', 11, '抗');
+  } else if (dmg >= 45 || src.type === 'pure') addFloat(e.x, e.y - e.r - 10, `${dmg}`, '#fff7d6', 12);
+  if (e.isBoss) shake(1.5, 0.05);
+  if (e.hp <= 0) kill(e, src);
+}
+function kill(e, src) {
+  e.dead = true; kills++;
+  dust += e.dust;
+  runScore += e.isBoss ? 1500 : e.carrier ? 450 : e.dust * 4;
+  if (src.tower) src.tower.kills++;
+  const pal = e.isBoss ? S.PALETTE.boss[P().boss] : S.PALETTE[e.kind];
+  burst(e.x, e.y, pal, e.isBoss ? 60 : 12, e.isBoss ? 320 : 170, e.isBoss ? 7 : 4, e.isBoss ? 1.1 : 0.5);
+  ring(e.x, e.y, 4, e.isBoss ? 160 : 34, curElem(e) ? ELEM[curElem(e)].c : '#ffd23f', e.isBoss ? 0.7 : 0.28);
+  addFloat(e.x, e.y - 18, `+${e.dust}`, '#ffd23f', 12);
+  sfx.pop();
+  if (e.carrier) { grantJade('击破貔貅宝船'); burst(e.x, e.y, ['#fde047', '#facc15'], 20, 220, 5); }
+  if (e.split) {
+    for (let k = 0; k < 2; k++) {
+      const d = ENEMIES.huhuo, a = e.angle + (k ? 0.14 : -0.14), hp = Math.round(d.hp * P().hpMult);
+      enemies.push({ kind: 'huhuo', name: d.name, elem: d.elem, angle: a, dist: e.dist, x: e.x, y: e.y, r: d.r, hp, maxHp: hp,
+        spd: d.spd * P().spdMult, dust: d.dust, coreDmg: d.coreDmg, hit: 0, slow: 0, slowT: 0, burn: 0, burnTick: 0, face: 1, spawnT: 0.3, ph: 0 });
     }
   }
+  if (e.isBoss) {
+    sfx.roar(); sfx.boom(); shake(14, 0.9); flashT = 0.35; flashCol = '#ffffff'; slowmoT = 0.9;
+    grantJade(`击败${e.name}`);
+    bossDeathT = 1.4;
+  }
 }
-
 function damageCore(dmg) {
   waveCoreHit = true;
-  if (coreShield > 0) {
-    const abs = Math.min(coreShield, dmg);
-    coreShield -= abs;
-    dmg -= abs;
-  }
+  if (coreShield > 0) { const a = Math.min(coreShield, dmg); coreShield -= a; dmg -= a; ring(CX, CY, CORE_R, CORE_R + 30, '#38bdf8', 0.25); }
   if (dmg > 0) {
     coreHp = Math.max(0, coreHp - dmg);
-    addFloat(CX, CY - CORE_R - 10, `-${dmg}`, '#fb7185', 16);
-    sfx.warn();
+    addFloat(CX, CY - CORE_R - 14, `-${dmg}`, '#ff4d6d', 18);
+    shake(7, 0.3); vignetteT = 0.4; sfx.core();
     if (coreHp <= 0) endPlanet(false);
   }
 }
-
-function endPlanet(victory) {
-  gameState = 'END';
-  const p = PLANETS[planetIdx];
-  const btnNext = document.getElementById('btn-next-planet');
-  if (victory) {
-    const bonus = coreHp * 2 + dust;
-    runScore += bonus;
-    if (planetIdx + 1 >= progress.unlocked && planetIdx + 1 < PLANETS.length) {
-      progress.unlocked = planetIdx + 2;
-    }
-    progress.bestScores[p.id] = Math.max(progress.bestScores[p.id] || 0, runScore);
-    saveProgress();
-    document.getElementById('end-title').textContent = `🏆 【${p.name}】防线大捷！`;
-    document.getElementById('end-title').style.color = '#fde047';
-    document.getElementById('end-sub').textContent = planetIdx + 1 < PLANETS.length
-      ? `成功击败 ${p.bossName}，已解锁下一星域【${PLANETS[planetIdx + 1].name}】！`
-      : '恭喜通关归墟终极防线，宇宙众神与山海防线由你守护！';
-    btnNext.classList.toggle('hidden', planetIdx + 1 >= PLANETS.length);
+function endPlanet(win) {
+  gameState = 'END'; sfx.stopBgm();
+  const p = P();
+  if (win) {
+    runScore += coreHp * 2 + dust;
+    if (planetIdx + 1 >= progress.unlocked && planetIdx + 1 < PLANETS.length) progress.unlocked = planetIdx + 2;
+    progress.bestScores[p.name] = Math.max(progress.bestScores[p.name] || 0, runScore);
+    saveProgress(); sfx.win();
+    $('end-title').textContent = `🏆 ${p.name} 守住了！`; $('end-title').style.color = 'var(--yellow)';
+    $('end-sub').textContent = planetIdx + 1 < PLANETS.length ? `镇压了${p.bossName}，解锁下一星域【${PLANETS[planetIdx + 1].name}】` : '归墟已定，九州星海重归安宁。';
+    $('btn-next-planet').classList.toggle('hidden', planetIdx + 1 >= PLANETS.length);
   } else {
-    document.getElementById('end-title').textContent = '💥 星球核心沦陷';
-    document.getElementById('end-title').style.color = '#fb7185';
-    document.getElementById('end-sub').textContent = `止步于【${p.name}】第 ${wave === 5 ? 'BOSS' : wave} 波，调整炮台组合再战！`;
-    btnNext.classList.add('hidden');
+    $('end-title').textContent = '💥 星球核心崩毁'; $('end-title').style.color = '#ff4d6d';
+    $('end-sub').textContent = `止步于【${p.name}】${wave === 5 ? '镇守决战' : `第 ${wave} 波`}。换个五行组合再试试？`;
+    $('btn-next-planet').classList.add('hidden');
   }
-  document.getElementById('end-stats').innerHTML = `
-    <div class="arc-box" style="padding:8px;"><div style="font-size:10px;color:#94a3b8;">总得分</div><b style="font-size:16px;color:#facc15;font-family:monospace;">${runScore}</b></div>
-    <div class="arc-box" style="padding:8px;"><div style="font-size:10px;color:#94a3b8;">击破敌舰</div><b style="font-size:16px;color:#38bdf8;font-family:monospace;">${kills}</b></div>
-    <div class="arc-box" style="padding:8px;"><div style="font-size:10px;color:#94a3b8;">剩余核心HP</div><b style="font-size:16px;color:#34d399;font-family:monospace;">${coreHp}</b></div>
-  `;
-  document.getElementById('modal-end').classList.remove('hidden');
+  $('end-stats').innerHTML = `<div>总得分<b>${runScore}</b></div><div>镇压异兽<b>${kills}</b></div><div>剩余核心<b>${Math.round(coreHp)}</b></div>`;
+  $('m-end').classList.remove('hidden');
 }
 
-function updatePlaying(dt) {
-  const sDt = dt * speedMult;
+// ==================== 11. 炮台攻击 ====================
+function pickTarget(s, def, st) {
+  for (const o of orbs) if (Math.hypot(o.x - s.x, o.y - s.y) <= st.range) return o;
+  let best = null, score = Infinity;
+  for (const e of enemies) {
+    if (e.dead || e.spawnT > 0) continue;
+    if (Math.hypot(e.x - s.x, e.y - s.y) > st.range) continue;
+    let v = e.dist - (e.carrier ? 200 : 0);
+    const m = elemMult(def.elem, curElem(e));
+    if (m === 2) v -= 130; else if (m === 0.5) v += 130;
+    if (v < score) { score = v; best = e; }
+  }
+  return best;
+}
+function towerFire(s, t, def, st) {
+  if (def.kind === 'support') {
+    t.cd = st.cd; const inc = 12 + t.lv * 8; dust += inc;
+    addFloat(s.x, s.y - 40, `+${inc}`, '#5eead4', 12); embers(s.x, s.y - 20, '#fef08a', 5); t.kick = 1;
+    return;
+  }
+  if (def.kind === 'slam') {
+    const hitAny = enemies.some(e => !e.dead && Math.hypot(e.x - s.x, e.y - s.y) <= st.range);
+    if (!hitAny) return;
+    t.cd = st.cd; t.kick = 1; sfx.slam(); shake(2.5, 0.12);
+    ring(s.x, s.y, 10, st.range, ELEM.earth.c, 0.35, 5);
+    burst(s.x, s.y, ['#8a5a1c', '#e0a85a', '#5c3b1a'], 14, 220, 4, 0.4);
+    enemies.forEach(e => {
+      if (e.dead || Math.hypot(e.x - s.x, e.y - s.y) > st.range) return;
+      damage(e, st.dmg, { elem: def.elem, tower: t });
+      if (!e.carrier) e.dist = Math.min(460, e.dist + (e.isBoss ? 6 : 22));
+    });
+    return;
+  }
+  const target = pickTarget(s, def, st);
+  if (!target) return;
+  t.cd = st.cd; t.kick = 1;
+  t.aim = Math.atan2(target.y - (s.y - 15), target.x - s.x);
+  if (target.isOrb) {
+    fx.push({ kind: 'line', x1: s.x, y1: s.y - 16, x2: target.x, y2: target.y, c: def.elem ? ELEM[def.elem].c : '#fff', w: 3, life: 0.12, max: 0.12 });
+    target.hp -= st.dmg; burst(target.x, target.y, ['#e879f9'], 4, 100, 3);
+    return;
+  }
+  if (def.kind === 'arrow') {
+    const a = t.aim, sp = 980;
+    bullets.push({ kind: 'arrow', x: s.x, y: s.y - 15, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: (st.range + 60) / sp, dmg: st.dmg, elem: def.elem, tower: t, hitSet: new Set(), lv: t.lv });
+    sfx.arrow();
+  } else if (def.kind === 'chain') {
+    const max = 2 + t.lv, hitSet = new Set([target]);
+    let prev = { x: s.x, y: s.y - 18 }, cur = target;
+    for (let c = 0; c < max && cur; c++) {
+      fx.push({ kind: 'bolt', pts: boltPts(prev.x, prev.y, cur.x, cur.y), c: '#7dd3fc', life: 0.16, max: 0.16 });
+      damage(cur, st.dmg * Math.pow(0.85, c), { elem: def.elem, tower: t });
+      burst(cur.x, cur.y, ['#e0f2fe', '#38bdf8'], 3, 90, 3, 0.2);
+      prev = cur;
+      cur = enemies.find(e => !e.dead && !hitSet.has(e) && Math.hypot(e.x - prev.x, e.y - prev.y) <= 135);
+      if (cur) hitSet.add(cur);
+    }
+    sfx.drum();
+  } else if (def.kind === 'roots') {
+    const R = 66 + t.lv * 8;
+    fx.push({ kind: 'roots', x: target.x, y: target.y, R, life: 0.55, max: 0.55, seed: Math.random() * 99 });
+    enemies.forEach(e => {
+      if (e.dead || Math.hypot(e.x - target.x, e.y - target.y) > R + e.r) return;
+      damage(e, st.dmg, { elem: def.elem, tower: t });
+      if (!e.isBoss || Math.random() < 0.5) { e.slow = Math.max(e.slow, 0.38 + t.lv * 0.08); e.slowT = 1.6; }
+    });
+    sfx.roots();
+  } else if (def.kind === 'mortar') {
+    bullets.push({ kind: 'fire', sx: s.x, sy: s.y - 26, tx: target.x, ty: target.y, x: s.x, y: s.y, t: 0, dur: 0.5, dmg: st.dmg, splash: 62 + t.lv * 12, elem: def.elem, tower: t });
+    sfx.fire();
+  }
+}
+function boltPts(x1, y1, x2, y2) {
+  const pts = [[x1, y1]], n = 6, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+  for (let i = 1; i < n; i++) { const k = i / n, off = (Math.random() - 0.5) * 22; pts.push([x1 + dx * k + nx * off, y1 + dy * k + ny * off]); }
+  pts.push([x2, y2]);
+  return pts;
+}
+
+// ==================== 12. 每帧更新 ====================
+function update(dt) {
+  if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $('banner').classList.add('hidden'); }
+  if (slowmoT > 0) { slowmoT -= dt; timeScale = 0.3; } else timeScale = 1;
+  const sDt = dt * speedMult * timeScale;
   worldTime += sDt;
 
-  if (bannerTimer > 0) {
-    bannerTimer -= dt;
-    if (bannerTimer <= 0) document.getElementById('banner-tip').classList.add('hidden');
-  }
+  if (bossDeathT > 0) { bossDeathT -= dt; if (bossDeathT <= 0) { endPlanet(true); return; } }
 
   if (qCd > 0) qCd = Math.max(0, qCd - sDt);
   if (wCd > 0) wCd = Math.max(0, wCd - sDt);
-  if (coreShieldTimer > 0) {
-    coreShieldTimer -= sDt;
-    if (coreShieldTimer <= 0) coreShield = Math.max(0, coreShield - 120);
-  }
+  if (coreShieldTimer > 0) { coreShieldTimer -= sDt; if (coreShieldTimer <= 0) coreShield = Math.max(0, coreShield - 120); }
   ki = Math.min(maxKi, ki + 22 * sDt);
 
-  // 手动按住鼠标点射气功弹
+  // 手动灵力弹
   if (mouse.fireCd > 0) mouse.fireCd -= dt;
-  if (mouse.down && !selectedTowerType && !targetingMode && mouse.fireCd <= 0 && ki >= 8) {
+  if (mouse.down && selType === null && !aimQ && mouse.fireCd <= 0 && ki >= 8) {
     const md = Math.hypot(mouse.x - CX, mouse.y - CY);
     if (md > CORE_R + 10) {
-      ki -= 8;
-      mouse.fireCd = 0.16;
-      const ang = Math.atan2(mouse.y - CY, mouse.x - CX);
-      bullets.push({
-        fromPlayer: true, kind: 'ki',
-        x: CX + Math.cos(ang) * (CORE_R + 8), y: CY + Math.sin(ang) * (CORE_R + 8),
-        vx: Math.cos(ang) * 640, vy: Math.sin(ang) * 640,
-        dmg: 22 + planetIdx * 6, r: 6, life: 1.1, color: '#38bdf8'
-      });
-      sfx.ki();
+      ki -= 8; mouse.fireCd = 0.16;
+      const a = Math.atan2(mouse.y - CY, mouse.x - CX);
+      bullets.push({ kind: 'ki', x: CX + Math.cos(a) * (CORE_R + 8), y: CY + Math.sin(a) * (CORE_R + 8), vx: Math.cos(a) * 680, vy: Math.sin(a) * 680, life: 1.1, dmg: 22 + planetIdx * 6 });
+      sfx.shot();
     }
   }
 
-  // 波次倒计时与刷怪
-  if (!waveActive && wave < 5) {
-    waveCountdown -= sDt;
-    if (waveCountdown <= 0) launchNextWave(false);
-  } else if (waveActive && spawnQueue.length > 0) {
+  // 波次
+  if (!waveActive && wave < 5) { waveCountdown -= sDt; if (waveCountdown <= 0) launchWave(false); }
+  else if (waveActive && spawnQueue.length) {
     spawnTimer -= sDt;
-    if (spawnTimer <= 0) {
-      const nextKind = spawnQueue.shift();
-      spawnEnemy(nextKind);
-      spawnTimer = nextKind === 'BOSS' ? 0.5 : 0.72;
-    }
-  } else if (waveActive && spawnQueue.length === 0 && enemies.length === 0) {
+    if (spawnTimer <= 0) { const k = spawnQueue.shift(); spawn(k); spawnTimer = k === 'BOSS' ? 0.5 : 0.72; }
+  } else if (waveActive && !spawnQueue.length && !enemies.length && wave < 5) {
     waveActive = false;
-    if (wave < 5) {
-      const clearBonus = 60 + wave * 15;
-      dust += clearBonus;
-      if (!waveCoreHit && wave === 3) {
-        grantDragonBall('第3波无伤守卫');
-      } else {
-        showBanner(`第 ${wave} 波守卫成功！+${clearBonus} 星尘，下一波即将到来`, 2.6);
-      }
-      waveCountdown = 6.5;
-    }
+    const bonus = 60 + wave * 15; dust += bonus;
+    if (!waveCoreHit && wave === 3) grantJade('第 3 波无伤');
+    else banner(`第 ${wave} 波守住了！+${bonus} 星尘`, 2.4);
+    waveCountdown = 6.5;
   }
 
-  // 精神时光屋产尘 & 所有炮台攻击
+  // 炮台
   slots.forEach(s => {
-    const t = s.tower;
-    if (!t) return;
+    const t = s.tower; if (!t) return;
+    if (t.kick > 0) t.kick = Math.max(0, t.kick - sDt * 5);
     if (t.stun > 0) { t.stun -= sDt; return; }
-    const def = TOWER_DEFS[t.typeIdx];
-    const st = getTowerStat(t);
+    const def = TOWERS[t.type], st = towerStat(t);
     t.cd -= sDt;
-
-    if (def.kind === 'support') {
-      if (t.cd <= 0) {
-        t.cd = st.cd;
-        const inc = 12 + t.lv * 8;
-        dust += inc;
-        addFloat(s.x, s.y - 16, `+${inc}✨`, '#34d399', 11);
-      }
-      return;
-    }
-
-    if (def.kind === 'sword') t.swordAngle += sDt * (3.2 + t.lv * 0.7);
-    if (t.cd > 0) return;
-
-    // 搜索目标（优先攻击破坏能量球，其次最近核心的敌人）
-    let target = null, bestMetric = Infinity;
-    hakaiOrbs.forEach(ho => {
-      const dToT = Math.hypot(ho.x - s.x, ho.y - s.y);
-      if (dToT <= st.range) {
-        target = ho;
-        bestMetric = -1000 + ho.dist;
-      }
-    });
-    if (!target) {
-      enemies.forEach(e => {
-        const dToT = Math.hypot(e.x - s.x, e.y - s.y);
-        if (dToT <= st.range) {
-          const metric = e.carrier ? -200 + e.dist : e.dist;
-          if (metric < bestMetric) { bestMetric = metric; target = e; }
-        }
-      });
-    }
-    if (!target) return;
-
-    t.cd = st.cd;
-    t.aimAngle = Math.atan2(target.y - s.y, target.x - s.x);
-
-    if (target.isHakai) {
-      beams.push({ x1: s.x, y1: s.y, x2: target.x, y2: target.y, color: def.color, w: 4, life: 0.14, maxLife: 0.14 });
-      target.hp -= st.dmg;
-      addSparks(target.x, target.y, '#c084fc', 4);
-      sfx.beam();
-      return;
-    }
-
-    if (def.kind === 'beam') {
-      // 龟派气功炮：贯穿一条线上的所有敌人
-      const bx = s.x + Math.cos(t.aimAngle) * (st.range + 20);
-      const by = s.y + Math.sin(t.aimAngle) * (st.range + 20);
-      const beamCol = t.lv >= 3 ? '#fb7185' : '#38bdf8';
-      beams.push({ x1: s.x, y1: s.y, x2: bx, y2: by, color: beamCol, w: 5 + t.lv * 2, life: 0.16, maxLife: 0.16 });
-      enemies.forEach(e => {
-        if (pointToSegDist(e.x, e.y, s.x, s.y, bx, by) <= e.r + 12) {
-          damageEnemy(e, st.dmg, 'beam', t);
-        }
-      });
-      sfx.beam();
-    } else if (def.kind === 'chain') {
-      // 应龙雷霆塔：链式跳跃 3-5 个敌人
-      const maxChains = 2 + t.lv;
-      const hitSet = new Set([target]);
-      let prev = { x: s.x, y: s.y };
-      let cur = target;
-      for (let c = 0; c < maxChains && cur; c++) {
-        beams.push({ x1: prev.x, y1: prev.y, x2: cur.x, y2: cur.y, color: '#c084fc', w: 3, life: 0.15, maxLife: 0.15 });
-        damageEnemy(cur, st.dmg * Math.pow(0.85, c), 'chain', t);
-        prev = cur;
-        cur = enemies.find(e => !hitSet.has(e) && e.hp > 0 && Math.hypot(e.x - prev.x, e.y - prev.y) <= 135);
-        if (cur) hitSet.add(cur);
-      }
-      sfx.thunder();
-    } else if (def.kind === 'sword') {
-      // 筋斗云飞剑阵：物理斩击破盾
-      bullets.push({
-        fromPlayer: true, kind: 'sword_proj', tower: t,
-        x: s.x, y: s.y,
-        vx: Math.cos(t.aimAngle) * 520, vy: Math.sin(t.aimAngle) * 520,
-        dmg: st.dmg, r: 7, life: 0.65, color: '#facc15'
-      });
-      sfx.sword();
-    } else if (def.kind === 'vortex') {
-      // 鲲鹏引力黑洞：范围内全部减速 + 压碎伤害
-      particles.push({ kind: 'ring', x: s.x, y: s.y, r: 20, maxR: st.range, life: 0.25, maxLife: 0.25, color: '#22d3ee' });
-      enemies.forEach(e => {
-        if (Math.hypot(e.x - s.x, e.y - s.y) <= st.range) {
-          e.slow = Math.max(e.slow, 0.35 + t.lv * 0.1);
-          e.slowTimer = 1.1;
-          damageEnemy(e, st.dmg, 'pure', t);
-        }
-      });
-    } else if (def.kind === 'mortar') {
-      // 毕方太阳火炮：高伤范围爆裂 + 灼烧
-      bullets.push({
-        fromPlayer: true, kind: 'mortar', tower: t,
-        x: s.x, y: s.y, tx: target.x, ty: target.y,
-        vx: (target.x - s.x) * 2.4, vy: (target.y - s.y) * 2.4,
-        dmg: st.dmg, splash: 65 + t.lv * 12, r: 8, life: 0.44, color: '#f97316'
-      });
-    }
+    if (blessed && Math.random() < 0.08) embers(s.x, s.y - 10, '#ffd23f', 1);
+    if (t.cd <= 0) towerFire(s, t, def, st);
   });
 
-  // 元气弹聚能与引爆
-  for (let i = spiritBombs.length - 1; i >= 0; i--) {
-    const sb = spiritBombs[i];
-    sb.timer -= sDt;
-    if (sb.timer <= 0) {
-      sfx.boom();
-      particles.push({ kind: 'ring', x: sb.x, y: sb.y, r: 20, maxR: 200, life: 0.45, maxLife: 0.45, color: '#38bdf8' });
-      addSparks(sb.x, sb.y, '#7dd3fc', 24);
-      enemies.forEach(e => {
-        if (Math.hypot(e.x - sb.x, e.y - sb.y) <= 200) damageEnemy(e, 460 + planetIdx * 120, 'pure');
-      });
-      hakaiOrbs.forEach(ho => {
-        if (Math.hypot(ho.x - sb.x, ho.y - sb.y) <= 200) ho.hp -= 500;
-      });
-      spiritBombs.splice(i, 1);
+  // 天火陨星
+  for (let i = meteors.length - 1; i >= 0; i--) {
+    const m = meteors[i]; m.t -= sDt;
+    if (Math.random() < 0.6) embers(m.x + (m.t / m.max) * 420, m.y - (m.t / m.max) * 520, '#fb923c', 2);
+    if (m.t <= 0) {
+      sfx.boom(); shake(11, 0.45); flashT = 0.12; flashCol = '#fed7aa';
+      ring(m.x, m.y, 20, 200, '#fb923c', 0.45, 6); ring(m.x, m.y, 10, 140, '#fde047', 0.35, 4);
+      burst(m.x, m.y, ['#fb923c', '#fde047', '#7c2d12', '#ffffff'], 40, 340, 6, 0.8);
+      enemies.forEach(e => { if (!e.dead && Math.hypot(e.x - m.x, e.y - m.y) <= 200) damage(e, 460 + planetIdx * 120, { type: 'pure' }); });
+      orbs.forEach(o => { if (Math.hypot(o.x - m.x, o.y - m.y) <= 200) o.hp -= 500; });
+      meteors.splice(i, 1);
     }
   }
 
-  // 破坏能量球推进
-  for (let i = hakaiOrbs.length - 1; i >= 0; i--) {
-    const ho = hakaiOrbs[i];
-    if (ho.hp <= 0) {
-      addSparks(ho.x, ho.y, '#c084fc', 16);
-      addFloat(ho.x, ho.y, '破坏球击碎!', '#34d399', 14);
-      hakaiOrbs.splice(i, 1);
-      continue;
-    }
-    ho.dist -= 44 * sDt;
-    ho.x = CX + Math.cos(ho.angle) * ho.dist;
-    ho.y = CY + Math.sin(ho.angle) * ho.dist;
-    if (ho.dist <= CORE_R + 12) {
-      damageCore(280);
-      addSparks(ho.x, ho.y, '#e11d48', 18);
-      hakaiOrbs.splice(i, 1);
-    }
+  // 烛照之球
+  for (let i = orbs.length - 1; i >= 0; i--) {
+    const o = orbs[i];
+    if (o.hp <= 0) { burst(o.x, o.y, ['#e879f9', '#fde047', '#ffffff'], 22, 220, 5); addFloat(o.x, o.y - 20, '烛照之球击碎！', '#3dff9a', 15); orbs.splice(i, 1); continue; }
+    o.dist -= 44 * sDt; o.x = CX + Math.cos(o.angle) * o.dist; o.y = CY + Math.sin(o.angle) * o.dist;
+    if (Math.random() < 0.5) embers(o.x, o.y, '#e879f9', 1);
+    if (o.dist <= CORE_R + 12) { damageCore(280); burst(o.x, o.y, ['#e11d48', '#e879f9'], 20, 200); orbs.splice(i, 1); }
   }
 
-  // 更新敌人运动与 Boss 技能
+  // 异兽
+  const p = P();
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    if (e.hp <= 0) { enemies.splice(i, 1); continue; }
-    if (e.hitFlash > 0) e.hitFlash -= sDt;
-    if (e.slowTimer > 0) { e.slowTimer -= sDt; if (e.slowTimer <= 0) e.slow = 0; }
+    if (e.dead) { enemies.splice(i, 1); continue; }
+    if (e.spawnT > 0) e.spawnT -= sDt;
+    if (e.hit > 0) e.hit -= sDt;
+    if (e.slowT > 0) { e.slowT -= sDt; if (e.slowT <= 0) e.slow = 0; }
     if (e.burn > 0) {
       e.burn -= sDt; e.burnTick -= sDt;
-      if (e.burnTick <= 0) { e.burnTick = 0.5; damageEnemy(e, 14 + planetIdx * 4, 'pure'); }
+      if (Math.random() < 0.3) embers(e.x, e.y - 4, '#fb923c', 1);
+      if (e.burnTick <= 0) { e.burnTick = 0.5; damage(e, 14 + planetIdx * 4, { type: 'pure' }); if (e.dead) continue; }
     }
-
+    const px = e.x;
     if (e.carrier) {
-      e.carrierLife -= sDt;
-      e.angle += e.carrierDir * 0.42 * sDt;
-      e.dist = Math.max(225, e.dist - 14 * sDt);
-      e.x = CX + Math.cos(e.angle) * e.dist;
-      e.y = CY + Math.sin(e.angle) * e.dist;
-      if (e.carrierLife <= 0) {
-        addFloat(e.x, e.y, '貔貅宝船逃逸!', '#94a3b8', 12);
-        enemies.splice(i, 1);
-      }
-      continue;
-    }
-
-    const effSpd = e.spd * (1 - (e.slow || 0));
-    if (e.ranged && e.dist <= 285) {
-      // 精卫陨石手悬停砸核心
-      e.angle += 0.25 * sDt;
-      e.shootCd -= sDt;
-      if (e.shootCd <= 0) {
-        e.shootCd = 2.4;
-        const ang = Math.atan2(CY - e.y, CX - e.x);
-        bullets.push({
-          fromPlayer: false, kind: 'rock',
-          x: e.x, y: e.y, vx: Math.cos(ang) * 185, vy: Math.sin(ang) * 185,
-          dmg: e.coreDmg, r: 5, life: 2.2, color: '#fb923c'
-        });
-      }
+      e.carrierLife -= sDt; e.angle += e.carrierDir * 0.42 * sDt; e.dist = Math.max(225, e.dist - 14 * sDt);
+      if (e.carrierLife <= 0) { addFloat(e.x, e.y - 20, '貔貅宝船溜走了', '#9aa3c7', 13); enemies.splice(i, 1); continue; }
     } else {
-      e.dist -= effSpd * sDt;
-      e.angle += (e.isBoss ? 0.14 : 0.24) * sDt;
-    }
-
-    // 帝江短距空间闪现
-    if (e.blink) {
-      e.blinkCd -= sDt;
-      if (e.blinkCd <= 0 && e.dist > 140) {
-        e.blinkCd = 3.6;
-        e.dist = Math.max(CORE_R + 30, e.dist - 55);
-        addSparks(e.x, e.y, '#c084fc', 8);
-      }
-    }
-
-    // 栽培人靠近炮台自爆麻痹
-    if (e.stunner) {
-      const nearSlot = slots.find(s => s.tower && s.tower.stun <= 0 && Math.hypot(s.x - e.x, s.y - e.y) < 32);
-      if (nearSlot) {
-        nearSlot.tower.stun = 2.4;
-        sfx.boom();
-        addSparks(nearSlot.x, nearSlot.y, '#84cc16', 12);
-        addFloat(nearSlot.x, nearSlot.y - 16, '炮台麻痹!', '#84cc16', 12);
-        enemies.splice(i, 1);
-        continue;
-      }
-    }
-
-    // Boss 专属机制
-    if (e.isBoss) {
-      e.abilityCd -= sDt;
-      if (e.abilityCd <= 0) {
-        const ab = PLANETS[planetIdx].bossAbility;
-        e.abilityCd = 6.8;
-        if (ab === 'freeze') {
-          const built = slots.filter(s => s.tower && s.tower.stun <= 0);
-          if (built.length) {
-            const pick = built[Math.floor(Math.random() * built.length)];
-            pick.tower.stun = 4.0;
-            beams.push({ x1: e.x, y1: e.y, x2: pick.x, y2: pick.y, color: '#67e8f9', w: 5, life: 0.35, maxLife: 0.35 });
-            addFloat(pick.x, pick.y - 16, '死亡射线冰封!', '#67e8f9', 13);
-          }
-        } else if (ab === 'berserk') {
-          e.dist = Math.max(CORE_R + 40, e.dist - 48);
-          particles.push({ kind: 'ring', x: e.x, y: e.y, r: 16, maxR: 110, life: 0.35, maxLife: 0.35, color: '#f97316' });
-          addFloat(e.x, e.y - 30, '狂暴突进!', '#f97316', 14);
-        } else if (ab === 'absorb') {
-          const meal = enemies.find(m => !m.isBoss && m.hp > 0);
-          if (meal) {
-            e.hp = Math.min(e.maxHp, e.hp + meal.hp + 250);
-            meal.hp = 0;
-            addFloat(e.x, e.y - 30, '吞噬回血!', '#f472b6', 14);
-          }
-        } else if (ab === 'solar_flare') {
-          slots.filter(s => s.ring === 2 && s.tower).forEach(s => { s.tower.stun = 2.6; });
-          particles.push({ kind: 'ring', x: e.x, y: e.y, r: 15, maxR: 260, life: 0.45, maxLife: 0.45, color: '#fde047' });
-          showBanner('☀️ 沙鲁释放太阳拳！外环炮台短暂致盲 2.6 秒！', 2.6);
-        } else if (ab === 'hakai') {
-          hakaiOrbs.push({
-            isHakai: true, angle: e.angle, dist: e.dist - 20,
-            x: e.x, y: e.y, hp: 320, maxHp: 320
-          });
-          showBanner('🟣 比鲁斯放出【破坏能量球】！快点射或集火击碎它！', 3.0);
+      const spd = e.spd * (1 - (e.slow || 0));
+      if (e.ranged && e.dist <= 290) {
+        e.angle += 0.25 * sDt; e.shootCd -= sDt;
+        if (e.shootCd <= 0) {
+          e.shootCd = 2.4;
+          const tgt = slots.filter(s => s.tower && s.tower.stun <= 0 && Math.hypot(s.x - e.x, s.y - e.y) < 260).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
+          const tx = tgt ? tgt.x : CX, ty = tgt ? tgt.y - 10 : CY, a = Math.atan2(ty - e.y, tx - e.x);
+          bullets.push({ kind: 'stone', x: e.x, y: e.y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, life: 2.4, dmg: e.coreDmg, slotT: tgt || null });
         }
+      } else { e.dist -= spd * sDt; e.angle += (e.isBoss ? 0.14 : 0.24) * sDt; }
+      if (e.blink) {
+        e.blinkCd -= sDt;
+        if (e.blinkCd <= 0 && e.dist > 140) { e.blinkCd = 3.6; burst(e.x, e.y, ['#7dd3fc', '#e0f2fe'], 8, 120, 3); e.dist = Math.max(CORE_R + 30, e.dist - 55); }
       }
+      if (e.isBoss) bossAct(e, sDt, p);
     }
-
-    e.x = CX + Math.cos(e.angle) * e.dist;
-    e.y = CY + Math.sin(e.angle) * e.dist;
-
-    if (e.dist <= CORE_R + e.r) {
-      damageCore(e.coreDmg);
-      addSparks(e.x, e.y, '#fb7185', 14);
-      if (e.isBoss) {
-        e.dist += 120; // Boss 撞击核心后弹开继续压迫
-      } else {
-        enemies.splice(i, 1);
-      }
+    e.x = CX + Math.cos(e.angle) * e.dist; e.y = CY + Math.sin(e.angle) * e.dist;
+    const dx = e.x - px; if (Math.abs(dx) > 0.05) e.face = dx > 0 ? 1 : -1;
+    if (!e.carrier && e.dist <= CORE_R + e.r) {
+      damageCore(e.coreDmg); burst(e.x, e.y, ['#ff4d6d', '#ffffff'], 12, 180);
+      if (e.isBoss) e.dist += 120; else enemies.splice(i, 1);
     }
   }
 
-  // 更新子弹
+  // 弹道
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
-    b.x += b.vx * sDt; b.y += b.vy * sDt; b.life -= sDt;
-    if (b.kind === 'mortar' && b.life <= 0) {
-      sfx.boom();
-      particles.push({ kind: 'ring', x: b.x, y: b.y, r: 8, maxR: b.splash, life: 0.25, maxLife: 0.25, color: '#f97316' });
-      enemies.forEach(e => {
-        if (Math.hypot(e.x - b.x, e.y - b.y) <= b.splash + e.r) {
-          e.burn = 2.5;
-          damageEnemy(e, b.dmg, 'mortar', b.tower);
-        }
-      });
-      bullets.splice(i, 1);
-      continue;
-    }
-    if (b.life <= 0 || b.x < 0 || b.x > W || b.y < 0 || b.y > H) {
-      bullets.splice(i, 1); continue;
-    }
-
-    if (b.fromPlayer) {
-      let hit = false;
-      for (const ho of hakaiOrbs) {
-        if (Math.hypot(ho.x - b.x, ho.y - b.y) <= 18 + b.r) {
-          ho.hp -= b.dmg;
-          addSparks(b.x, b.y, '#c084fc', 4);
-          hit = true; break;
-        }
-      }
-      if (!hit) {
-        for (const e of enemies) {
-          if (Math.hypot(e.x - b.x, e.y - b.y) <= e.r + b.r) {
-            damageEnemy(e, b.dmg, 'phys', b.tower);
-            hit = true; break;
-          }
-        }
-      }
-      if (hit) bullets.splice(i, 1);
-    } else {
-      if (Math.hypot(b.x - CX, b.y - CY) <= CORE_R + b.r) {
-        damageCore(b.dmg);
+    if (b.kind === 'fire') {
+      b.t += sDt; const k = Math.min(1, b.t / b.dur);
+      b.x = b.sx + (b.tx - b.sx) * k; b.y = b.sy + (b.ty - b.sy) * k; b.h = Math.sin(Math.PI * k) * 70;
+      if (Math.random() < 0.7) embers(b.x, b.y - b.h, '#fb923c', 1);
+      if (k >= 1) {
+        ring(b.x, b.y, 8, b.splash, '#fb923c', 0.3, 4); burst(b.x, b.y, ['#fb923c', '#fde047', '#7c2d12'], 14, 180, 4, 0.45); shake(2, 0.1);
+        enemies.forEach(e => { if (!e.dead && Math.hypot(e.x - b.x, e.y - b.y) <= b.splash + e.r) { e.burn = 2.5; damage(e, b.dmg, { elem: b.elem, tower: b.tower }); } });
         bullets.splice(i, 1);
       }
+      continue;
+    }
+    b.x += b.vx * sDt; b.y += b.vy * sDt; b.life -= sDt;
+    if (b.life <= 0 || b.x < -40 || b.x > W + 40 || b.y < -40 || b.y > H + 40) { bullets.splice(i, 1); continue; }
+    if (b.kind === 'stone') {
+      if (b.slotT && b.slotT.tower && Math.hypot(b.slotT.x - b.x, b.slotT.y - 10 - b.y) < 16) {
+        b.slotT.tower.stun = Math.max(b.slotT.tower.stun, 1.2); burst(b.x, b.y, ['#9ca3af', '#d1d5db'], 8, 120, 3);
+        addFloat(b.slotT.x, b.slotT.y - 44, '被精卫石砸晕', '#cbd5e1', 12); bullets.splice(i, 1);
+      } else if (!b.slotT && Math.hypot(b.x - CX, b.y - CY) <= CORE_R + 4) { damageCore(b.dmg); bullets.splice(i, 1); }
+      continue;
+    }
+    if (b.kind === 'ki') {
+      let hit = false;
+      for (const o of orbs) if (Math.hypot(o.x - b.x, o.y - b.y) <= 20) { o.hp -= b.dmg; hit = true; break; }
+      if (!hit) for (const e of enemies) if (!e.dead && Math.hypot(e.x - b.x, e.y - b.y) <= e.r + 6) { damage(e, b.dmg, {}); burst(b.x, b.y, ['#67e8f9'], 4, 90, 3, 0.2); hit = true; break; }
+      if (hit) bullets.splice(i, 1);
+    } else if (b.kind === 'arrow') {
+      for (const e of enemies) {
+        if (e.dead || b.hitSet.has(e)) continue;
+        if (Math.hypot(e.x - b.x, e.y - b.y) <= e.r + 8) { b.hitSet.add(e); damage(e, b.dmg, { elem: b.elem, tower: b.tower }); burst(b.x, b.y, ['#fde047', '#ffffff'], 3, 100, 3, 0.2); }
+      }
     }
   }
 
-  // 更新光束、粒子与飘字
-  for (let i = beams.length - 1; i >= 0; i--) {
-    beams[i].life -= sDt;
-    if (beams[i].life <= 0) beams.splice(i, 1);
-  }
+  // 效果、粒子、飘字
+  for (let i = fx.length - 1; i >= 0; i--) { fx[i].life -= sDt; if (fx[i].life <= 0) fx.splice(i, 1); }
   for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i]; p.life -= sDt;
-    if (p.kind === 'dot') { p.x += p.vx * sDt; p.y += p.vy * sDt; }
-    if (p.life <= 0) particles.splice(i, 1);
+    const q = particles[i]; q.life -= dt * timeScale;
+    if (q.kind === 'px') { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.93; q.vy *= 0.93; }
+    if (q.life <= 0) particles.splice(i, 1);
   }
-  for (let i = floatTexts.length - 1; i >= 0; i--) {
-    floatTexts[i].y -= 28 * dt; floatTexts[i].life -= dt;
-    if (floatTexts[i].life <= 0) floatTexts.splice(i, 1);
-  }
-
-  syncHUD();
+  for (let i = floats.length - 1; i >= 0; i--) { floats[i].y -= 30 * dt; floats[i].life -= dt; if (floats[i].life <= 0) floats.splice(i, 1); }
 }
 
-function pointToSegDist(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1, dy = y2 - y1;
-  const len2 = dx * dx + dy * dy;
-  if (len2 === 0) return Math.hypot(px - x1, py - y1);
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
-  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+function bossAct(e, sDt, p) {
+  if (e.abilityFx > 0) e.abilityFx -= sDt;
+  if (p.elem === 'all') {
+    const el = curElem(e);
+    if (el !== e.lastEl) { e.lastEl = el; ring(e.x, e.y, 20, 90, ELEM[el].c, 0.4, 4); addFloat(e.x, e.y - 70, `转为【${ELEM[el].zh}】`, ELEM[el].c, 15); }
+  }
+  e.abilityCd -= sDt;
+  if (e.abilityCd > 0) return;
+  e.abilityCd = 6.8; e.abilityFx = 0.9;
+  if (p.ability === 'freeze') {
+    const built = slots.filter(s => s.tower && s.tower.stun <= 0);
+    if (built.length) {
+      const s = built[Math.floor(Math.random() * built.length)];
+      s.tower.stun = 4;
+      fx.push({ kind: 'line', x1: e.x, y1: e.y - 40, x2: s.x, y2: s.y - 12, c: '#a5f3fc', w: 6, life: 0.4, max: 0.4 });
+      burst(s.x, s.y - 12, ['#a5f3fc', '#ffffff', '#38bdf8'], 14, 140, 4); addFloat(s.x, s.y - 46, '九首寒息 · 冰封！', '#a5f3fc', 14);
+    }
+  } else if (p.ability === 'berserk') {
+    e.dist = Math.max(CORE_R + 50, e.dist - 52); ring(e.x, e.y, 16, 120, '#f97316', 0.4, 5); burst(e.x, e.y, ['#f97316', '#fde047', '#dc2626'], 18, 220, 5);
+    shake(5, 0.25); addFloat(e.x, e.y - 70, '焚天冲撞！', '#fb923c', 16);
+  } else if (p.ability === 'absorb') {
+    const meal = enemies.filter(m => !m.isBoss && !m.dead).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
+    if (meal) {
+      fx.push({ kind: 'line', x1: meal.x, y1: meal.y, x2: e.x, y2: e.y - 30, c: '#f472b6', w: 5, life: 0.35, max: 0.35 });
+      e.hp = Math.min(e.maxHp, e.hp + meal.hp + 250); meal.hp = 0; meal.dead = true;
+      burst(meal.x, meal.y, ['#f472b6', '#c084fc'], 12, 140); addFloat(e.x, e.y - 70, '吞噬万物！', '#f472b6', 16);
+    }
+  } else if (p.ability === 'flare') {
+    slots.filter(s => s.ring === 2 && s.tower).forEach(s => { s.tower.stun = 2.6; });
+    ring(e.x, e.y, 15, 280, '#fde047', 0.45, 6); flashT = 0.25; flashCol = '#fef9c3';
+    banner('☀️ 饕餮晶核强光：外圈炮台致盲 2.6 秒', 2.6);
+  } else if (p.ability === 'orb') {
+    orbs.push({ isOrb: true, angle: e.angle, dist: e.dist - 20, x: e.x, y: e.y, hp: 320, maxHp: 320 });
+    banner('🟣 烛龙吐出【烛照之球】！点射或集火击碎它', 3);
+  }
 }
 
-// ==================== 7. 宇宙与行星轨道绘制 ====================
+// ==================== 13. 绘制 ====================
 function render() {
-  const p = PLANETS[planetIdx];
-  ctx.fillStyle = gameState === 'SHENRON_INTRO' ? '#010205' : p.bgTint;
-  ctx.fillRect(0, 0, W, H);
+  const p = P();
+  ctx.save();
+  if (shakeT > 0) { ctx.translate(Math.round((Math.random() - 0.5) * shakeMag * 2), Math.round((Math.random() - 0.5) * shakeMag * 2)); }
+  if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0); else { ctx.fillStyle = '#07061a'; ctx.fillRect(0, 0, W, H); }
+  twinkles.forEach(s => { ctx.globalAlpha = 0.25 + 0.75 * Math.abs(Math.sin(worldTime * 1.4 + s.ph)); ctx.fillStyle = '#fff'; ctx.fillRect(s.x, s.y, s.s, s.s); });
+  ctx.globalAlpha = 1;
 
-  // 星空闪烁
-  stars.forEach(s => {
-    const alpha = s.a * (0.65 + 0.35 * Math.sin(worldTime * 2.2 + s.tw));
-    ctx.fillStyle = `rgba(226, 232, 240, ${alpha})`;
-    ctx.fillRect(s.x, s.y, s.r, s.r);
+  // 星轨
+  RINGS.forEach((rg, ri) => {
+    ctx.strokeStyle = blessed ? 'rgba(255,210,63,0.28)' : 'rgba(150,160,255,0.16)'; ctx.lineWidth = 2;
+    ctx.setLineDash([6, 10]); ctx.beginPath(); ctx.arc(CX, CY, rg.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    for (let k = 0; k < 12; k++) {
+      const a = k / 12 * Math.PI * 2 + ringRot[ri] + worldTime * 0.04 * (ri % 2 ? -1 : 1);
+      ctx.fillStyle = 'rgba(190,200,255,0.35)'; ctx.fillRect(Math.round(CX + Math.cos(a) * rg.r) - 1, Math.round(CY + Math.sin(a) * rg.r) - 1, 3, 3);
+    }
   });
 
-  // 3 圈防御轨道
-  RING_RADII.forEach((r, idx) => {
-    ctx.save();
-    ctx.strokeStyle = ssjAwakened ? 'rgba(250, 204, 21, 0.32)' : 'rgba(56, 189, 248, 0.22)';
-    ctx.lineWidth = idx === 2 ? 2 : 1.5;
-    ctx.setLineDash([8, 8]);
-    ctx.beginPath(); ctx.arc(CX, CY, r, 0, Math.PI * 2); ctx.stroke();
+  // 相生 / 洛书 连线
+  slots.forEach((s, i) => {
+    if (!s.tower) return;
+    const def = TOWERS[s.tower.type];
+    neighborsOf(i).forEach(n => {
+      if (!n.tower || n.tower.stun > 0) return;
+      const nd = TOWERS[n.tower.type];
+      let col = null;
+      if (nd.elem && def.elem && SHENG[nd.elem] === def.elem) col = ELEM[nd.elem].c;
+      else if (nd.kind === 'support' && def.kind !== 'support') col = '#5eead4';
+      if (!col) return;
+      ctx.globalAlpha = 0.35; ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(n.x, n.y - 8); ctx.lineTo(s.x, s.y - 8); ctx.stroke();
+      ctx.globalAlpha = 0.9; ctx.fillStyle = col;
+      for (let k = 0; k < 2; k++) { const f = (worldTime * 0.8 + k * 0.5) % 1; ctx.fillRect(Math.round(n.x + (s.x - n.x) * f) - 2, Math.round(n.y - 8 + (s.y - n.y) * f) - 2, 4, 4); }
+      ctx.globalAlpha = 1;
+    });
+  });
+
+  // 核心星球
+  if (planetTex) {
+    const el = p.elem === 'all' ? '#c084fc' : ELEM[p.elem].c;
+    const gr = ctx.createRadialGradient(CX, CY, CORE_R * 0.8, CX, CY, CORE_R + 30);
+    gr.addColorStop(0, hexA(el, 0.35)); gr.addColorStop(1, hexA(el, 0));
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(CX, CY, CORE_R + 30, 0, Math.PI * 2); ctx.fill();
+    renderPlanet(worldTime);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(pCan, CX - CORE_R, CY - CORE_R, CORE_R * 2, CORE_R * 2);
+  }
+  if (coreShield > 0) {
+    ctx.globalAlpha = 0.5 + 0.2 * Math.sin(worldTime * 6);
+    ORDER.forEach((el, k) => { ctx.strokeStyle = ELEM[el].c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(CX, CY, CORE_R + 10, k / 5 * Math.PI * 2 + worldTime, (k + 1) / 5 * Math.PI * 2 + worldTime - 0.1); ctx.stroke(); });
+    ctx.globalAlpha = 1;
+  }
+
+  // 槽位与炮台
+  slots.forEach((s, i) => {
+    const t = s.tower, sel = selSlot === i, hov = hoverSlot === i;
+    if (sel && t) { ctx.strokeStyle = 'rgba(255,210,63,0.45)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.arc(s.x, s.y, towerStat(t).range, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+    if (!t && hov && selType !== null) { ctx.strokeStyle = 'rgba(255,210,63,0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, TOWERS[selType].range * p.rangeMult, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.save(); ctx.translate(Math.round(s.x), Math.round(s.y)); ctx.scale(2, 2);
+    const def = t ? TOWERS[t.type] : null;
+    S.drawPedestal(ctx, { empty: !t, hover: hov || (sel && !t), selected: sel, color: def ? (def.elem ? ELEM[def.elem].c : '#5eead4') : null });
+    if (t) {
+      if (blessed) { ctx.globalAlpha = 0.25 + 0.15 * Math.sin(worldTime * 6); ctx.fillStyle = '#ffd23f'; ctx.fillRect(-11, -30, 22, 30); ctx.globalAlpha = 1; }
+      S.drawTower(ctx, def.id, { t: worldTime + i, lv: t.lv, aim: t.aim, kick: t.kick, stun: t.stun, glow: def.elem ? ELEM[def.elem].c : '#5eead4' });
+      for (let k = 0; k < t.lv; k++) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(-4 + k * 3, 5, 2, 2); }
+    }
     ctx.restore();
   });
 
-  // 中心星球
-  const grad = ctx.createRadialGradient(CX - 18, CY - 18, 12, CX, CY, CORE_R);
-  grad.addColorStop(0, p.coreCol[1]);
-  grad.addColorStop(0.65, p.coreCol[0]);
-  grad.addColorStop(1, p.coreCol[2]);
-  ctx.fillStyle = grad;
-  ctx.beginPath(); ctx.arc(CX, CY, CORE_R, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#020617'; ctx.lineWidth = 4; ctx.stroke();
+  // 异兽（按 y 排序制造前后层次）
+  const list = enemies.filter(e => !e.dead).sort((a, b) => a.y - b.y);
+  list.forEach(e => drawEnemy(e));
 
-  // 星球表面旋转纹路与光环
-  ctx.save();
-  ctx.translate(CX, CY);
-  ctx.rotate(worldTime * 0.12);
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.fillRect(-34, -22, 28, 10);
-  ctx.fillRect(8, 10, 32, 12);
+  // 烛照之球
+  orbs.forEach(o => {
+    const R = 14 + Math.sin(worldTime * 8) * 2;
+    ctx.fillStyle = '#4a044e'; ctx.beginPath(); ctx.arc(o.x, o.y, R + 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#a21caf'; ctx.beginPath(); ctx.arc(o.x, o.y, R, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f0abfc'; ctx.fillRect(o.x - 4, o.y - 6, 5, 5);
+    bar(o.x - 20, o.y - R - 12, 40, 4, o.hp / o.maxHp, '#e879f9');
+  });
+
+  // 弹道
+  bullets.forEach(b => {
+    if (b.kind === 'arrow') {
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a);
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#fde047'; ctx.fillRect(-34, -1, 22, 2); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fef9c3'; ctx.fillRect(-14, -1, 18, 2); ctx.fillStyle = b.lv >= 3 ? '#fb7185' : '#facc15'; ctx.fillRect(3, -3, 6, 6); ctx.fillStyle = '#ef4444'; ctx.fillRect(-16, -3, 3, 6);
+      ctx.restore();
+    } else if (b.kind === 'fire') {
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 4, 9, 4, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      px(b.x - 7, b.y - b.h - 7, 14, 14, '#c2410c'); px(b.x - 5, b.y - b.h - 5, 10, 10, '#fb923c'); px(b.x - 3, b.y - b.h - 3, 5, 5, '#fef3c7');
+    } else if (b.kind === 'ki') {
+      ctx.globalAlpha = 0.35; px(b.x - b.vx * 0.02 - 4, b.y - b.vy * 0.02 - 4, 8, 8, '#22d3ee'); ctx.globalAlpha = 1;
+      px(b.x - 5, b.y - 5, 10, 10, '#0e7490'); px(b.x - 3, b.y - 3, 6, 6, '#a5f3fc');
+    } else if (b.kind === 'stone') {
+      px(b.x - 4, b.y - 4, 8, 8, '#4b5563'); px(b.x - 3, b.y - 3, 5, 4, '#9ca3af');
+    }
+  });
+
+  // 技能 / 特效
+  fx.forEach(f => {
+    const a = Math.max(0, f.life / f.max);
+    if (f.kind === 'line') { ctx.globalAlpha = a; ctx.strokeStyle = f.c; ctx.lineWidth = f.w; ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, f.w / 3); ctx.stroke(); }
+    else if (f.kind === 'bolt') {
+      ctx.globalAlpha = a; ctx.lineJoin = 'miter';
+      ctx.strokeStyle = f.c; ctx.lineWidth = 6; ctx.beginPath(); f.pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+    } else if (f.kind === 'roots') {
+      const k = 1 - a, grow = k < 0.3 ? k / 0.3 : 1 - (k - 0.3) / 0.7;
+      ctx.globalAlpha = 0.3 * a; ctx.fillStyle = '#14532d'; ctx.beginPath(); ctx.ellipse(f.x, f.y + 4, f.R, f.R * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      for (let j = 0; j < 9; j++) {
+        const ang = (j / 9) * Math.PI * 2 + f.seed, d = (j % 3 + 1) / 3 * f.R * 0.8;
+        const x = Math.round(f.x + Math.cos(ang) * d), y = Math.round(f.y + Math.sin(ang) * d * 0.45), h = Math.round((10 + (j % 4) * 5) * grow);
+        px(x - 2, y - h, 4, h, '#15803d'); px(x - 1, y - h, 2, 2, '#86efac');
+      }
+    }
+    ctx.globalAlpha = 1;
+  });
+  meteors.forEach(m => {
+    const k = m.t / m.max, x = m.x + k * 420, y = m.y - k * 520;
+    ctx.strokeStyle = 'rgba(251,146,60,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(m.x, m.y, 200, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(251,146,60,0.15)'; ctx.beginPath(); ctx.arc(m.x, m.y, 200 * (1 - k), 0, Math.PI * 2); ctx.fill();
+    px(x - 14, y - 14, 28, 28, '#7c2d12'); px(x - 10, y - 10, 20, 20, '#fb923c'); px(x - 5, y - 5, 10, 10, '#fef3c7');
+  });
+
+  // 粒子
+  particles.forEach(q => {
+    ctx.globalAlpha = Math.max(0, q.life / q.max);
+    if (q.kind === 'px') px(q.x - q.sz / 2, q.y - q.sz / 2, q.sz, q.sz, q.c);
+    else if (q.kind === 'ring') { ctx.strokeStyle = q.c; ctx.lineWidth = q.w; ctx.beginPath(); ctx.arc(q.x, q.y, q.r0 + (q.r1 - q.r0) * (1 - q.life / q.max), 0, Math.PI * 2); ctx.stroke(); }
+  });
+  ctx.globalAlpha = 1;
+
+  // 飘字
+  floats.forEach(f => {
+    const a = Math.max(0, f.life / f.max), pop = 1 + Math.max(0, (f.life - f.max + 0.12) / 0.12) * 0.5;
+    ctx.globalAlpha = a; ctx.textAlign = 'center';
+    ctx.font = `900 ${Math.round(f.size * pop)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+    const txt = f.tag ? `${f.text}${f.tag}` : f.text;
+    ctx.lineWidth = 4; ctx.strokeStyle = '#04030d'; ctx.strokeText(txt, f.x, f.y); ctx.fillStyle = f.color; ctx.fillText(txt, f.x, f.y);
+  });
+  ctx.globalAlpha = 1;
+
+  // 应龙现世
+  if (gameState === 'DRAGON') drawDragon();
   ctx.restore();
 
-  if (coreShield > 0) {
-    ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(CX, CY, CORE_R + 10, 0, Math.PI * 2); ctx.stroke();
+  // Boss 血条
+  const boss = enemies.find(e => e.isBoss && !e.dead);
+  if (boss && gameState !== 'TITLE') {
+    const el = curElem(boss), bw = 420, bx = CX - bw / 2, by = 64;
+    ctx.fillStyle = 'rgba(4,3,13,0.8)'; ctx.fillRect(bx - 6, by - 20, bw + 12, 34);
+    ctx.font = '900 14px "PingFang SC", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(`星域镇守 · ${boss.name}`, bx, by - 4);
+    ctx.textAlign = 'right'; ctx.fillStyle = ELEM[el].c; ctx.fillText(`【${ELEM[el].zh}】${P().bossSkill}`, bx + bw, by - 4);
+    bar(bx, by + 2, bw, 8, boss.hp / boss.maxHp, '#ff2e88');
   }
 
-  // 12 个轨道防御槽位与已建炮台
-  slots.forEach((s, idx) => {
-    const isSel = selectedSlotIdx === idx;
-    if (!s.tower) {
-      const hover = Math.hypot(mouse.x - s.x, mouse.y - s.y) <= 22;
-      ctx.fillStyle = isSel ? 'rgba(250, 204, 21, 0.35)' : hover ? 'rgba(56, 189, 248, 0.35)' : 'rgba(15, 23, 42, 0.72)';
-      ctx.beginPath(); ctx.arc(s.x, s.y, 15, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = isSel ? '#facc15' : hover ? '#38bdf8' : '#475569';
-      ctx.lineWidth = isSel || hover ? 2.5 : 1.5;
-      ctx.stroke();
+  // 五行图例
+  if (gameState !== 'TITLE') {
+    const hl = selType !== null ? TOWERS[selType].elem : hoverType !== null ? TOWERS[hoverType].elem : (slots[selSlot] && slots[selSlot].tower ? TOWERS[slots[selSlot].tower.type].elem : null);
+    drawWuxing(ctx, 74, 150, 40, hl, true);
+  }
 
-      if (hover && selectedTowerType !== null) {
-        const previewR = TOWER_DEFS[selectedTowerType].range * p.rangeMult;
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(s.x, s.y, previewR, 0, Math.PI * 2); ctx.stroke();
-      }
-    } else {
-      const t = s.tower;
-      const def = TOWER_DEFS[t.typeIdx];
-      const st = getTowerStat(t);
-      if (isSel) {
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(s.x, s.y, st.range, 0, Math.PI * 2); ctx.stroke();
-      }
-      if (ssjAwakened) {
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(s.x, s.y, 20 + Math.sin(worldTime * 10) * 2, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.fillStyle = '#020617';
-      ctx.beginPath(); ctx.arc(s.x, s.y, 18, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = t.stun > 0 ? '#475569' : def.color;
-      ctx.beginPath(); ctx.arc(s.x, s.y, 14, 0, Math.PI * 2); ctx.fill();
+  // Q 瞄准
+  if (aimQ) { ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 200, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
 
-      // 炮管朝向
-      ctx.save();
-      ctx.translate(s.x, s.y);
-      ctx.rotate(t.aimAngle);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(4, -3.5, 15, 7);
-      ctx.restore();
+  // 受击暗角 / 闪白
+  if (vignetteT > 0) {
+    const gr = ctx.createRadialGradient(CX, CY, 220, CX, CY, 760);
+    gr.addColorStop(0, 'rgba(255,0,60,0)'); gr.addColorStop(1, `rgba(255,0,60,${0.55 * vignetteT / 0.4})`);
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  }
+  if (flashT > 0) { ctx.globalAlpha = Math.min(0.7, flashT * 2); ctx.fillStyle = flashCol; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+}
 
-      // 等级星标
-      ctx.fillStyle = '#fde047';
-      ctx.font = '900 10px monospace'; ctx.textAlign = 'center';
-      ctx.fillText('★'.repeat(t.lv), s.x, s.y + 26);
-
-      if (t.stun > 0) {
-        ctx.fillStyle = '#67e8f9'; ctx.font = '900 11px sans-serif';
-        ctx.fillText('❄️', s.x, s.y + 4);
-      }
-    }
-  });
-
-  // 敌人与 Boss 绘制
-  enemies.forEach(e => {
-    ctx.fillStyle = '#020617';
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
-    ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
-
-    if (e.beamResist) {
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 5, 0, Math.PI * 2); ctx.stroke();
-    }
-    if (e.carrier) {
-      ctx.fillStyle = '#fef08a'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('🐉 宝船', e.x, e.y - e.r - 12);
-    }
-    if (e.isBoss) {
-      ctx.fillStyle = '#fb7185'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(`BOSS · ${e.name}`, e.x, e.y - e.r - 14);
-    }
-    const bw = e.isBoss ? 54 : 26;
-    ctx.fillStyle = '#020617';
-    ctx.fillRect(e.x - bw / 2, e.y - e.r - 9, bw, 5);
-    ctx.fillStyle = e.carrier ? '#facc15' : '#ef4444';
-    ctx.fillRect(e.x - bw / 2 + 1, e.y - e.r - 8, (bw - 2) * Math.max(0, e.hp / e.maxHp), 3);
-  });
-
-  // 破坏能量球
-  hakaiOrbs.forEach(ho => {
-    ctx.fillStyle = '#581c87';
-    ctx.beginPath(); ctx.arc(ho.x, ho.y, 18, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = '#fde047'; ctx.font = '900 10px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('破坏球', ho.x, ho.y - 22);
-  });
-
-  // 元气弹聚能圈
-  spiritBombs.forEach(sb => {
-    const pct = 1 - sb.timer / sb.maxTimer;
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(sb.x, sb.y, 200, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
-    ctx.beginPath(); ctx.arc(sb.x, sb.y, 12 + pct * 36, 0, Math.PI * 2); ctx.fill();
-  });
-
-  // 子弹与光束
-  beams.forEach(bm => {
-    ctx.globalAlpha = Math.max(0, bm.life / bm.maxLife);
-    ctx.strokeStyle = bm.color; ctx.lineWidth = bm.w;
-    ctx.beginPath(); ctx.moveTo(bm.x1, bm.y1); ctx.lineTo(bm.x2, bm.y2); ctx.stroke();
-    ctx.globalAlpha = 1;
-  });
-
-  bullets.forEach(b => {
-    ctx.fillStyle = '#020617';
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = b.color;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
-  });
-
-  // 粒子与飘字
-  particles.forEach(pt => {
-    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-    if (pt.kind === 'dot') {
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(pt.x - pt.sz / 2, pt.y - pt.sz / 2, pt.sz, pt.sz);
-    } else if (pt.kind === 'ring') {
-      ctx.strokeStyle = pt.color; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r + (pt.maxR - pt.r) * (1 - pt.life / pt.maxLife), 0, Math.PI * 2); ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  });
-
-  floatTexts.forEach(ft => {
-    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
-    ctx.font = `900 ${ft.size}px sans-serif`; ctx.textAlign = 'center';
-    ctx.fillStyle = '#020617'; ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
-    ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y);
-    ctx.globalAlpha = 1;
-  });
-
-  // 神龙降临环绕演出
-  if (gameState === 'SHENRON_INTRO') {
-    ctx.save();
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    for (let i = 0; i <= 40; i++) {
-      const a = (i / 40) * Math.PI * 3.5 + worldTime * 4;
-      const rr = 120 + Math.sin(i * 0.4 + worldTime * 6) * 28;
-      const sx = CX + Math.cos(a) * rr, sy = CY + Math.sin(a) * rr;
-      if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
-    }
-    ctx.stroke();
-    ctx.fillStyle = '#fde047'; ctx.font = '900 28px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('🐉 神龙现世 · 准备许愿！', CX, CY - 170);
+function drawEnemy(e) {
+  const el = curElem(e), born = e.spawnT > 0 ? 1 - e.spawnT / 0.3 : 1;
+  ctx.save();
+  if (e.spawnT > 0) ctx.globalAlpha = Math.max(0.2, born);
+  // 五行脚环
+  if (el) {
+    ctx.strokeStyle = ELEM[el].c; ctx.lineWidth = 2; ctx.globalAlpha *= 0.85;
+    ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.85, e.r + 4, (e.r + 4) * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = e.spawnT > 0 ? Math.max(0.2, born) : 1;
+  }
+  if (e.isBoss) {
+    const s = 1.15, flash = e.hit > 0;
+    ctx.translate(Math.round(e.x - 48 * s * e.face), Math.round(e.y - 62 * s));
+    ctx.scale(s * e.face, s);
+    S.drawBoss(ctx, P().boss, worldTime, e.abilityFx > 0, { flash });
+    ctx.restore();
+  } else {
+    ctx.translate(Math.round(e.x), Math.round(e.y + Math.sin(worldTime * 6 + e.ph) * 1.5));
+    ctx.scale(2 * e.face, 2);
+    S.drawEnemy(ctx, e.kind, { t: worldTime + e.ph, flash: e.hit > 0 });
     ctx.restore();
   }
-
-  // Q 技能瞄准准星
-  if (targetingMode === 'q') {
-    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 200, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
+  if (e.slowT > 0) { ctx.globalAlpha = 0.8; for (let k = 0; k < 3; k++) px(e.x - 10 + k * 8, e.y + e.r * 0.6 - 4, 3, 6, '#4ade80'); ctx.globalAlpha = 1; }
+  if (e.burn > 0 && Math.random() < 0.25) embers(e.x, e.y, '#fb923c', 1);
+  if (!e.isBoss) {
+    const top = e.y - e.r - 14;
+    if (e.hp < e.maxHp) bar(e.x - 14, top, 28, 4, e.hp / e.maxHp, e.carrier ? '#facc15' : '#ff4d6d');
+    if (el) {
+      ctx.fillStyle = '#04030d'; ctx.fillRect(Math.round(e.x - 7), Math.round(top - 16), 14, 14);
+      ctx.fillStyle = ELEM[el].c; ctx.fillRect(Math.round(e.x - 6), Math.round(top - 15), 12, 12);
+      ctx.fillStyle = '#111'; ctx.font = '900 10px "PingFang SC", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(ELEM[el].zh, e.x, top - 5);
+    } else if (e.carrier) {
+      ctx.font = '900 12px "PingFang SC", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#04030d';
+      ctx.strokeText('💠 宝船', e.x, top - 4); ctx.fillStyle = '#fde047'; ctx.fillText('💠 宝船', e.x, top - 4);
+    }
   }
 }
 
-// ==================== 8. HUD 与 UI 同步 ====================
-function renderTowerDock() {
-  const dock = document.getElementById('tower-dock');
-  dock.innerHTML = TOWER_DEFS.map((t, i) => `
-    <button class="t-card ${selectedTowerType === i ? 'selected' : ''} ${dust < t.cost ? 'cant-afford' : ''}" data-t="${i}">
-      <div class="t-head">
-        <span style="display:inline-block;width:10px;height:10px;background:${t.color};border:1.5px solid #020617;"></span>
-        <span class="t-key">${t.key}</span>
-      </div>
-      <div class="t-name">${t.name}</div>
-      <div class="t-meta"><span>${t.tag}</span><span class="t-cost">${t.cost}✨</span></div>
-    </button>
-  `).join('');
-  dock.querySelectorAll('.t-card').forEach(btn => {
-    btn.onclick = () => {
-      const idx = Number(btn.dataset.t);
-      if (selectedSlotIdx >= 0 && !slots[selectedSlotIdx].tower) {
-        if (buildTowerAt(selectedSlotIdx, idx)) selectedTowerType = null;
-      } else {
-        selectedTowerType = selectedTowerType === idx ? null : idx;
-      }
-      targetingMode = null;
-      syncHUD();
-    };
-  });
+function drawDragon() {
+  const k = 1 - dragonT / 1.6;
+  ctx.fillStyle = `rgba(2,6,12,${0.5 * Math.min(1, k * 3)})`; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 26; i++) {
+    const a = k * Math.PI * 3 - i * 0.16, rr = 120 + i * 6 + Math.sin(i * 0.5 + worldTime * 5) * 12;
+    const x = CX + Math.cos(a) * rr, y = CY + Math.sin(a) * rr * 0.75, sz = i === 0 ? 22 : Math.max(6, 16 - i * 0.35);
+    px(x - sz / 2, y - sz / 2, sz, sz, i % 2 ? '#059669' : '#10b981');
+    px(x - sz / 4, y - sz / 2, sz / 2, 3, '#ffd23f');
+    if (i === 6 || i === 7) { px(x - 26, y - 22, 24, 8, '#a7f3d0'); px(x + 2, y - 22, 24, 8, '#a7f3d0'); }
+  }
+  ctx.font = '900 30px "PingFang SC", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#04030d';
+  ctx.strokeText('应龙现世', CX, 186); ctx.fillStyle = '#3dff9a'; ctx.fillText('应龙现世', CX, 186);
 }
 
-function renderPlanetCards(containerId, closeModalOnSelect = false) {
-  const el = document.getElementById(containerId);
+function drawWuxing(g, cx, cy, R, hl, compact) {
+  const pos = {};
+  ORDER.forEach((el, k) => { const a = -Math.PI / 2 + k * Math.PI * 2 / 5; pos[el] = [cx + Math.cos(a) * R, cy + Math.sin(a) * R]; });
+  g.save();
+  if (compact) { g.fillStyle = 'rgba(4,3,13,0.55)'; g.fillRect(cx - R - 22, cy - R - 26, (R + 22) * 2, R * 2 + 46); }
+  const arrow = (a, b, col, wdt, inset) => {
+    const [x1, y1] = pos[a], [x2, y2] = pos[b], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+    const sx = x1 + ux * inset, sy = y1 + uy * inset, ex = x2 - ux * inset, ey = y2 - uy * inset;
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = wdt;
+    g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
+    g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - ux * 6 - uy * 4, ey - uy * 6 + ux * 4); g.lineTo(ex - ux * 6 + uy * 4, ey - uy * 6 - ux * 4); g.fill();
+  };
+  ORDER.forEach(el => {
+    const on = !hl || hl === el;
+    arrow(el, SHENG[el], on ? 'rgba(34,227,255,0.75)' : 'rgba(34,227,255,0.15)', compact ? 1.5 : 2, compact ? 11 : 16);
+    arrow(el, KE[el], on ? 'rgba(255,77,109,0.85)' : 'rgba(255,77,109,0.12)', compact ? 1.5 : 2, compact ? 11 : 16);
+  });
+  const nr = compact ? 9 : 14;
+  ORDER.forEach(el => {
+    const [x, y] = pos[el], on = !hl || hl === el || KE[hl] === el;
+    g.globalAlpha = on ? 1 : 0.35;
+    g.fillStyle = '#04030d'; g.fillRect(Math.round(x - nr - 2), Math.round(y - nr - 2), nr * 2 + 4, nr * 2 + 4);
+    g.fillStyle = ELEM[el].c; g.fillRect(Math.round(x - nr), Math.round(y - nr), nr * 2, nr * 2);
+    g.fillStyle = '#111'; g.font = `900 ${compact ? 11 : 16}px "PingFang SC", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(ELEM[el].zh, x, y + 1);
+  });
+  g.globalAlpha = 1; g.textBaseline = 'alphabetic';
+  if (compact) {
+    g.font = '900 10px "PingFang SC", sans-serif'; g.textAlign = 'center';
+    g.fillStyle = '#22e3ff'; g.fillText('→生', cx - 14, cy + R + 16); g.fillStyle = '#ff4d6d'; g.fillText('→克', cx + 14, cy + R + 16);
+  } else {
+    g.font = '900 12px "PingFang SC", sans-serif'; g.textAlign = 'left';
+    g.fillStyle = '#22e3ff'; g.fillText('外圈 → 相生', 6, 196); g.fillStyle = '#ff4d6d'; g.textAlign = 'right'; g.fillText('五角星 → 相克', 214, 196);
+  }
+  g.restore();
+}
+
+function px(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+function bar(x, y, w, h, pct, c) { ctx.fillStyle = '#04030d'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2); ctx.fillStyle = '#2a1a2e'; ctx.fillRect(x, y, w, h); ctx.fillStyle = c; ctx.fillRect(x, y, Math.max(0, w * pct), h); }
+function hexA(hex, a) { const [r, g, b] = hexRgb(hex); return `rgba(${r},${g},${b},${a})`; }
+
+// ==================== 14. HUD ====================
+const txtCache = {};
+function setText(id, v) { if (txtCache[id] !== v) { txtCache[id] = v; $(id).textContent = v; } }
+function buildDock() {
+  const dock = $('dock');
+  dock.innerHTML = TOWERS.map((t, i) => `
+    <button class="tc px" data-i="${i}" title="${t.name}：${t.tag}">
+      <span class="key">${t.key}</span>
+      <canvas width="40" height="40"></canvas>
+      <span class="nm">${t.name}</span>
+      <span class="meta"><span class="el ${t.elem || 'none'}">${t.elem ? ELEM[t.elem].zh : '中'}</span>${t.cost}</span>
+    </button>`).join('');
+  dock.querySelectorAll('.tc').forEach(btn => {
+    const i = Number(btn.dataset.i), c = btn.querySelector('canvas'), g = c.getContext('2d');
+    g.imageSmoothingEnabled = false; g.save(); g.translate(20, 36); g.scale(1.15, 1.15); S.drawTower(g, TOWERS[i].id, { t: 0, lv: 1, aim: -0.6 }); g.restore();
+    btn.onclick = () => pickType(i);
+    btn.onpointerenter = () => { hoverType = i; }; btn.onpointerleave = () => { hoverType = null; };
+  });
+}
+function pickType(i) {
+  sfx.init();
+  if (selSlot >= 0 && !slots[selSlot].tower) { build(selSlot, i); }
+  else { selType = selType === i ? null : i; selSlot = -1; refreshInspector(); }
+  aimQ = false;
+}
+function refreshInspector() {
+  const s = slots[selSlot];
+  if (!s || !s.tower) { $('insp').classList.add('hidden'); return; }
+  $('insp').classList.remove('hidden');
+  const t = s.tower, def = TOWERS[t.type];
+  $('insp-el').className = `el ${def.elem || 'none'}`; $('insp-el').textContent = def.elem ? ELEM[def.elem].zh : '中';
+  txtCache['insp-stat'] = null;
+}
+function syncHUD() {
+  const p = P();
+  $('hud-el').className = `el ${p.elem}`; setText('hud-el', p.elem === 'all' ? '全' : ELEM[p.elem].zh);
+  setText('hud-planet', p.name);
+  setText('hud-wave', wave === 0 ? `准备 ${Math.ceil(waveCountdown)}s` : wave === 5 ? '镇守决战' : `第 ${wave}/4 波`);
+  setText('hud-hp', String(Math.round(coreHp)));
+  $('hud-hp-bar').style.width = `${(coreHp / maxCoreHp) * 100}%`;
+  setText('hud-shield', coreShield > 0 ? `+${Math.round(coreShield)}` : '');
+  setText('hud-dust', String(dust));
+  $('hud-ki').style.width = `${(ki / maxKi) * 100}%`;
+  const jk = `j${jades}`;
+  if (txtCache.jade !== jk) { txtCache.jade = jk; $('jade-rack').innerHTML = Array.from({ length: 7 }, (_, i) => `<i class="jade px ${i < jades ? 'got' : ''}"></i>`).join(''); }
+  $('btn-dragon').classList.toggle('hidden', jades < 7); $('btn-dragon').classList.toggle('ready', jades >= 7);
+  document.querySelectorAll('.tc').forEach((b, i) => { b.classList.toggle('sel', selType === i); b.classList.toggle('poor', dust < TOWERS[i].cost); });
+  const s = slots[selSlot];
+  if (s && s.tower) {
+    const t = s.tower, def = TOWERS[t.type], st = towerStat(t);
+    setText('insp-name', `${def.name}  Lv.${t.lv}`);
+    let rel = '';
+    if (def.elem) {
+      rel = `<span class="k">克【${ELEM[KE[def.elem]].zh}】×2</span> · <span class="r">被【${ELEM[KE_BY[def.elem]].zh}】抗 ×0.5</span>`;
+      rel += st.shengFrom ? ` · <span class="s">受【${ELEM[st.shengFrom].zh}】相生 +25%</span>` : ` · 邻近放【${ELEM[Object.keys(SHENG).find(k => SHENG[k] === def.elem)].zh}】可相生`;
+    } else rel = '<span class="s">不属五行 · 让相邻炮台攻速 +30%</span>';
+    if (txtCache['insp-rel'] !== rel) { txtCache['insp-rel'] = rel; $('insp-rel').innerHTML = rel; }
+    setText('insp-stat', def.kind === 'support' ? `每 ${st.cd.toFixed(1)} 秒产星尘 +${12 + t.lv * 8}` : `伤害 ${st.dmg} · 射程 ${st.range} · 攻速 ${(1 / st.cd).toFixed(2)}/秒${st.turtle > 1 ? '（洛书加速）' : ''} · 击杀 ${t.kills}`);
+    const up = $('btn-up');
+    if (t.lv >= 3) { setText('btn-up', '已满级'); up.disabled = true; } else { setText('btn-up', `升级 ${st.upCost}`); up.disabled = dust < st.upCost; }
+    setText('btn-sell', `回收 +${Math.round(t.spent * 0.75)}`);
+  }
+  $('cd-q').style.height = `${(qCd / 18) * 100}%`; setText('sub-q', aimQ ? '点选落点' : qCd > 0 ? `${Math.ceil(qCd)}s` : '就绪'); $('btn-q').classList.toggle('aim', aimQ);
+  $('cd-w').style.height = `${(wCd / 14) * 100}%`; setText('sub-w', wCd > 0 ? `${Math.ceil(wCd)}s` : '就绪');
+  const nb = $('btn-next'); nb.disabled = waveActive || wave >= 5;
+  setText('btn-next', waveActive ? '激战中' : wave >= 5 ? '最终波' : `提前开波 ${Math.ceil(waveCountdown)}s`);
+}
+
+// ==================== 15. 标题 / 星图 ====================
+function planetCards(containerId, onPick) {
+  const el = $(containerId);
   el.innerHTML = PLANETS.map((p, i) => {
     const locked = i + 1 > progress.unlocked;
-    return `
-      <button class="p-card ${i === planetIdx ? 'active' : ''} ${locked ? 'locked' : ''}" data-p="${i}" ${locked ? 'disabled' : ''}>
-        <div style="display:flex;align-items:center;justify-content:space-between;">
-          <span class="p-dot" style="background:${p.coreCol[1]}"></span>
-          <span style="font-size:10px;font-family:monospace;color:#facc15;font-weight:900;">${locked ? '🔒 未解锁' : `星域 0${i + 1}`}</span>
-        </div>
-        <div class="p-name">${p.name}</div>
-        <div class="p-boss">BOSS: ${p.bossName}</div>
-        <div class="p-trait">${p.trait}</div>
-      </button>
-    `;
+    const elTxt = p.elem === 'all' ? '全' : ELEM[p.elem].zh;
+    return `<button class="pc px ${i === planetIdx ? 'on' : ''} ${locked ? 'locked' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}>
+      <span class="top"><span>星域 0${i + 1}</span><span class="el ${p.elem}">${elTxt}</span></span>
+      <canvas width="96" height="92" data-boss="${p.boss}"></canvas>
+      ${locked ? '<span class="lock">🔒 LOCKED</span>' : ''}
+      <span class="nm">${p.name}</span>
+      <span class="bs">镇守：${locked ? '？？？' : p.bossName}</span>
+      <span class="tr">${p.trait}</span>
+    </button>`;
   }).join('');
-  el.querySelectorAll('.p-card:not(.locked)').forEach(btn => {
-    btn.onclick = () => {
-      const idx = Number(btn.dataset.p);
-      planetIdx = idx;
-      if (closeModalOnSelect) startPlanet(idx);
-      else renderPlanetCards(containerId, false);
-    };
+  el.querySelectorAll('.pc').forEach(btn => {
+    btn.onpointerenter = () => { btn.dataset.hot = '1'; }; btn.onpointerleave = () => { delete btn.dataset.hot; };
+    if (!btn.classList.contains('locked')) btn.onclick = () => { sfx.init(); onPick(Number(btn.dataset.i)); };
   });
 }
-
-function syncHUD() {
-  const p = PLANETS[planetIdx];
-  document.getElementById('hud-planet-name').textContent = p.name;
-  document.getElementById('hud-wave').textContent = wave === 0
-    ? `准备中 (${Math.ceil(waveCountdown)}s)`
-    : wave === 5 ? 'BOSS 决战' : `第 ${wave}/4 波`;
-  document.getElementById('hud-hp').textContent = Math.round(coreHp);
-  document.getElementById('hud-shield').textContent = coreShield > 0 ? ` +🛡️${Math.round(coreShield)}` : '';
-  document.getElementById('hud-dust').textContent = dust;
-  document.getElementById('hud-ki').style.width = `${(ki / maxKi) * 100}%`;
-
-  const rack = document.getElementById('db-rack');
-  rack.innerHTML = Array.from({ length: 7 }, (_, i) => `
-    <span class="db-ball ${i < dragonBalls ? 'got' : ''}">${i < dragonBalls ? '★' + (i + 1) : i + 1}</span>
-  `).join('');
-  const sBtn = document.getElementById('btn-shenron');
-  sBtn.classList.toggle('hidden', dragonBalls < 7);
-  sBtn.classList.toggle('shenron-ready', dragonBalls >= 7);
-
-  renderTowerDock();
-
-  const insp = document.getElementById('tower-inspector');
-  const selSlot = slots[selectedSlotIdx];
-  if (selSlot && selSlot.tower) {
-    const t = selSlot.tower;
-    const def = TOWER_DEFS[t.typeIdx];
-    const st = getTowerStat(t);
-    insp.classList.remove('hidden');
-    document.getElementById('insp-title').textContent = `${def.name} Lv.${t.lv}`;
-    document.getElementById('insp-stats').textContent = def.kind === 'support'
-      ? `每 ${st.cd.toFixed(1)}s 产尘 +${12 + t.lv * 8} · 加速周围炮台`
-      : `伤害 ${st.dmg} · 射程 ${st.range} · 击破 ${t.kills}`;
-    const upBtn = document.getElementById('btn-upgrade');
-    if (t.lv >= 3) {
-      upBtn.textContent = '已满级'; upBtn.disabled = true;
-    } else {
-      upBtn.textContent = `升级 ${st.upgradeCost}✨`;
-      upBtn.disabled = dust < st.upgradeCost;
-    }
-    document.getElementById('btn-sell').textContent = `回收 +${Math.round(t.totalSpent * 0.75)}✨`;
-  } else {
-    insp.classList.add('hidden');
-  }
-
-  document.getElementById('cd-q').style.height = `${(qCd / 18) * 100}%`;
-  document.getElementById('sub-q').textContent = targetingMode === 'q' ? '点击投放' : qCd > 0 ? `${Math.ceil(qCd)}s` : '就绪';
-  document.getElementById('btn-sk-q').classList.toggle('targeting', targetingMode === 'q');
-  document.getElementById('cd-w').style.height = `${(wCd / 14) * 100}%`;
-  document.getElementById('sub-w').textContent = wCd > 0 ? `${Math.ceil(wCd)}s` : '就绪';
-
-  const nwBtn = document.getElementById('btn-next-wave');
-  nwBtn.disabled = waveActive || wave >= 5;
-  nwBtn.textContent = waveActive ? '激战中' : wave >= 5 ? '最终波' : `⚡ 提前开波 (${Math.ceil(waveCountdown)}s)`;
+function drawCards(t) {
+  const vis = !$('m-title').classList.contains('hidden') ? 'planet-grid' : !$('m-map').classList.contains('hidden') ? 'map-grid' : null;
+  if (!vis) return;
+  $(vis).querySelectorAll('canvas[data-boss]').forEach(c => {
+    const g = c.getContext('2d'), i = Number(c.dataset.boss);
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, 96, 92);
+    S.drawBoss(g, i, t + i * 0.4, c.parentElement.dataset.hot === '1', { bg: true });
+  });
+}
+function showTitle() {
+  gameState = 'TITLE'; sfx.stopBgm();
+  ['m-pause', 'm-end', 'm-map', 'm-wish'].forEach(id => $(id).classList.add('hidden'));
+  $('hud').classList.add('hidden');
+  planetIdx = Math.min(planetIdx, progress.unlocked - 1);
+  planetCards('planet-grid', (i) => { planetIdx = i; showTitle(); });
+  const total = Object.values(progress.bestScores).reduce((a, b) => a + b, 0);
+  $('title-best').textContent = `已解锁 ${progress.unlocked}/5 星域 · 累计最高分 ${total}`;
+  $('m-title').classList.remove('hidden');
+  if (!bgCanvas) { bgCanvas = buildBackground(PLANETS[planetIdx], planetIdx); planetTex = buildPlanetTex(planetIdx); planetPal = PLANETS[planetIdx].tex.map(hexRgb); }
+}
+function togglePause() {
+  if (gameState === 'PLAYING') { gameState = 'PAUSED'; $('m-pause').classList.remove('hidden'); }
+  else if (gameState === 'PAUSED') { gameState = 'PLAYING'; $('m-pause').classList.add('hidden'); }
 }
 
-// ==================== 9. 主循环与交互事件 ====================
+// ==================== 16. 主循环与输入 ====================
 function loop(ts) {
   const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
   lastTs = ts;
-  if (gameState === 'PLAYING') {
-    updatePlaying(dt);
-  } else if (gameState === 'SHENRON_INTRO') {
-    worldTime += dt;
-    shenronTimer -= dt;
-    if (shenronTimer <= 0) showWishModal();
-  } else {
-    worldTime += dt * 0.5;
-  }
+  if (shakeT > 0) shakeT -= dt;
+  if (flashT > 0) flashT -= dt;
+  if (vignetteT > 0) vignetteT -= dt;
+  if (gameState === 'PLAYING') { update(dt); syncHUD(); }
+  else if (gameState === 'DRAGON') { worldTime += dt; dragonT -= dt; if (dragonT <= 0) showWish(); }
+  else { worldTime += dt * 0.5; }
   render();
+  drawCards(ts / 1000);
   requestAnimationFrame(loop);
 }
 
-canvas.addEventListener('mousemove', e => {
-  const r = canvas.getBoundingClientRect();
-  mouse.x = ((e.clientX - r.left) / r.width) * W;
-  mouse.y = ((e.clientY - r.top) / r.height) * H;
-});
-
-canvas.addEventListener('mousedown', e => {
+function toCanvas(e) { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; }
+function slotAt(x, y) { for (let i = 0; i < slots.length; i++) if (Math.hypot(x - slots[i].x, y - (slots[i].y - 12)) <= 30) return i; return -1; }
+canvas.addEventListener('pointermove', e => { [mouse.x, mouse.y] = toCanvas(e); hoverSlot = gameState === 'PLAYING' ? slotAt(mouse.x, mouse.y) : -1; });
+canvas.addEventListener('pointerdown', e => {
   sfx.init();
   if (gameState !== 'PLAYING') return;
-  if (e.button === 2) {
-    selectedTowerType = null; selectedSlotIdx = -1; targetingMode = null;
-    syncHUD(); return;
-  }
+  [mouse.x, mouse.y] = toCanvas(e);
+  if (e.button === 2) { selType = null; selSlot = -1; aimQ = false; refreshInspector(); return; }
   if (e.button !== 0) return;
-
-  const r = canvas.getBoundingClientRect();
-  const mx = ((e.clientX - r.left) / r.width) * W;
-  const my = ((e.clientY - r.top) / r.height) * H;
-
-  if (targetingMode === 'q') {
-    castSpiritBomb(mx, my);
-    return;
+  if (aimQ) { castMeteor(mouse.x, mouse.y); return; }
+  const i = slotAt(mouse.x, mouse.y);
+  if (i >= 0) {
+    if (slots[i].tower) { selSlot = i; selType = null; }
+    else if (selType !== null) build(i, selType);
+    else selSlot = i;
+    refreshInspector(); return;
   }
-
-  // 检测是否点击了 12 个轨道槽之一
-  for (let i = 0; i < slots.length; i++) {
-    if (Math.hypot(mx - slots[i].x, my - slots[i].y) <= 24) {
-      if (slots[i].tower) {
-        selectedSlotIdx = i;
-        selectedTowerType = null;
-      } else if (selectedTowerType !== null) {
-        if (buildTowerAt(i, selectedTowerType)) selectedTowerType = null;
-      } else {
-        selectedSlotIdx = i;
-      }
-      syncHUD();
-      return;
-    }
-  }
-
-  selectedSlotIdx = -1;
+  selSlot = -1; refreshInspector();
   mouse.down = true;
-  syncHUD();
+  try { canvas.setPointerCapture(e.pointerId); } catch (_e) {}
 });
-window.addEventListener('mouseup', () => { mouse.down = false; });
+window.addEventListener('pointerup', () => { mouse.down = false; });
+window.addEventListener('pointercancel', () => { mouse.down = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape') {
-    if (selectedTowerType !== null || selectedSlotIdx >= 0 || targetingMode) {
-      selectedTowerType = null; selectedSlotIdx = -1; targetingMode = null; syncHUD(); return;
-    }
-    if (gameState === 'PLAYING' || gameState === 'PAUSED') togglePause();
+    if (selType !== null || selSlot >= 0 || aimQ) { selType = null; selSlot = -1; aimQ = false; refreshInspector(); return; }
+    togglePause(); return;
   }
+  if (e.code === 'Space') { e.preventDefault(); togglePause(); return; }
   if (gameState !== 'PLAYING') return;
-  if (e.code >= 'Digit1' && e.code <= 'Digit6') {
-    const idx = Number(e.code.slice(-1)) - 1;
-    if (selectedSlotIdx >= 0 && !slots[selectedSlotIdx].tower) {
-      if (buildTowerAt(selectedSlotIdx, idx)) selectedTowerType = null;
-    } else {
-      selectedTowerType = selectedTowerType === idx ? null : idx;
-    }
-    targetingMode = null;
-    syncHUD();
-  } else if (e.code === 'KeyQ' && qCd <= 0) {
-    targetingMode = targetingMode === 'q' ? null : 'q';
-    selectedTowerType = null;
-    syncHUD();
-  } else if (e.code === 'KeyW') {
-    castNuwaBarrier();
-  } else if (e.code === 'Space') {
-    e.preventDefault();
-    togglePause();
-  }
+  if (e.code >= 'Digit1' && e.code <= 'Digit6') pickType(Number(e.code.slice(-1)) - 1);
+  else if (e.code === 'KeyQ' && qCd <= 0) { aimQ = !aimQ; selType = null; }
+  else if (e.code === 'KeyW') castBarrier();
+  else if (e.code === 'KeyU') upgrade();
+  else if (e.code === 'KeyX') sell();
 });
 
-function togglePause() {
-  if (gameState === 'PLAYING') {
-    gameState = 'PAUSED';
-    document.getElementById('modal-pause').classList.remove('hidden');
-  } else if (gameState === 'PAUSED') {
-    gameState = 'PLAYING';
-    document.getElementById('modal-pause').classList.add('hidden');
-  }
-}
+$('btn-launch').onclick = () => startPlanet(planetIdx);
+$('btn-map').onclick = () => { if (gameState !== 'PLAYING') return; gameState = 'MAP'; planetCards('map-grid', (i) => startPlanet(i)); $('m-map').classList.remove('hidden'); };
+$('btn-map-close').onclick = () => { $('m-map').classList.add('hidden'); gameState = 'PLAYING'; };
+$('btn-dragon').onclick = summonDragon;
+$('btn-speed').onclick = () => { speedMult = speedMult === 1 ? 2 : 1; $('btn-speed').textContent = `${speedMult}x`; };
+$('btn-mute').onclick = () => { sfx.muted = !sfx.muted; localStorage.setItem('csh_muted', sfx.muted ? '1' : '0'); $('btn-mute').textContent = sfx.muted ? '🔇' : '🔊'; };
+$('btn-pause').onclick = togglePause; $('btn-resume').onclick = togglePause;
+$('btn-retry').onclick = () => startPlanet(planetIdx);
+$('btn-to-title').onclick = showTitle;
+$('btn-up').onclick = upgrade; $('btn-sell').onclick = sell;
+$('btn-q').onclick = () => { sfx.init(); if (qCd <= 0) { aimQ = !aimQ; selType = null; } };
+$('btn-w').onclick = () => { sfx.init(); castBarrier(); };
+$('btn-next').onclick = () => { sfx.init(); launchWave(true); };
+$('btn-next-planet').onclick = () => startPlanet(Math.min(PLANETS.length - 1, planetIdx + 1));
+$('btn-end-retry').onclick = () => startPlanet(planetIdx);
+$('btn-end-title').onclick = showTitle;
+$('btn-mute').textContent = sfx.muted ? '🔇' : '🔊';
 
-document.getElementById('btn-launch').onclick = () => startPlanet(planetIdx);
-document.getElementById('btn-map').onclick = () => {
-  if (gameState !== 'PLAYING') return;
-  gameState = 'MAP';
-  renderPlanetCards('map-planet-grid', true);
-  document.getElementById('modal-map').classList.remove('hidden');
-};
-document.getElementById('btn-map-close').onclick = () => {
-  document.getElementById('modal-map').classList.add('hidden');
-  gameState = 'PLAYING';
-};
-document.getElementById('btn-shenron').onclick = openShenronWish;
-document.getElementById('btn-speed').onclick = () => {
-  speedMult = speedMult === 1 ? 2 : 1;
-  document.getElementById('btn-speed').textContent = `${speedMult}x`;
-};
-document.getElementById('btn-mute').onclick = () => {
-  sfx.muted = !sfx.muted;
-  document.getElementById('btn-mute').textContent = sfx.muted ? '🔇' : '🔊';
-};
-document.getElementById('btn-pause').onclick = togglePause;
-document.getElementById('btn-resume').onclick = togglePause;
-document.getElementById('btn-retry-planet').onclick = () => startPlanet(planetIdx);
-document.getElementById('btn-to-title').onclick = () => {
-  document.getElementById('modal-pause').classList.add('hidden');
-  document.getElementById('hud').classList.remove('visible');
-  gameState = 'TITLE';
-  renderPlanetCards('planet-grid', false);
-  document.getElementById('modal-title').classList.remove('hidden');
-};
-document.getElementById('btn-upgrade').onclick = upgradeSelectedTower;
-document.getElementById('btn-sell').onclick = sellSelectedTower;
-document.getElementById('btn-sk-q').onclick = () => {
-  if (qCd <= 0) { targetingMode = targetingMode === 'q' ? null : 'q'; selectedTowerType = null; syncHUD(); }
-};
-document.getElementById('btn-sk-w').onclick = castNuwaBarrier;
-document.getElementById('btn-next-wave').onclick = () => launchNextWave(true);
-document.getElementById('btn-next-planet').onclick = () => startPlanet(Math.min(PLANETS.length - 1, planetIdx + 1));
-document.getElementById('btn-end-retry').onclick = () => startPlanet(planetIdx);
-document.getElementById('btn-end-title').onclick = () => {
-  document.getElementById('modal-end').classList.add('hidden');
-  document.getElementById('hud').classList.remove('visible');
-  gameState = 'TITLE';
-  renderPlanetCards('planet-grid', false);
-  document.getElementById('modal-title').classList.remove('hidden');
-};
+function fitUI() { const k = $('game-wrap').clientWidth / W; $('ui').style.transform = `scale(${k})`; }
+window.addEventListener('resize', fitUI);
 
-window.onload = () => {
-  initStars();
-  buildSlots();
-  renderPlanetCards('planet-grid', false);
-  const bestTotal = Object.values(progress.bestScores).reduce((a, b) => a + b, 0);
-  document.getElementById('title-best-info').textContent =
-    `已解锁星域：${progress.unlocked}/5 · 累计战绩分：${bestTotal}`;
-  requestAnimationFrame(loop);
-};
+// 五行速览图
+(() => { const c = $('wx-canvas'), g = c.getContext('2d'); g.clearRect(0, 0, 220, 200); drawWuxing(g, 110, 96, 70, null, false); })();
+
+
+fitUI();
+buildDock();
+buildSlots();
+showTitle();
+requestAnimationFrame(loop);
 })();
 </script>
 </body>

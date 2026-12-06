@@ -731,6 +731,7 @@
 </div>
 
 <script src="./byte-fighter/enemy-sprites.js?v=3" charset="utf-8"></script>
+<script src="./cosmic-shanhai/shanhai-sprites.js?v=1" charset="utf-8"></script>
 <script>
 (() => {
   'use strict';
@@ -760,18 +761,18 @@
     },
     {
       id: 'cosmic-shanhai',
-      title: '星海山海：七龙珠防线',
-      en: 'COSMIC SHANHAI · ORBITAL TD',
+      title: '星海山海',
+      en: 'COSMIC SHANHAI · 九州星轨防线',
       path: './cosmic-shanhai/',
       no: 'CART-02',
       accent: '#3dff9a', accent2: '#ffd23f',
       cart: '#1f5a4a', label: 'linear-gradient(160deg, #34d399 0%, #047857 55%, #022c22 100%)',
       status: 'dev',
-      tags: ['360° 塔防', '神话宇宙', '5 大星域'],
-      desc: '在三圈轨道上布置炮台守住星球，猎杀貔貅宝船收集七颗龙珠。五大神话星域，五位星域霸主等你远征。',
+      tags: ['360° 塔防', '五行相克', '山海经'],
+      desc: '山海异兽撕开星海涌向你的星球。在三圈星轨上布阵，用金木水火土相生相克镇住它们，集齐七枚山海玉召唤应龙。',
       stats: [['策略', 9], ['爽快', 7], ['难度', 6], ['动作', 3]],
-      controls: [['1-6', '建塔'], ['左键', '点射'], ['Q', '元气弹'], ['W', '补天阵'], ['Space', '暂停']],
-      progressKey: 'csh_progress_v1'
+      controls: [['1-6', '建塔'], ['按住', '灵力弹'], ['Q', '天火陨星'], ['W', '补天结界'], ['Space', '暂停']],
+      progressKey: 'csh_progress_v2'
     }
   ];
 
@@ -982,15 +983,16 @@
         HBBSprites.drawEnemy(g, { kind: 'printer', x: 51, y: 46, facing: -1, tier: 3, uid: 2, walkAnim: 1, moving: false, scale: 0.62 }, 1.3);
         HBBSprites.drawEnemy(g, { kind: 'intern', x: 22, y: 46, facing: 1, tier: 2, uid: 1, walkAnim: 1, moving: true, scale: 0.62 }, 1.3);
       } else {
-        // 星球 + 轨道 + 龙珠
+        // 像素星球 + 星轨 + 九尾狐 + 后羿神弓
         g.fillStyle = '#e2e8f0';
         for (let i = 0; i < 18; i++) g.fillRect((i * 37) % 72, (i * 23) % 64, 1, 1);
-        g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 1;
-        g.beginPath(); g.ellipse(44, 28, 22, 8, -0.3, 0, Math.PI * 2); g.stroke();
-        g.fillStyle = '#022c22'; g.beginPath(); g.arc(44, 28, 12, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#34d399'; g.beginPath(); g.arc(42, 26, 10, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#facc15';
-        [[20, 20], [64, 18], [26, 40]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); });
+        g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
+        g.beginPath(); g.ellipse(44, 24, 24, 9, -0.25, 0, Math.PI * 2); g.stroke();
+        pixelPlanet(g, 44, 24, 11, 0);
+        if (window.CSSprites) {
+          g.save(); g.translate(18, 40); g.scale(-1, 1); CSSprites.drawEnemy(g, 'jiuwei', { t: 0.4 }); g.restore();
+          g.save(); g.translate(58, 50); CSSprites.drawTower(g, 'bow', { t: 0, lv: 2, aim: Math.PI + 0.3 }); g.restore();
+        }
       }
     });
   }
@@ -1049,7 +1051,7 @@
       `<span class="c">${GAMES.length} 盘卡带可玩 · 打开即玩</span>`,
       '<span>热血字节：七种同事已入驻大楼，请小心甩过来的锅</span>',
       '<span class="p">卷王地狱模式得分 +40%</span>',
-      '<span class="c">星海山海：七龙珠防线 开发中 · 欢迎抢先试玩</span>',
+      '<span class="c">星海山海 重制中 · 五行相克塔防抢先试玩</span>',
       '<span>十层大老板已就位 · 下拉查看 BOSS 名录</span>',
       '<span>INSERT COIN TO CONTINUE</span>'
     ];
@@ -1191,56 +1193,69 @@
   }
 
   // ==================== 实机预览：星海山海 ====================
-  function drawCosmicScene(t) {
-    ctx.fillStyle = '#051412'; ctx.fillRect(0, 0, PW, PH);
-    for (let i = 0; i < 48; i++) {
-      const a = 0.35 + 0.55 * Math.abs(Math.sin(t * 1.5 + i));
-      ctx.fillStyle = `rgba(226,232,240,${a})`;
-      ctx.fillRect((i * 137) % PW, (i * 89) % PH, i % 4 === 0 ? 2 : 1.5, i % 4 === 0 ? 2 : 1.5);
+  // 像素星球：按格子填色，带简单明暗
+  function pixelPlanet(g, cx, cy, R, t, cell = 2) {
+    const pal = ['#082f49', '#0369a1', '#38bdf8', '#e0f2fe'];
+    for (let y = -R; y < R; y += cell) for (let x = -R; x < R; x += cell) {
+      const nx = (x + cell / 2) / R, ny = (y + cell / 2) / R, d2 = nx * nx + ny * ny;
+      if (d2 > 1) continue;
+      const h = Math.sin((x + t * 10) * 0.35) * Math.cos(y * 0.4) + Math.sin((x * 0.7 + y + t * 6) * 0.25);
+      const lit = (-0.5 * nx - 0.6 * ny + 0.62 * Math.sqrt(1 - d2));
+      let k = h > 0.8 ? 3 : h > 0.1 ? 2 : h > -0.6 ? 1 : 0;
+      if (lit < 0.05) k = Math.max(0, k - 1);
+      g.fillStyle = pal[k]; g.fillRect(cx + x, cy + y, cell, cell);
     }
-    const cx = PW * 0.5, cy = PH * 0.52;
-    [74, 118, 162].forEach(r => {
-      ctx.save(); ctx.strokeStyle = 'rgba(52,211,153,0.28)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]);
+  }
+
+  function drawCosmicScene(t) {
+    ctx.fillStyle = '#030b1c'; ctx.fillRect(0, 0, PW, PH);
+    for (let i = 0; i < 48; i++) {
+      ctx.globalAlpha = 0.3 + 0.6 * Math.abs(Math.sin(t * 1.5 + i));
+      ctx.fillStyle = i % 5 ? '#e0e7ff' : '#fde68a';
+      ctx.fillRect((i * 137) % PW, (i * 89) % PH, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
+    }
+    ctx.globalAlpha = 1;
+    const cx = PW * 0.5, cy = PH * 0.55, S = window.CSSprites;
+    [72, 116, 160].forEach(r => {
+      ctx.save(); ctx.strokeStyle = 'rgba(150,160,255,0.22)'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     });
-    const grad = ctx.createRadialGradient(cx - 12, cy - 12, 8, cx, cy, 38);
-    grad.addColorStop(0, '#34d399'); grad.addColorStop(0.7, '#059669'); grad.addColorStop(1, '#064e3b');
-    ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(cx, cy, 38, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#020617'; ctx.lineWidth = 3; ctx.stroke();
-    for (let i = 0; i < 7; i++) {
-      const a = t * 0.8 + (i * Math.PI * 2) / 7;
-      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 52, cy + Math.sin(a) * 52, 4.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 1; ctx.stroke();
-    }
-    const turrets = [
-      { a: -Math.PI / 4, r: 118, col: '#38bdf8' }, { a: Math.PI * 0.72, r: 118, col: '#a855f7' },
-      { a: Math.PI * 0.15, r: 162, col: '#facc15' }, { a: -Math.PI * 0.82, r: 74, col: '#f97316' }
+    const glow = ctx.createRadialGradient(cx, cy, 28, cx, cy, 60);
+    glow.addColorStop(0, 'rgba(56,189,248,0.35)'); glow.addColorStop(1, 'rgba(56,189,248,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, 60, 0, Math.PI * 2); ctx.fill();
+    pixelPlanet(ctx, Math.round(cx), Math.round(cy), 40, t, 4);
+    if (!S) return;
+    const foes = [
+      { k: 'jiuwei', a: t * 0.32, r: 200 }, { k: 'xingtian', a: t * 0.32 + 2.1, r: 186 }, { k: 'wenyao', a: t * 0.32 + 4.2, r: 206 }
+    ].map(f => ({ ...f, x: cx + Math.cos(f.a) * f.r, y: cy + Math.sin(f.a) * f.r * 0.8 }));
+    const towers = [
+      { id: 'bow', a: -0.8, r: 116, tg: 0 }, { id: 'drum', a: 2.3, r: 116, tg: 1 }, { id: 'tree', a: 0.6, r: 160, tg: 2 },
+      { id: 'bird', a: -2.5, r: 72, tg: 0 }, { id: 'stone', a: 1.5, r: 72, tg: 1 }
     ];
-    turrets.forEach(tr => {
-      const tx = cx + Math.cos(tr.a) * tr.r, ty = cy + Math.sin(tr.a) * tr.r;
-      ctx.fillStyle = '#020617'; ctx.beginPath(); ctx.arc(tx, ty, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = tr.col; ctx.beginPath(); ctx.arc(tx, ty, 8, 0, Math.PI * 2); ctx.fill();
+    towers.forEach((tw, i) => {
+      const x = cx + Math.cos(tw.a) * tw.r, y = cy + Math.sin(tw.a) * tw.r, f = foes[tw.tg];
+      const fire = ((t + i * 0.37) % 1.3) < 0.18;
+      if (fire && tw.id === 'bow') { ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - 24); ctx.lineTo(f.x, f.y); ctx.stroke(); }
+      if (fire && tw.id === 'drum') {
+        ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y - 24);
+        ctx.lineTo((x + f.x) / 2 + 14, (y + f.y) / 2 - 16); ctx.lineTo(f.x, f.y); ctx.stroke();
+      }
+      ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale(1.6, 1.6);
+      S.drawPedestal(ctx, { color: tw.id === 'bow' ? '#facc15' : tw.id === 'drum' ? '#38bdf8' : tw.id === 'tree' ? '#4ade80' : tw.id === 'bird' ? '#fb923c' : '#e0a85a' });
+      S.drawTower(ctx, tw.id, { t: t + i, lv: 1 + (i % 3), aim: Math.atan2(f.y - y, f.x - x), kick: fire ? 1 : 0 });
+      ctx.restore();
     });
-    const ex1 = cx + Math.cos(t * 0.45) * 195, ey1 = cy + Math.sin(t * 0.45) * 195;
-    const ex2 = cx + Math.cos(t * 0.45 + 2.2) * 182, ey2 = cy + Math.sin(t * 0.45 + 2.2) * 182;
-    if ((t % 1.4) < 0.45) {
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 5; ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(-Math.PI / 4) * 118, cy + Math.sin(-Math.PI / 4) * 118); ctx.lineTo(ex1, ey1); ctx.stroke();
-    }
-    if ((t % 1.2) > 0.5 && (t % 1.2) < 0.85) {
-      const t1x = cx + Math.cos(Math.PI * 0.72) * 118, t1y = cy + Math.sin(Math.PI * 0.72) * 118;
-      ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2.5; ctx.beginPath();
-      ctx.moveTo(t1x, t1y); ctx.lineTo((t1x + ex2) / 2 + 12, (t1y + ey2) / 2 - 14); ctx.lineTo(ex2, ey2); ctx.stroke();
-    }
-    [[ex1, ey1, '#e11d48', 13], [ex2, ey2, '#f97316', 10]].forEach(([ex, ey, col, er]) => {
-      ctx.fillStyle = '#020617'; ctx.beginPath(); ctx.arc(ex, ey, er + 2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
+    foes.forEach(f => {
+      const el = S.ELEM[{ jiuwei: 'wood', xingtian: 'metal', wenyao: 'water' }[f.k]];
+      ctx.strokeStyle = el.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(f.x, f.y + 22, 22, 8, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.save(); ctx.translate(Math.round(f.x), Math.round(f.y)); ctx.scale(Math.sin(f.a) > 0 ? -2 : 2, 2);
+      S.drawEnemy(ctx, f.k, { t }); ctx.restore();
     });
-    px(12, 12, 178, 32, '#0f172a');
-    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.strokeRect(12, 12, 178, 32);
+    px(12, 12, 196, 32, '#0d0b26');
+    ctx.strokeStyle = '#3dff9a'; ctx.lineWidth = 2; ctx.strokeRect(12, 12, 196, 32);
     ctx.font = '900 12px monospace'; ctx.textAlign = 'left';
-    ctx.fillStyle = '#34d399'; ctx.fillText('HP 1000', 22, 32);
-    ctx.fillStyle = '#facc15'; ctx.fillText('★7/7 SHENRON', 88, 32);
+    ctx.fillStyle = '#4ade80'; ctx.fillText('HP 1000', 22, 32);
+    ctx.fillStyle = '#ffd23f'; ctx.fillText('木克土 ×2 · 💠7/7', 92, 32);
   }
 
   // 切换卡带时的电视雪花过场
@@ -1287,16 +1302,16 @@
 
   // 星海山海 · 五大星域镇守异兽（山海经原创像素造型）
   const COSMIC_BOSSES = [
-    { label: 'S1', tag: '不周山', name: '相柳·弗利萨形态', c: '#34d399', q: '九首同吐寒息，你的炮台一座也留不住。',
-      d: '盘踞那美克·不周山星的九头冰蛇，每颗头都在吐寒雾。是新手星域的守门兽，也是第一堂冰冻课。', m: '霜冻死光 · 随机冰封炮台 4 秒' },
-    { label: 'S2', tag: '界王星', name: '祝融·布罗利', c: '#fb923c', q: '火还不够旺，再靠近一点！',
-      d: '从炎火山里走出来的火神巨人，头顶烈焰越烧越高。他不绕圈，只管往核心猛冲。', m: '狂暴冲撞 · 瞬间逼近星球核心' },
-    { label: 'S3', tag: '蓬莱', name: '混沌·魔人布欧', c: '#f472b6', q: '……（混沌没有脸，也没有话）',
-      d: '没有五官的粉色肉团，四翅六足，在黑洞边缘漂浮。路过的小怪都会被它一口吞掉回血。', m: '吞噬分裂 · 吃掉小怪回满血量' },
-    { label: 'S4', tag: '昆仑', name: '饕餮·沙鲁完全体', c: '#38bdf8', q: '这颗星球，只够我塞牙缝。',
-      d: '机械星上被齿轮改造过的饕餮，巨口永远合不上。额头的晶核一亮，外环炮台全都看不见。', m: '太阳拳 · 外环炮台致盲 2.6 秒' },
-    { label: 'S5', tag: '归墟', name: '烛龙·破坏神比鲁斯', c: '#f43f5e', q: '睁眼为昼，闭眼为夜。现在，是破坏的时间。',
-      d: '衔烛照亮归墟的人面赤龙，竖目一睁，整片星域都要重写。最终星域的镇守者。', m: '破坏能量球 · 不击碎就直冲核心' }
+    { label: 'S1', tag: '水 · 不周山', name: '相柳', c: '#38bdf8', q: '九首同吐寒息，你的炮台一座也留不住。',
+      d: '盘踞不周山的九头冰蛇，每颗头都在吐寒雾。水行异兽，用息壤石灵（土）克它最快。', m: '九首寒息 · 随机冰封炮台 4 秒' },
+    { label: 'S2', tag: '火 · 炎火山', name: '祝融', c: '#fb923c', q: '火还不够旺，再靠近一点！',
+      d: '从炎火山里走出来的火神巨人，头顶烈焰越烧越高。他不绕圈，只管往核心猛冲。雷泽神鼓（水）克之。', m: '焚天冲撞 · 瞬间逼近星球核心' },
+    { label: 'S3', tag: '土 · 蓬莱', name: '混沌', c: '#f472b6', q: '……（混沌没有脸，也没有话）',
+      d: '没有五官的肉团，四翅六足，在浮岛之间漂浮。路过的异兽都会被它一口吞掉回血。建木灵根（木）克之。', m: '吞噬万物 · 吃掉异兽回血' },
+    { label: 'S4', tag: '金 · 昆仑', name: '饕餮', c: '#facc15', q: '这颗星球，只够我塞牙缝。',
+      d: '被齿轮改造过的机关饕餮，巨口永远合不上。额头的晶核一亮，外圈炮台全都看不见。毕方火鸟（火）克之。', m: '晶核强光 · 外圈炮台致盲 2.6 秒' },
+    { label: 'S5', tag: '全 · 归墟', name: '烛龙', c: '#f43f5e', q: '睁眼为昼，闭眼为夜。',
+      d: '衔烛照亮归墟的人面赤龙，每 6 秒轮转一种五行属性。最终星域的镇守者，只能靠均衡布阵。', m: '烛照之球 · 不击碎就直冲核心' }
   ];
 
   const ROSTERS = {
@@ -1340,171 +1355,9 @@
     if (reduceMotion) drawRoster(1.2, true);
   }
 
-  // ---------- 山海异兽像素画 ----------
+  // 山海异兽像素画来自 cosmic-shanhai/shanhai-sprites.js（与游戏共用）
   function drawBeast(g, i, t, hot) {
-    const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-    const oval = (cx, cy, rx, ry, c) => {
-      for (let yy = -ry; yy < ry; yy += 2) {
-        const k = (yy + 1) / ry, hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - k * k)));
-        if (hw > 0) r(cx - hw, cy + yy, hw * 2, 2, c);
-      }
-    };
-    // 星空背景
-    g.fillStyle = '#05041a'; g.fillRect(0, 0, 96, 92);
-    const tint = ['#10b981', '#f97316', '#c084fc', '#38bdf8', '#f43f5e'][i];
-    g.globalAlpha = 0.22; oval(48, 92, 60, 22, tint); g.globalAlpha = 1;
-    for (let k = 0; k < 16; k++) {
-      const sx = (k * 37 + i * 13) % 94, sy = (k * 23 + i * 31) % 64;
-      g.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.6 + k * 2.1));
-      r(sx, sy, k % 5 === 0 ? 2 : 1, k % 5 === 0 ? 2 : 1, k % 3 ? '#e0e7ff' : '#fde68a');
-    }
-    g.globalAlpha = 1;
-    g.globalAlpha = 0.4; oval(48, 85, 26, 4, '#000'); g.globalAlpha = 1;
-
-    if (i === 0) { // 相柳：九头冰蛇
-      oval(48, 76, 28, 9, '#64748b'); oval(48, 74, 26, 7, '#e2e8f0'); r(26, 78, 44, 2, '#c4b5fd');
-      for (let k = 0; k < 4; k++) r(30 + k * 11, 70, 3, 2, '#a855f7');
-      const heads = [];
-      for (let k = 0; k < 5; k++) {
-        const d = k - 2;
-        const hx = 48 + d * 15 + Math.sin(t * 2.2 + k * 1.3) * 3;
-        const hy = 24 + Math.abs(d) * 9 + Math.cos(t * 2.6 + k) * 2 - (hot && d === 0 ? 4 : 0);
-        const bx = 48 + d * 6, by = 70;
-        for (let s = 0; s <= 7; s++) {
-          const u = s / 7;
-          const nx = bx + (hx - bx) * u + Math.sin(u * Math.PI) * d * 3, ny = by + (hy - by) * u;
-          r(nx - 3, ny - 3, 6, 6, s % 2 ? '#e2e8f0' : '#cbd5e1');
-          if (s % 3 === 1) r(nx - 1, ny - 3, 2, 2, '#a855f7');
-        }
-        heads.push([hx, hy, d === 0]);
-      }
-      heads.forEach(([hx, hy, big]) => {
-        const w = big ? 14 : 10, h = big ? 10 : 8;
-        r(hx - w / 2, hy - h / 2, w, h, '#f8fafc');
-        r(hx - w / 2, hy + h / 2 - 2, w, 2, '#94a3b8');
-        r(hx - w / 2 + 2, hy - 2, 2, 2, '#f43f5e'); r(hx + w / 2 - 4, hy - 2, 2, 2, '#f43f5e');
-        r(hx - 1, hy - h / 2 - 3, 2, 3, '#a855f7');
-        if (big) r(hx - 2, hy - h / 2 + 1, 4, 3, '#c084fc');
-        const puff = (t * 1.4 + hx * 0.1) % 1;
-        g.globalAlpha = 1 - puff; r(hx - 1 + puff * 4, hy + h / 2 + puff * 8, 2, 2, '#a5f3fc'); g.globalAlpha = 1;
-      });
-      if (hot) {
-        const [hx, hy] = heads[2];
-        for (let s = 0; s < 12; s++) {
-          const u = s / 11;
-          r(hx - 2 + u * 40, hy + 6 + u * 60, 4, 4, s % 2 ? '#67e8f9' : '#ecfeff');
-        }
-        r(84 + Math.sin(t * 20) * 2, 80, 6, 6, '#a5f3fc');
-      }
-    } else if (i === 1) { // 祝融：火神巨人
-      const step = Math.sin(t * 4) * 1.5;
-      if (hot) { for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + t * 3; g.globalAlpha = 0.7; r(48 + Math.cos(a) * 30 - 2, 52 + Math.sin(a) * 30 - 2, 4, 6, k % 2 ? '#f97316' : '#facc15'); } g.globalAlpha = 1; }
-      r(38, 66, 9, 16 + step, '#7f1d1d'); r(50, 66, 9, 16 - step, '#7f1d1d');
-      r(36, 81 + step, 12, 4, '#451a03'); r(49, 81 - step, 12, 4, '#451a03');
-      r(33, 40, 30, 28, '#dc2626');
-      r(37, 44, 10, 8, '#f97316'); r(49, 44, 10, 8, '#f97316');
-      r(40, 54, 6, 3, '#ea580c'); r(50, 54, 6, 3, '#ea580c'); r(40, 58, 6, 3, '#ea580c'); r(50, 58, 6, 3, '#ea580c');
-      r(33, 62, 30, 5, '#facc15'); r(45, 62, 6, 5, '#fde047');
-      const ay = hot ? -16 : 0;
-      r(22, 42 + ay, 11, 20, '#dc2626'); r(63, 42 + ay, 11, 20, '#dc2626');
-      r(21, 60 + ay, 12, 8, '#fb923c'); r(63, 60 + ay, 12, 8, '#fb923c');
-      r(22, 44 + ay, 11, 3, '#facc15'); r(63, 44 + ay, 11, 3, '#facc15');
-      r(40, 24, 16, 16, '#ef4444'); r(38, 30, 2, 6, '#b91c1c'); r(56, 30, 2, 6, '#b91c1c');
-      r(43, 30, 4, 2, '#fef08a'); r(50, 30, 4, 2, '#fef08a');
-      r(44, 35, 9, 2, '#450a0a');
-      for (let k = 0; k < 7; k++) {
-        const h = 9 + Math.sin(t * 11 + k * 1.7) * 4 + (hot ? 6 : 0) + (k === 3 ? 4 : 0);
-        r(37 + k * 3.3, 25 - h, 4, h, k % 2 ? '#f97316' : '#facc15');
-        r(38 + k * 3.3, 25 - h - 2, 2, 2, '#fef9c3');
-      }
-    } else if (i === 2) { // 混沌：无面肉团，四翅六足
-      const s = Math.sin(t * 3) * 2;
-      const flap = Math.sin(t * 9) * 4;
-      if (hot) {
-        for (let k = 0; k < 5; k++) {
-          const a = t * 2.5 + k * 1.26, d = 34 - ((t * 18 + k * 7) % 22);
-          oval(48 + Math.cos(a) * d, 56 + Math.sin(a) * d * 0.6, 3, 3, '#f9a8d4');
-        }
-      }
-      for (const side of [-1, 1]) {
-        r(48 + side * 22 - (side < 0 ? 14 : 0), 44 + s - flap, 14, 4, '#c084fc');
-        r(48 + side * 22 - (side < 0 ? 10 : 0), 40 + s - flap * 1.4, 10, 4, '#e9d5ff');
-        r(48 + side * 22 - (side < 0 ? 12 : 0), 54 + s + flap * 0.6, 12, 4, '#c084fc');
-        r(48 + side * 22 - (side < 0 ? 8 : 0), 58 + s + flap, 8, 3, '#e9d5ff');
-      }
-      [30, 37, 44, 52, 59, 66].forEach((lx, k) => {
-        const lift = Math.max(0, Math.sin(t * 6 + k * 1.1)) * 2;
-        r(lx - 2, 72 + s - lift, 4, 12 - (72 + s - 72) + lift - 1, '#9d174d');
-        r(lx - 3, 82 - lift * 0.5, 6, 2, '#831843');
-      });
-      oval(48, 56 + s, 24, 20, '#db2777');
-      oval(48, 54 + s, 22, 18, '#f472b6');
-      oval(44, 46 + s, 12, 7, '#f9a8d4');
-      r(40, 42 + s, 4, 2, '#fff1f2');
-      g.globalAlpha = 0.55;
-      const sw = t * 2;
-      for (let k = 0; k < 8; k++) { const a = sw + k * 0.8, d = 2 + k * 1.4; r(48 + Math.cos(a) * d - 1, 58 + s + Math.sin(a) * d - 1, 2, 2, '#be185d'); }
-      g.globalAlpha = 1;
-    } else if (i === 3) { // 饕餮：机械巨口
-      const chew = hot ? 10 : (Math.sin(t * 3) > 0.2 ? 4 : 1);
-      if (hot) {
-        g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 30);
-        for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + t; for (let d = 14; d < 46; d += 6) r(48 + Math.cos(a) * d - 1, 36 + Math.sin(a) * d - 1, 3, 3, '#fde047'); }
-        g.globalAlpha = 1;
-      }
-      r(14, 16, 8, 6, '#cbd5e1'); r(10, 20, 6, 10, '#cbd5e1'); r(16, 22, 8, 10, '#94a3b8');
-      r(74, 16, 8, 6, '#cbd5e1'); r(80, 20, 6, 10, '#cbd5e1'); r(72, 22, 8, 10, '#94a3b8');
-      r(18, 28, 60, 32, '#475569'); r(20, 30, 56, 28, '#94a3b8');
-      r(24, 32, 10, 2, '#334155'); r(24, 32, 2, 8, '#334155'); r(62, 32, 10, 2, '#334155'); r(70, 32, 2, 8, '#334155');
-      r(44, 30, 8, 10, '#334155'); r(45, 31, 6, 7, hot ? '#fef9c3' : '#facc15');
-      r(28, 40, 12, 8, '#0f172a'); r(56, 40, 12, 8, '#0f172a');
-      const look = Math.round(Math.sin(t * 1.3) * 2);
-      r(30, 41, 8, 6, '#22d3ee'); r(58, 41, 8, 6, '#22d3ee');
-      r(33 + look, 43, 3, 3, '#0f172a'); r(61 + look, 43, 3, 3, '#0f172a');
-      r(22, 54, 52, 6, '#64748b');
-      for (let k = 0; k < 8; k++) r(25 + k * 6, 60, 4, 4, '#f8fafc');
-      r(22, 60 + chew, 52, 4, '#1e1b4b');
-      r(24, 60, 48, chew, '#450a0a');
-      for (let k = 0; k < 7; k++) r(28 + k * 6, 60 + chew - 3, 4, 3, '#f8fafc');
-      r(22, 63 + chew, 52, 10, '#64748b'); r(24, 65 + chew, 48, 4, '#94a3b8');
-      r(26, 73 + chew, 8, 10 - chew, '#475569'); r(62, 73 + chew, 8, 10 - chew, '#475569');
-      r(24, 81, 12, 3, '#334155'); r(60, 81, 12, 3, '#334155');
-      const gear = Math.floor(t * 6) % 2;
-      r(14, 44 + gear, 4, 4, '#facc15'); r(78, 44 + (1 - gear), 4, 4, '#facc15');
-    } else { // 烛龙：人面赤龙衔烛
-      const sway = Math.sin(t * 1.8) * 2;
-      const pts = [[18, 80], [30, 84], [44, 80], [56, 72], [62, 62], [58, 52], [50, 46]];
-      const N = (pts.length - 1) * 4;
-      for (let n = 0; n <= N; n++) {
-        const u = n / 4, k = Math.min(pts.length - 2, Math.floor(u)), f = u - k;
-        const sw = sway * Math.max(0, (u - 2) / 4);
-        const x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f + sw + Math.sin(t * 3 + n * 0.5) * 0.8;
-        const y = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f;
-        const sz = 11 - u * 0.5;
-        r(x - sz / 2, y - sz / 2, sz, sz, '#b91c1c');
-        r(x - sz / 2 + 1, y - sz / 2 + 1, sz - 2, 3, '#ef4444');
-        if (n % 3 === 0) r(x - 1, y - sz / 2 - 3, 3, 3, '#7c3aed');
-      }
-      r(12, 78, 6, 4, '#ef4444'); r(8, 76, 4, 3, '#fca5a5');
-      const hx = 48 + sway, hy = 30;
-      r(hx - 12, hy - 12, 4, 20, '#7c3aed'); r(hx + 8, hy - 12, 4, 20, '#7c3aed');
-      r(hx - 9, hy - 16, 18, 6, '#6d28d9');
-      r(hx - 10, hy - 12, 20, 22, '#dc2626');
-      r(hx - 8, hy - 8, 16, 14, '#fca5a5');
-      const blink = (t % 4) > 3.75;
-      if (blink) { r(hx - 6, hy - 3, 4, 1, '#450a0a'); r(hx + 2, hy - 3, 4, 1, '#450a0a'); }
-      else { r(hx - 6, hy - 6, 4, 7, '#fde047'); r(hx + 2, hy - 6, 4, 7, '#fde047'); r(hx - 5, hy - 4, 2, 4, '#111'); r(hx + 3, hy - 4, 2, 4, '#111'); }
-      r(hx - 3, hy + 3, 6, 2, '#7f1d1d');
-      r(hx - 1, hy + 5, 3, 8, '#fef3c7');
-      const fl = Math.sin(t * 14) * 1;
-      r(hx - 2 + fl, hy + 13, 5, 5, '#f59e0b'); r(hx - 1 + fl, hy + 14, 3, 3, '#fef08a');
-      if (hot) {
-        const R = 8 + Math.sin(t * 8) * 2;
-        oval(hx, 11, R, R * 0.9, '#701a75'); oval(hx, 11, R - 3, R * 0.9 - 3, '#a21caf');
-        r(hx - 2, 8, 4, 4, '#f0abfc');
-        g.globalAlpha = 0.6; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 - t * 4; r(hx + Math.cos(a) * (R + 5) - 1, 11 + Math.sin(a) * (R + 4) - 1, 2, 2, '#e879f9'); } g.globalAlpha = 1;
-      }
-    }
+    if (window.CSSprites) CSSprites.drawBoss(g, i, t, hot, { bg: true });
   }
 
   let rosterVisible = true;
