@@ -371,6 +371,12 @@
     font-size: 13px; font-weight: 900; cursor: pointer;
   }
   .btn-rand:hover { background: #fbbf24; }
+  .btn-rand:disabled, .name-input:disabled { opacity: 0.45; cursor: default; }
+  .anon-row { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 12px; font-weight: 800; color: #cbd5e1; cursor: pointer; user-select: none; }
+  .anon-row input { width: 15px; height: 15px; accent-color: #fde047; cursor: pointer; }
+  .anon-row small { color: #64748b; font-weight: 700; }
+  .lb-anon { color: #94a3b8; }
+  .lb-anon-badge { padding: 0 4px; border-radius: 2px; background: #334155; color: #cbd5e1; font-weight: 900; }
 
   /* 移动端触控按钮 */
   #touch-ui {
@@ -447,7 +453,7 @@
     <div class="lb-panel">
       <div class="lb-head">
         <span class="lb-title">🏆 字节通关排行榜</span>
-        <span style="font-size:11px; color:#67e8f9; font-weight:800;">仅限 10F 通关</span>
+        <span style="font-size:11px; color:#67e8f9; font-weight:800;" title="排行榜记录保存在当前浏览器">本机 · 仅限 10F 通关</span>
       </div>
       <div class="lb-list" id="lb-list"></div>
       <div class="lb-foot">
@@ -570,6 +576,7 @@
           <button class="btn-rand" id="btn-rand-name">🎲 随机花名</button>
           <button class="btn-main" id="btn-save-record" style="padding:8px 16px;">提交上榜</button>
         </div>
+        <label class="anon-row"><input type="checkbox" id="anon-check"> 匿名上榜 <small>（榜上只显示「匿名打工人」）</small></label>
         <div id="save-rank-msg" style="font-size:12px; font-weight:800; color:#34d399; margin-top:6px;"></div>
       </div>
       <div id="fail-lb-tip" class="hidden" style="margin-top:12px; font-size:12px; font-weight:800; color:#fde047;">
@@ -871,13 +878,21 @@ function getLeaderboard() {
   return [...DEFAULT_LB];
 }
 
-function saveLeaderboardEntry(name) {
-  const cleanName = (name || '').trim().slice(0, 12) || RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
-  localStorage.setItem('hbb10_lastname', cleanName);
+const ANON_NAME = '匿名打工人';
+const escHtml = (str) => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function saveLeaderboardEntry(name, anon) {
+  let cleanName = ANON_NAME;
+  if (!anon) {
+    cleanName = (name || '').trim().slice(0, 12) || RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
+    localStorage.setItem('hbb10_lastname', cleanName);
+  }
+  localStorage.setItem('hbb10_anon', anon ? '1' : '0');
   const pf = getPerf();
   const entry = {
     id: 'u_' + Date.now(),
     name: cleanName,
+    anon: !!anon,
     floor: 10,
     cleared: true,
     grade: pf.g,
@@ -908,10 +923,11 @@ function renderLeaderboard() {
       <div class="lb-row ${it.id === lastSavedId ? 'highlight' : ''}">
         <div class="lb-rank">${i < 3 ? medals[i] : i + 1}</div>
         <div style="min-width:0;">
-          <div class="lb-name">${it.name}</div>
+          <div class="lb-name${it.anon ? ' lb-anon' : ''}">${escHtml(it.name)}</div>
           <div class="lb-meta">
             <span class="lb-clear-badge">10F 通关</span>
             ${it.hell ? '<span class="lb-hell-badge">地狱</span>' : ''}
+            ${it.anon ? '<span class="lb-anon-badge">匿名</span>' : ''}
             <span>${m}:${s}</span>
           </div>
         </div>
@@ -2783,6 +2799,8 @@ function openEndModal(victory) {
   `;
   const inp = document.getElementById('player-name-input');
   inp.value = localStorage.getItem('hbb10_lastname') || RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
+  document.getElementById('anon-check').checked = localStorage.getItem('hbb10_anon') === '1';
+  syncAnonUi();
   document.getElementById('save-rank-msg').textContent = '';
   document.getElementById('btn-save-record').disabled = false;
   document.getElementById('btn-save-record').textContent = '提交上榜';
@@ -2934,9 +2952,16 @@ document.getElementById('btn-shake').onclick = () => {
 document.getElementById('btn-rand-name').onclick = () => {
   document.getElementById('player-name-input').value = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
 };
+function syncAnonUi() {
+  const anon = document.getElementById('anon-check').checked;
+  document.getElementById('player-name-input').disabled = anon;
+  document.getElementById('btn-rand-name').disabled = anon;
+}
+document.getElementById('anon-check').onchange = syncAnonUi;
 document.getElementById('btn-save-record').onclick = () => {
   if (hasSavedThisRun) return;
-  const rank = saveLeaderboardEntry(document.getElementById('player-name-input').value);
+  const anon = document.getElementById('anon-check').checked;
+  const rank = saveLeaderboardEntry(document.getElementById('player-name-input').value, anon);
   hasSavedThisRun = true;
   document.getElementById('btn-save-record').disabled = true;
   document.getElementById('btn-save-record').textContent = '已上榜 ✓';

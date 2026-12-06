@@ -551,6 +551,15 @@
     font-family: var(--mono); font-size: 12px; font-weight: 900; letter-spacing: 0.2em; background: rgba(4, 3, 13, 0.75);
   }
 
+  .orbit-mark { display: none; position: relative; width: 40px; height: 40px; flex: none; }
+  .orbit-mark::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #6ee7b7, #059669 60%, #064e3b); box-shadow: 0 0 0 2px var(--ink); }
+  .orbit-mark::after { content: ""; position: absolute; left: -2px; right: -2px; top: 15px; height: 10px; border: 3px solid #facc15; border-radius: 50%; transform: rotate(-18deg); }
+  .roster.cosmic .byte-mark { display: none; }
+  .roster.cosmic .orbit-mark { display: block; }
+  .roster.cosmic .roster-title { text-shadow: 3px 3px 0 #059669, 5px 5px 0 var(--ink); }
+  .roster-dev { display: inline-block; margin-left: 10px; padding: 2px 8px; vertical-align: middle; font-size: 13px; letter-spacing: 0.06em; text-shadow: none; color: #111; background: repeating-linear-gradient(-45deg, var(--yellow) 0 8px, #111 8px 16px); box-shadow: 0 0 0 2px var(--ink); }
+  .roster-dev b { background: var(--yellow); padding: 0 4px; }
+
   .fan-note {
     margin: 26px 0 0; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
     font-size: 12px; font-weight: 700; color: var(--muted); text-align: center;
@@ -696,9 +705,10 @@
   <section class="roster" id="roster" aria-label="热血字节 Boss 名录">
     <div class="roster-head">
       <span class="byte-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="orbit-mark" aria-hidden="true"></span>
       <div>
-        <h2 class="roster-title">热血字节 · 大厦十层通缉令</h2>
-        <p class="roster-sub">BOSS ROSTER · 每层一位大老板，打赢才能坐电梯上楼</p>
+        <h2 class="roster-title" id="roster-title">热血字节 · 大厦十层通缉令</h2>
+        <p class="roster-sub" id="roster-sub">BOSS ROSTER · 每层一位大老板，打赢才能坐电梯上楼</p>
       </div>
     </div>
     <div class="roster-grid" id="roster-grid"></div>
@@ -906,6 +916,7 @@
         shelf.scrollTo({ left: Math.max(0, target), behavior: reduceMotion ? 'auto' : 'smooth' });
       }
     });
+    buildRoster(g.id);
     if (withSound) play('move');
     if (reduceMotion) drawPreview(1.2);
   }
@@ -1258,42 +1269,245 @@
       d: '四色棱镜在顶层闪烁。传说打空他的第一管血条之后，事情才刚刚开始……', m: '情报不足', locked: true }
   ];
 
-  function buildRoster() {
-    $('roster-grid').innerHTML = BOSSES.map(b => {
-      const stars = Math.min(5, Math.ceil(b.f / 2));
-      return `
-      <article class="boss-card${b.locked ? ' locked' : ''}" style="--bc:${b.c}" tabindex="0" data-floor="${b.f}">
-        <div class="bc-top"><span class="bc-floor">${b.f}F</span><span class="bc-tag">${esc(b.tag)}</span></div>
-        <canvas width="96" height="92" data-boss="${b.f}" aria-hidden="true"></canvas>
+  // 星海山海 · 五大星域镇守异兽（山海经原创像素造型）
+  const COSMIC_BOSSES = [
+    { label: 'S1', tag: '不周山', name: '相柳·弗利萨形态', c: '#34d399', q: '九首同吐寒息，你的炮台一座也留不住。',
+      d: '盘踞那美克·不周山星的九头冰蛇，每颗头都在吐寒雾。是新手星域的守门兽，也是第一堂冰冻课。', m: '霜冻死光 · 随机冰封炮台 4 秒' },
+    { label: 'S2', tag: '界王星', name: '祝融·布罗利', c: '#fb923c', q: '火还不够旺，再靠近一点！',
+      d: '从炎火山里走出来的火神巨人，头顶烈焰越烧越高。他不绕圈，只管往核心猛冲。', m: '狂暴冲撞 · 瞬间逼近星球核心' },
+    { label: 'S3', tag: '蓬莱', name: '混沌·魔人布欧', c: '#f472b6', q: '……（混沌没有脸，也没有话）',
+      d: '没有五官的粉色肉团，四翅六足，在黑洞边缘漂浮。路过的小怪都会被它一口吞掉回血。', m: '吞噬分裂 · 吃掉小怪回满血量' },
+    { label: 'S4', tag: '昆仑', name: '饕餮·沙鲁完全体', c: '#38bdf8', q: '这颗星球，只够我塞牙缝。',
+      d: '机械星上被齿轮改造过的饕餮，巨口永远合不上。额头的晶核一亮，外环炮台全都看不见。', m: '太阳拳 · 外环炮台致盲 2.6 秒' },
+    { label: 'S5', tag: '归墟', name: '烛龙·破坏神比鲁斯', c: '#f43f5e', q: '睁眼为昼，闭眼为夜。现在，是破坏的时间。',
+      d: '衔烛照亮归墟的人面赤龙，竖目一睁，整片星域都要重写。最终星域的镇守者。', m: '破坏能量球 · 不击碎就直冲核心' }
+  ];
+
+  const ROSTERS = {
+    'byte-fighter': {
+      title: '热血字节 · 大厦十层通缉令', sub: 'BOSS ROSTER · 每层一位大老板，打赢才能坐电梯上楼', aria: '热血字节 Boss 名录',
+      cards: BOSSES.map(b => ({ ...b, label: `${b.f}F`, stars: b.locked ? 5 : Math.min(5, Math.ceil(b.f / 2)) }))
+    },
+    'cosmic-shanhai': {
+      cosmic: true, dev: true,
+      title: '星海山海 · 五大星域镇守异兽', sub: 'BOSS ROSTER · 每个星域最后一波，异兽撕裂虫洞降临', aria: '星海山海 Boss 名录',
+      cards: COSMIC_BOSSES.map((b, i) => ({ ...b, stars: i + 1 }))
+    }
+  };
+  let rosterId = null;
+
+  function buildRoster(id) {
+    const R = ROSTERS[id] || ROSTERS['byte-fighter'];
+    const key = ROSTERS[id] ? id : 'byte-fighter';
+    if (rosterId === key) return;
+    rosterId = key;
+    $('roster').classList.toggle('cosmic', !!R.cosmic);
+    $('roster').setAttribute('aria-label', R.aria);
+    $('roster-title').innerHTML = esc(R.title) + (R.dev ? '<span class="roster-dev"><b>🚧 开发中</b></span>' : '');
+    $('roster-sub').textContent = R.sub;
+    $('roster-grid').innerHTML = R.cards.map((b, i) => `
+      <article class="boss-card${b.locked ? ' locked' : ''}" style="--bc:${b.c}" tabindex="0" data-i="${i}">
+        <div class="bc-top"><span class="bc-floor">${esc(b.label)}</span><span class="bc-tag">${esc(b.tag)}</span></div>
+        <canvas width="96" height="92" aria-hidden="true"></canvas>
         <h3 class="bc-name">${esc(b.name)}</h3>
         <p class="bc-quote">“${esc(b.q)}”</p>
         <p class="bc-desc">${esc(b.d)}</p>
         <div class="bc-move">▶ ${esc(b.m)}</div>
-        <div class="bc-threat">威胁 <b>${'★'.repeat(b.locked ? 5 : stars)}${'☆'.repeat(b.locked ? 0 : 5 - stars)}</b></div>
-      </article>`;
-    }).join('');
-    const cards = Array.from(document.querySelectorAll('.boss-card'));
-    cards.forEach(card => {
+        <div class="bc-threat">威胁 <b>${'★'.repeat(b.stars)}${'☆'.repeat(5 - b.stars)}</b></div>
+      </article>`).join('');
+    document.querySelectorAll('.boss-card').forEach(card => {
       const on = () => { card.dataset.hot = '1'; };
       const off = () => { delete card.dataset.hot; };
       card.addEventListener('pointerenter', on); card.addEventListener('pointerleave', off);
       card.addEventListener('focus', on); card.addEventListener('blur', off);
     });
+    if (reduceMotion) drawRoster(1.2, true);
+  }
+
+  // ---------- 山海异兽像素画 ----------
+  function drawBeast(g, i, t, hot) {
+    const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    const oval = (cx, cy, rx, ry, c) => {
+      for (let yy = -ry; yy < ry; yy += 2) {
+        const k = (yy + 1) / ry, hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - k * k)));
+        if (hw > 0) r(cx - hw, cy + yy, hw * 2, 2, c);
+      }
+    };
+    // 星空背景
+    g.fillStyle = '#05041a'; g.fillRect(0, 0, 96, 92);
+    const tint = ['#10b981', '#f97316', '#c084fc', '#38bdf8', '#f43f5e'][i];
+    g.globalAlpha = 0.22; oval(48, 92, 60, 22, tint); g.globalAlpha = 1;
+    for (let k = 0; k < 16; k++) {
+      const sx = (k * 37 + i * 13) % 94, sy = (k * 23 + i * 31) % 64;
+      g.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.6 + k * 2.1));
+      r(sx, sy, k % 5 === 0 ? 2 : 1, k % 5 === 0 ? 2 : 1, k % 3 ? '#e0e7ff' : '#fde68a');
+    }
+    g.globalAlpha = 1;
+    g.globalAlpha = 0.4; oval(48, 85, 26, 4, '#000'); g.globalAlpha = 1;
+
+    if (i === 0) { // 相柳：九头冰蛇
+      oval(48, 76, 28, 9, '#64748b'); oval(48, 74, 26, 7, '#e2e8f0'); r(26, 78, 44, 2, '#c4b5fd');
+      for (let k = 0; k < 4; k++) r(30 + k * 11, 70, 3, 2, '#a855f7');
+      const heads = [];
+      for (let k = 0; k < 5; k++) {
+        const d = k - 2;
+        const hx = 48 + d * 15 + Math.sin(t * 2.2 + k * 1.3) * 3;
+        const hy = 24 + Math.abs(d) * 9 + Math.cos(t * 2.6 + k) * 2 - (hot && d === 0 ? 4 : 0);
+        const bx = 48 + d * 6, by = 70;
+        for (let s = 0; s <= 7; s++) {
+          const u = s / 7;
+          const nx = bx + (hx - bx) * u + Math.sin(u * Math.PI) * d * 3, ny = by + (hy - by) * u;
+          r(nx - 3, ny - 3, 6, 6, s % 2 ? '#e2e8f0' : '#cbd5e1');
+          if (s % 3 === 1) r(nx - 1, ny - 3, 2, 2, '#a855f7');
+        }
+        heads.push([hx, hy, d === 0]);
+      }
+      heads.forEach(([hx, hy, big]) => {
+        const w = big ? 14 : 10, h = big ? 10 : 8;
+        r(hx - w / 2, hy - h / 2, w, h, '#f8fafc');
+        r(hx - w / 2, hy + h / 2 - 2, w, 2, '#94a3b8');
+        r(hx - w / 2 + 2, hy - 2, 2, 2, '#f43f5e'); r(hx + w / 2 - 4, hy - 2, 2, 2, '#f43f5e');
+        r(hx - 1, hy - h / 2 - 3, 2, 3, '#a855f7');
+        if (big) r(hx - 2, hy - h / 2 + 1, 4, 3, '#c084fc');
+        const puff = (t * 1.4 + hx * 0.1) % 1;
+        g.globalAlpha = 1 - puff; r(hx - 1 + puff * 4, hy + h / 2 + puff * 8, 2, 2, '#a5f3fc'); g.globalAlpha = 1;
+      });
+      if (hot) {
+        const [hx, hy] = heads[2];
+        for (let s = 0; s < 12; s++) {
+          const u = s / 11;
+          r(hx - 2 + u * 40, hy + 6 + u * 60, 4, 4, s % 2 ? '#67e8f9' : '#ecfeff');
+        }
+        r(84 + Math.sin(t * 20) * 2, 80, 6, 6, '#a5f3fc');
+      }
+    } else if (i === 1) { // 祝融：火神巨人
+      const step = Math.sin(t * 4) * 1.5;
+      if (hot) { for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + t * 3; g.globalAlpha = 0.7; r(48 + Math.cos(a) * 30 - 2, 52 + Math.sin(a) * 30 - 2, 4, 6, k % 2 ? '#f97316' : '#facc15'); } g.globalAlpha = 1; }
+      r(38, 66, 9, 16 + step, '#7f1d1d'); r(50, 66, 9, 16 - step, '#7f1d1d');
+      r(36, 81 + step, 12, 4, '#451a03'); r(49, 81 - step, 12, 4, '#451a03');
+      r(33, 40, 30, 28, '#dc2626');
+      r(37, 44, 10, 8, '#f97316'); r(49, 44, 10, 8, '#f97316');
+      r(40, 54, 6, 3, '#ea580c'); r(50, 54, 6, 3, '#ea580c'); r(40, 58, 6, 3, '#ea580c'); r(50, 58, 6, 3, '#ea580c');
+      r(33, 62, 30, 5, '#facc15'); r(45, 62, 6, 5, '#fde047');
+      const ay = hot ? -16 : 0;
+      r(22, 42 + ay, 11, 20, '#dc2626'); r(63, 42 + ay, 11, 20, '#dc2626');
+      r(21, 60 + ay, 12, 8, '#fb923c'); r(63, 60 + ay, 12, 8, '#fb923c');
+      r(22, 44 + ay, 11, 3, '#facc15'); r(63, 44 + ay, 11, 3, '#facc15');
+      r(40, 24, 16, 16, '#ef4444'); r(38, 30, 2, 6, '#b91c1c'); r(56, 30, 2, 6, '#b91c1c');
+      r(43, 30, 4, 2, '#fef08a'); r(50, 30, 4, 2, '#fef08a');
+      r(44, 35, 9, 2, '#450a0a');
+      for (let k = 0; k < 7; k++) {
+        const h = 9 + Math.sin(t * 11 + k * 1.7) * 4 + (hot ? 6 : 0) + (k === 3 ? 4 : 0);
+        r(37 + k * 3.3, 25 - h, 4, h, k % 2 ? '#f97316' : '#facc15');
+        r(38 + k * 3.3, 25 - h - 2, 2, 2, '#fef9c3');
+      }
+    } else if (i === 2) { // 混沌：无面肉团，四翅六足
+      const s = Math.sin(t * 3) * 2;
+      const flap = Math.sin(t * 9) * 4;
+      if (hot) {
+        for (let k = 0; k < 5; k++) {
+          const a = t * 2.5 + k * 1.26, d = 34 - ((t * 18 + k * 7) % 22);
+          oval(48 + Math.cos(a) * d, 56 + Math.sin(a) * d * 0.6, 3, 3, '#f9a8d4');
+        }
+      }
+      for (const side of [-1, 1]) {
+        r(48 + side * 22 - (side < 0 ? 14 : 0), 44 + s - flap, 14, 4, '#c084fc');
+        r(48 + side * 22 - (side < 0 ? 10 : 0), 40 + s - flap * 1.4, 10, 4, '#e9d5ff');
+        r(48 + side * 22 - (side < 0 ? 12 : 0), 54 + s + flap * 0.6, 12, 4, '#c084fc');
+        r(48 + side * 22 - (side < 0 ? 8 : 0), 58 + s + flap, 8, 3, '#e9d5ff');
+      }
+      [30, 37, 44, 52, 59, 66].forEach((lx, k) => {
+        const lift = Math.max(0, Math.sin(t * 6 + k * 1.1)) * 2;
+        r(lx - 2, 72 + s - lift, 4, 12 - (72 + s - 72) + lift - 1, '#9d174d');
+        r(lx - 3, 82 - lift * 0.5, 6, 2, '#831843');
+      });
+      oval(48, 56 + s, 24, 20, '#db2777');
+      oval(48, 54 + s, 22, 18, '#f472b6');
+      oval(44, 46 + s, 12, 7, '#f9a8d4');
+      r(40, 42 + s, 4, 2, '#fff1f2');
+      g.globalAlpha = 0.55;
+      const sw = t * 2;
+      for (let k = 0; k < 8; k++) { const a = sw + k * 0.8, d = 2 + k * 1.4; r(48 + Math.cos(a) * d - 1, 58 + s + Math.sin(a) * d - 1, 2, 2, '#be185d'); }
+      g.globalAlpha = 1;
+    } else if (i === 3) { // 饕餮：机械巨口
+      const chew = hot ? 10 : (Math.sin(t * 3) > 0.2 ? 4 : 1);
+      if (hot) {
+        g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 30);
+        for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + t; for (let d = 14; d < 46; d += 6) r(48 + Math.cos(a) * d - 1, 36 + Math.sin(a) * d - 1, 3, 3, '#fde047'); }
+        g.globalAlpha = 1;
+      }
+      r(14, 16, 8, 6, '#cbd5e1'); r(10, 20, 6, 10, '#cbd5e1'); r(16, 22, 8, 10, '#94a3b8');
+      r(74, 16, 8, 6, '#cbd5e1'); r(80, 20, 6, 10, '#cbd5e1'); r(72, 22, 8, 10, '#94a3b8');
+      r(18, 28, 60, 32, '#475569'); r(20, 30, 56, 28, '#94a3b8');
+      r(24, 32, 10, 2, '#334155'); r(24, 32, 2, 8, '#334155'); r(62, 32, 10, 2, '#334155'); r(70, 32, 2, 8, '#334155');
+      r(44, 30, 8, 10, '#334155'); r(45, 31, 6, 7, hot ? '#fef9c3' : '#facc15');
+      r(28, 40, 12, 8, '#0f172a'); r(56, 40, 12, 8, '#0f172a');
+      const look = Math.round(Math.sin(t * 1.3) * 2);
+      r(30, 41, 8, 6, '#22d3ee'); r(58, 41, 8, 6, '#22d3ee');
+      r(33 + look, 43, 3, 3, '#0f172a'); r(61 + look, 43, 3, 3, '#0f172a');
+      r(22, 54, 52, 6, '#64748b');
+      for (let k = 0; k < 8; k++) r(25 + k * 6, 60, 4, 4, '#f8fafc');
+      r(22, 60 + chew, 52, 4, '#1e1b4b');
+      r(24, 60, 48, chew, '#450a0a');
+      for (let k = 0; k < 7; k++) r(28 + k * 6, 60 + chew - 3, 4, 3, '#f8fafc');
+      r(22, 63 + chew, 52, 10, '#64748b'); r(24, 65 + chew, 48, 4, '#94a3b8');
+      r(26, 73 + chew, 8, 10 - chew, '#475569'); r(62, 73 + chew, 8, 10 - chew, '#475569');
+      r(24, 81, 12, 3, '#334155'); r(60, 81, 12, 3, '#334155');
+      const gear = Math.floor(t * 6) % 2;
+      r(14, 44 + gear, 4, 4, '#facc15'); r(78, 44 + (1 - gear), 4, 4, '#facc15');
+    } else { // 烛龙：人面赤龙衔烛
+      const sway = Math.sin(t * 1.8) * 2;
+      const pts = [[18, 80], [30, 84], [44, 80], [56, 72], [62, 62], [58, 52], [50, 46]];
+      const N = (pts.length - 1) * 4;
+      for (let n = 0; n <= N; n++) {
+        const u = n / 4, k = Math.min(pts.length - 2, Math.floor(u)), f = u - k;
+        const sw = sway * Math.max(0, (u - 2) / 4);
+        const x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f + sw + Math.sin(t * 3 + n * 0.5) * 0.8;
+        const y = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f;
+        const sz = 11 - u * 0.5;
+        r(x - sz / 2, y - sz / 2, sz, sz, '#b91c1c');
+        r(x - sz / 2 + 1, y - sz / 2 + 1, sz - 2, 3, '#ef4444');
+        if (n % 3 === 0) r(x - 1, y - sz / 2 - 3, 3, 3, '#7c3aed');
+      }
+      r(12, 78, 6, 4, '#ef4444'); r(8, 76, 4, 3, '#fca5a5');
+      const hx = 48 + sway, hy = 30;
+      r(hx - 12, hy - 12, 4, 20, '#7c3aed'); r(hx + 8, hy - 12, 4, 20, '#7c3aed');
+      r(hx - 9, hy - 16, 18, 6, '#6d28d9');
+      r(hx - 10, hy - 12, 20, 22, '#dc2626');
+      r(hx - 8, hy - 8, 16, 14, '#fca5a5');
+      const blink = (t % 4) > 3.75;
+      if (blink) { r(hx - 6, hy - 3, 4, 1, '#450a0a'); r(hx + 2, hy - 3, 4, 1, '#450a0a'); }
+      else { r(hx - 6, hy - 6, 4, 7, '#fde047'); r(hx + 2, hy - 6, 4, 7, '#fde047'); r(hx - 5, hy - 4, 2, 4, '#111'); r(hx + 3, hy - 4, 2, 4, '#111'); }
+      r(hx - 3, hy + 3, 6, 2, '#7f1d1d');
+      r(hx - 1, hy + 5, 3, 8, '#fef3c7');
+      const fl = Math.sin(t * 14) * 1;
+      r(hx - 2 + fl, hy + 13, 5, 5, '#f59e0b'); r(hx - 1 + fl, hy + 14, 3, 3, '#fef08a');
+      if (hot) {
+        const R = 8 + Math.sin(t * 8) * 2;
+        oval(hx, 11, R, R * 0.9, '#701a75'); oval(hx, 11, R - 3, R * 0.9 - 3, '#a21caf');
+        r(hx - 2, 8, 4, 4, '#f0abfc');
+        g.globalAlpha = 0.6; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 - t * 4; r(hx + Math.cos(a) * (R + 5) - 1, 11 + Math.sin(a) * (R + 4) - 1, 2, 2, '#e879f9'); } g.globalAlpha = 1;
+      }
+    }
   }
 
   let rosterVisible = true;
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(es => { rosterVisible = es.some(e => e.isIntersecting); }).observe($('roster'));
   }
-  function drawRoster(t) {
-    if (!window.HBBSprites || !rosterVisible) return;
+  function drawRoster(t, force) {
+    if (!rosterVisible && !force) return;
+    const cosmic = rosterId === 'cosmic-shanhai';
+    if (!cosmic && !window.HBBSprites) return;
     document.querySelectorAll('.boss-card').forEach(card => {
       const c = card.querySelector('canvas');
       const g = c.getContext('2d');
       g.imageSmoothingEnabled = false;
       g.clearRect(0, 0, c.width, c.height);
-      const f = Number(card.dataset.floor);
+      const i = Number(card.dataset.i);
       const hot = card.dataset.hot === '1';
+      if (cosmic) { drawBeast(g, i, t + i * 0.37, hot); return; }
+      const f = i + 1;
       HBBSprites.drawBoss(g, {
         floor: f, x: 48, y: 86, facing: 1,
         walkAnim: t * (hot ? 12 : 6), state: hot ? 'ATTACK' : 'CHASE', vx: 0,
@@ -1319,7 +1533,6 @@
   window.addEventListener('resize', () => { sizeBg(); if (reduceMotion) drawBg(1); });
   buildShelf();
   buildTicker();
-  buildRoster();
   select(0, false);
   if (reduceMotion) { drawPreview(1.2); drawBg(1); drawRoster(1.2); }
   else requestAnimationFrame(frame);
