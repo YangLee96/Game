@@ -91,7 +91,7 @@
 
 ```text
 Game/
-├── index.html               # 游戏大厅首页（霓虹街机机台 + CRT 实机预览 + 卡带货架 + 8-bit 音效）
+├── index.html               # 游戏大厅首页（霓虹街机机台 + CRT 实机预览 + 卡带货架 + Boss 名录 + 8-bit 音效）
 ├── byte-fighter/
 │   ├── index.html           # 《热血字节》完整游戏
 │   └── enemy-sprites.js     # 7 种小怪像素精灵库（游戏与大厅预览共用）

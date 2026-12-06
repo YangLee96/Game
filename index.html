@@ -458,6 +458,104 @@
   }
   .cart.locked .cart-name { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; color: var(--muted); }
 
+  /* ==================== 字节四色条标识 ==================== */
+  .byte-mark { display: inline-flex; align-items: flex-end; gap: 4px; height: 30px; flex: none; }
+  .byte-mark i {
+    display: block; width: 8px; transform: skewX(-14deg);
+    box-shadow: 0 0 0 2px var(--ink), 2px 2px 0 2px var(--ink);
+  }
+  .byte-mark i:nth-child(1) { height: 20px; background: #3b82f6; }
+  .byte-mark i:nth-child(2) { height: 28px; background: #06b6d4; }
+  .byte-mark i:nth-child(3) { height: 22px; background: #14b8a6; }
+  .byte-mark i:nth-child(4) { height: 30px; background: #34d399; }
+  .byte-mark.sm { height: 18px; gap: 3px; }
+  .byte-mark.sm i { width: 5px; }
+  .byte-mark.sm i:nth-child(1) { height: 11px; } .byte-mark.sm i:nth-child(2) { height: 16px; }
+  .byte-mark.sm i:nth-child(3) { height: 12px; } .byte-mark.sm i:nth-child(4) { height: 18px; }
+  .title-row { display: flex; align-items: flex-end; gap: 14px; }
+  .title-row .byte-mark { margin-bottom: 8px; }
+  .title-row .byte-mark.off { display: none; }
+
+  /* ==================== 开发中标识 ==================== */
+  .wip-tape {
+    position: absolute; left: -10%; right: -10%; top: 42%; z-index: 5;
+    transform: rotate(-8deg);
+    padding: 8px 0;
+    background: repeating-linear-gradient(-45deg, #ffd23f 0 18px, #111 18px 36px);
+    box-shadow: 0 0 0 3px #000, 0 10px 30px rgba(0, 0, 0, 0.6);
+    text-align: center; pointer-events: none;
+    display: none;
+  }
+  .wip-tape span {
+    display: inline-block; padding: 4px 16px;
+    background: #111; color: var(--yellow);
+    font-family: var(--mono); font-size: clamp(13px, 1.8vw, 20px); font-weight: 900; letter-spacing: 0.2em;
+  }
+  body.is-dev .wip-tape { display: block; }
+  body.is-dev .screen-press { display: none; }
+  .tags span.dev {
+    background: repeating-linear-gradient(-45deg, #ffd23f 0 6px, #111 6px 12px);
+    color: #111; box-shadow: 0 0 0 2px #000; text-shadow: 0 0 2px #ffd23f, 0 0 2px #ffd23f;
+  }
+  body.is-dev .start-btn { background: #6b5b16; }
+  body.is-dev .start-btn .tri { animation: none; }
+  .cart-stamp {
+    position: absolute; z-index: 2; right: -26px; top: 14px;
+    transform: rotate(35deg);
+    width: 110px; padding: 2px 0; text-align: center;
+    background: var(--yellow); color: #111;
+    font-size: 11px; font-weight: 900; letter-spacing: 0.1em;
+    box-shadow: 0 0 0 2px #111;
+  }
+
+  /* ==================== Boss 名录 ==================== */
+  .roster { margin-top: 44px; scroll-margin-top: 20px; }
+  .roster-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  .roster-title {
+    font-size: clamp(22px, 2.6vw, 30px); font-weight: 900; letter-spacing: 0.04em; color: #fff;
+    text-shadow: 3px 3px 0 var(--pink), 5px 5px 0 var(--ink);
+  }
+  .roster-sub { margin-top: 6px; font-family: var(--mono); font-size: 12px; font-weight: 900; letter-spacing: 0.14em; color: var(--muted); }
+  .roster-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+  .boss-card {
+    position: relative;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 10px 12px 12px;
+    background: linear-gradient(180deg, #1a1745 0%, #121033 100%);
+    box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--line), 6px 8px 0 5px rgba(0, 0, 0, 0.4);
+    transition: transform 0.14s cubic-bezier(.3, 1.6, .5, 1), box-shadow 0.14s;
+    cursor: default;
+  }
+  .boss-card:hover, .boss-card:focus-within { transform: translateY(-6px); box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--bc, var(--pink)), 6px 12px 0 5px rgba(0, 0, 0, 0.4); }
+  .bc-top { display: flex; justify-content: space-between; align-items: center; }
+  .bc-floor { font-family: var(--mono); font-size: 18px; font-weight: 900; color: var(--yellow); }
+  .bc-tag { font-family: var(--mono); font-size: 11px; font-weight: 900; padding: 1px 6px; background: var(--bc, var(--pink)); color: #fff; box-shadow: 0 0 0 2px var(--ink); }
+  .boss-card canvas {
+    display: block; width: 100%; aspect-ratio: 96 / 92; image-rendering: pixelated;
+    background:
+      radial-gradient(ellipse at 50% 88%, rgba(255, 255, 255, 0.10) 0%, transparent 45%),
+      linear-gradient(180deg, #0b0a22 0%, #1d1a4c 100%);
+    box-shadow: inset 0 0 0 2px #000;
+  }
+  .bc-name { font-size: 16px; font-weight: 900; color: #fff; line-height: 1.2; }
+  .bc-quote { font-size: 12px; font-weight: 800; color: var(--yellow); line-height: 1.45; }
+  .bc-desc { font-size: 12px; color: #c9cff0; line-height: 1.55; flex: 1; }
+  .bc-move { font-size: 11px; font-weight: 900; color: #fb7185; line-height: 1.4; }
+  .bc-threat { font-family: var(--mono); font-size: 11px; font-weight: 900; color: var(--muted); letter-spacing: 0.08em; }
+  .bc-threat b { color: var(--orange); letter-spacing: 0.02em; }
+  .boss-card.locked .bc-name, .boss-card.locked .bc-floor { color: var(--muted); }
+  .boss-card.locked { --bc: #475569; }
+  .boss-card.locked::after {
+    content: "TOP SECRET"; position: absolute; top: 36%; left: 50%; transform: translate(-50%, -50%) rotate(-12deg);
+    padding: 2px 8px; border: 2px solid var(--pink); color: var(--pink);
+    font-family: var(--mono); font-size: 12px; font-weight: 900; letter-spacing: 0.2em; background: rgba(4, 3, 13, 0.75);
+  }
+
+  .fan-note {
+    margin: 26px 0 0; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+    font-size: 12px; font-weight: 700; color: var(--muted); text-align: center;
+  }
+
   /* ==================== 底部跑马灯 ==================== */
   .ticker {
     margin: 30px -22px 0;
@@ -494,6 +592,8 @@
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* ==================== 响应式 ==================== */
+  @media (max-width: 1100px) { .roster-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 720px) { .roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
   @media (max-width: 980px) {
     .stage { grid-template-columns: 1fr; }
     .hud { grid-template-columns: 1fr auto; }
@@ -535,9 +635,9 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10L5 10H2z"/><path id="sfx-wave" d="M11 5h1v6h-1zM13 3h1v10h-1z"/></svg>
         <span id="sfx-label">SFX ON</span>
       </button>
-      <a class="chip-btn" href="https://github.com/YangLee96/Game" target="_blank" rel="noopener noreferrer">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.4 7.4 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.7-3.6 3.9.3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 0z"/></svg>
-        <span>GITHUB</span>
+      <a class="chip-btn" href="#roster">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h10v2H3zM2 5h12v9H2zm2 2v5h3V7zm5 0v2h3V7zm0 3v2h3v-2z"/></svg>
+        <span>BOSS 名录</span>
       </a>
     </div>
   </header>
@@ -552,6 +652,7 @@
         <a class="screen" id="screen-link" href="./byte-fighter/" aria-label="开始游戏">
           <canvas id="preview-canvas" width="640" height="400"></canvas>
           <span class="screen-press">PRESS START</span>
+          <div class="wip-tape" aria-hidden="true"><span>开发中 · UNDER CONSTRUCTION</span></div>
         </a>
       </div>
       <div class="deck" aria-hidden="true">
@@ -564,7 +665,10 @@
     <section class="info" aria-label="当前选中游戏" aria-live="polite">
       <span class="info-tab" id="info-tab">STAGE 01</span>
       <div>
-        <h1 class="g-title" id="g-title">热血字节</h1>
+        <div class="title-row">
+          <span class="byte-mark" id="title-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <h1 class="g-title" id="g-title">热血字节</h1>
+        </div>
         <div class="g-en" id="g-en">HOT-BLOODED BYTE</div>
         <div class="tags" id="g-tags"></div>
       </div>
@@ -576,7 +680,7 @@
       </div>
       <div class="keys" id="g-keys"></div>
       <a class="start-btn px-clip" id="start-btn" href="./byte-fighter/">
-        <span class="tri">▶</span><span>开始游戏</span><span class="enter">ENTER</span>
+        <span class="tri">▶</span><span id="start-label">开始游戏</span><span class="enter">ENTER</span>
       </a>
     </section>
   </main>
@@ -588,6 +692,22 @@
     </div>
     <div class="shelf" id="shelf" role="listbox" aria-label="游戏卡带"></div>
   </section>
+
+  <section class="roster" id="roster" aria-label="热血字节 Boss 名录">
+    <div class="roster-head">
+      <span class="byte-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <div>
+        <h2 class="roster-title">热血字节 · 大厦十层通缉令</h2>
+        <p class="roster-sub">BOSS ROSTER · 每层一位大老板，打赢才能坐电梯上楼</p>
+      </div>
+    </div>
+    <div class="roster-grid" id="roster-grid"></div>
+  </section>
+
+  <p class="fan-note">
+    <span class="byte-mark sm" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span>《热血字节》是以互联网职场文化为灵感的同人游戏，角色与情节均为虚构，与字节跳动公司无官方关联。</span>
+  </p>
 
   <div class="ticker" aria-hidden="true"><div class="ticker-track" id="ticker"></div></div>
 </div>
@@ -620,6 +740,7 @@
       no: 'CART-01',
       accent: '#22e3ff', accent2: '#ff2e88',
       cart: '#2a2f8f', label: 'linear-gradient(160deg, #38bdf8 0%, #1d4ed8 55%, #0f172a 100%)',
+      mark: true,
       tags: ['2.5D 像素', '动作肉鸽', '办公室', '10 层闯关'],
       desc: '拿起机械键盘和黄金期权大剑，从 1F 一路杀到 10F。Bug 精、卷王实习生、甩锅侠、暴走打印机轮番上阵，最后还有会爆衣变身的终极大老板。',
       stats: [['动作', 9], ['爽快', 8], ['难度', 7], ['策略', 4]],
@@ -635,6 +756,7 @@
       no: 'CART-02',
       accent: '#3dff9a', accent2: '#ffd23f',
       cart: '#1f5a4a', label: 'linear-gradient(160deg, #34d399 0%, #047857 55%, #022c22 100%)',
+      status: 'dev',
       tags: ['360° 塔防', '神话宇宙', '5 大星域'],
       desc: '在三圈轨道上布置炮台守住星球，猎杀貔貅宝船收集七颗龙珠。五大神话星域，五位星域霸主等你远征。',
       stats: [['策略', 9], ['爽快', 7], ['难度', 6], ['动作', 3]],
@@ -740,12 +862,16 @@
     root.setProperty('--accent-2', g.accent2);
 
     $('marquee-title').textContent = g.title;
-    $('marquee-no').textContent = g.no;
-    $('info-tab').textContent = `STAGE ${String(active + 1).padStart(2, '0')}`;
+    const dev = g.status === 'dev';
+    document.body.classList.toggle('is-dev', dev);
+    $('marquee-no').textContent = dev ? `${g.no} · 开发中` : g.no;
+    $('info-tab').textContent = `STAGE ${String(active + 1).padStart(2, '0')}${dev ? ' · 开发中' : ''}`;
+    $('title-mark').classList.toggle('off', !g.mark);
+    $('start-label').textContent = dev ? '开发中 · 抢先试玩' : '开始游戏';
     $('g-title').textContent = g.title;
     $('g-en').textContent = g.en;
     $('g-desc').textContent = g.desc;
-    $('g-tags').innerHTML = g.tags.map(t => `<span>${esc(t)}</span>`).join('');
+    $('g-tags').innerHTML = (dev ? '<span class="dev">🚧 开发中</span>' : '') + g.tags.map(t => `<span>${esc(t)}</span>`).join('');
     $('g-stats').innerHTML = g.stats.map(([k, v]) => `
       <div class="stat-row">
         <span class="lbl">${esc(k)}</span>
@@ -793,6 +919,7 @@
           <div class="cart-grip"><i></i><i></i><i></i></div>
           <div class="cart-label">
             <canvas width="72" height="64" data-art="${g.id}"></canvas>
+            ${g.status === 'dev' ? '<span class="cart-stamp">开发中</span>' : ''}
             <span class="cart-no">${esc(g.no)}</span>
             <span class="cart-name">${esc(g.title)}</span>
           </div>
@@ -895,7 +1022,8 @@
       `<span class="c">${GAMES.length} 盘卡带可玩 · 打开即玩</span>`,
       '<span>热血字节：七种同事已入驻大楼，请小心甩过来的锅</span>',
       '<span class="p">卷王地狱模式得分 +40%</span>',
-      '<span class="c">新卡带开发中 · COMING SOON</span>',
+      '<span class="c">星海山海：七龙珠防线 开发中 · 欢迎抢先试玩</span>',
+      '<span>十层大老板已就位 · 下拉查看 BOSS 名录</span>',
       '<span>INSERT COIN TO CONTINUE</span>'
     ];
     $('ticker').innerHTML = items.join('');
@@ -1106,6 +1234,75 @@
     }
   }
 
+  // ==================== Boss 名录 ====================
+  const BOSSES = [
+    { f: 1, tag: 'TL', name: '一线组长', c: '#3b82f6', q: '这个需求今天下班前能上线吧？',
+      d: '踩着滑板车在工位间巡逻的年轻 TL，耳机挂脖、工牌晃荡，催进度从不迟到。', m: '滑板车冲撞 · 红圈点名' },
+    { f: 2, tag: '+1', name: '直属主管', c: '#0ea5e9', q: '周报对齐一下，颗粒度再细一点！',
+      d: '左手咖啡续命，腋下夹着永远写不完的周报。每抿一口咖啡，就有新的要求。', m: '冲撞 · 双红圈 · 扇形弹幕' },
+    { f: 3, tag: '+2', name: '资深总监', c: '#6366f1', q: '底层的逻辑和顶层设计打通了吗？',
+      d: '银发高领，口袋巾一丝不苟。踩着红毯入场，激光笔指到哪里，哪里就是重点。', m: 'KPI 十字阵 · 双层扇形弹' },
+    { f: 4, tag: '+3', name: '部门负责人', c: '#8b5cf6', q: '核心指标再拉升 30%，拿结果说话！',
+      d: '挂着教练哨的指标狂人，平板上的柱状图只许涨不许跌。', m: 'KPI 十字阵 · 双层扇形弹' },
+    { f: 5, tag: '+4', name: '业务线总裁', c: '#06b6d4', q: '全局协同，把护城河彻底打穿！',
+      d: '飞行员墨镜从不摘下，头顶无人机全程航拍。探照灯一亮，全场都得对齐。', m: '360° 螺旋弹环 · 追踪红圈' },
+    { f: 6, tag: '+5', name: '绩效大总管', c: '#ec4899', q: '360 环评已开启，接受绩效审判吧！',
+      d: '大波浪配猫眼镜链，手里那枚巨型红章，一盖就是你的年终绩效。', m: '加密螺旋弹环 · 追踪红圈' },
+    { f: 7, tag: '+6', name: '集团 CTO', c: '#10b981', q: '万亿级并发压测，你能抗住几毫秒？',
+      d: '兜帽一戴、绿光一闪，笔记本里的代码自己在滚。机房是他的主场。', m: '穿墙代码雨 · 高速冲撞' },
+    { f: 8, tag: '+7', name: '商业化 VP', c: '#f59e0b', q: 'ROI 决定一切，见识下资本的力量！',
+      d: '金西装、金链子、金牙，公文包里全是预算。打不过就叫小弟来。', m: '金币新星环 · 召唤小弟' },
+    { f: 9, tag: '+8', name: '集团 CEO', c: '#ef4444', q: 'Context, not Control！全力以赴！',
+      d: '红斗篷发布会造型，聚光灯下登场。血量过半后双眼泛红，进入全面拉齐模式。', m: '十字打击 + 环形弹幕 · 二阶段狂暴' },
+    { f: 10, tag: '???', name: '？？？', c: '#475569', q: '抵达 10F 揭晓',
+      d: '四色棱镜在顶层闪烁。传说打空他的第一管血条之后，事情才刚刚开始……', m: '情报不足', locked: true }
+  ];
+
+  function buildRoster() {
+    $('roster-grid').innerHTML = BOSSES.map(b => {
+      const stars = Math.min(5, Math.ceil(b.f / 2));
+      return `
+      <article class="boss-card${b.locked ? ' locked' : ''}" style="--bc:${b.c}" tabindex="0" data-floor="${b.f}">
+        <div class="bc-top"><span class="bc-floor">${b.f}F</span><span class="bc-tag">${esc(b.tag)}</span></div>
+        <canvas width="96" height="92" data-boss="${b.f}" aria-hidden="true"></canvas>
+        <h3 class="bc-name">${esc(b.name)}</h3>
+        <p class="bc-quote">“${esc(b.q)}”</p>
+        <p class="bc-desc">${esc(b.d)}</p>
+        <div class="bc-move">▶ ${esc(b.m)}</div>
+        <div class="bc-threat">威胁 <b>${'★'.repeat(b.locked ? 5 : stars)}${'☆'.repeat(b.locked ? 0 : 5 - stars)}</b></div>
+      </article>`;
+    }).join('');
+    const cards = Array.from(document.querySelectorAll('.boss-card'));
+    cards.forEach(card => {
+      const on = () => { card.dataset.hot = '1'; };
+      const off = () => { delete card.dataset.hot; };
+      card.addEventListener('pointerenter', on); card.addEventListener('pointerleave', off);
+      card.addEventListener('focus', on); card.addEventListener('blur', off);
+    });
+  }
+
+  let rosterVisible = true;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => { rosterVisible = es.some(e => e.isIntersecting); }).observe($('roster'));
+  }
+  function drawRoster(t) {
+    if (!window.HBBSprites || !rosterVisible) return;
+    document.querySelectorAll('.boss-card').forEach(card => {
+      const c = card.querySelector('canvas');
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, c.width, c.height);
+      const f = Number(card.dataset.floor);
+      const hot = card.dataset.hot === '1';
+      HBBSprites.drawBoss(g, {
+        floor: f, x: 48, y: 86, facing: 1,
+        walkAnim: t * (hot ? 12 : 6), state: hot ? 'ATTACK' : 'CHASE', vx: 0,
+        phase2: f === 9 && hot, silhouette: f === 10,
+        scale: f === 5 ? 0.82 : 0.92
+      }, t + f * 0.37);
+    });
+  }
+
   // ==================== 主循环 ====================
   let last = 0, simT = 1.2;
   function frame(ts) {
@@ -1114,6 +1311,7 @@
     if (switchNoise > 0) switchNoise -= dt;
     drawPreview(simT);
     drawBg(simT);
+    drawRoster(simT);
     requestAnimationFrame(frame);
   }
 
@@ -1121,8 +1319,9 @@
   window.addEventListener('resize', () => { sizeBg(); if (reduceMotion) drawBg(1); });
   buildShelf();
   buildTicker();
+  buildRoster();
   select(0, false);
-  if (reduceMotion) { drawPreview(1.2); drawBg(1); }
+  if (reduceMotion) { drawPreview(1.2); drawBg(1); drawRoster(1.2); }
   else requestAnimationFrame(frame);
 })();
 </script>
