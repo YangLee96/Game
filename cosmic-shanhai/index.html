@@ -138,6 +138,29 @@
   .end-stats div { padding: 8px; background: #0d0b26; box-shadow: inset 0 0 0 2px var(--line); font-size: 11px; color: var(--muted); }
   .end-stats b { display: block; font: 900 18px var(--mono); color: var(--yellow); }
   .row-btns { display: flex; justify-content: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  /* 星域榜 */
+  .board { margin-top: 12px; padding: 10px 12px; }
+  .board-h { display: flex; justify-content: space-between; align-items: center; }
+  .board-h .scope { font: 900 11px var(--mono); color: var(--cyan); }
+  .brow { display: grid; grid-template-columns: 34px 1fr 56px 74px 50px; align-items: center; gap: 6px; padding: 3px 6px; font-size: 13px; font-weight: 800; }
+  .brow:nth-child(odd) { background: rgba(255, 255, 255, 0.03); }
+  .brow.me { background: rgba(255, 210, 63, 0.16); box-shadow: inset 0 0 0 1px var(--yellow); }
+  .brow .rk { font: 900 13px var(--mono); color: var(--yellow); text-align: center; }
+  .brow .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brow .nm.anon { color: var(--muted); }
+  .brow .st { color: var(--yellow); letter-spacing: -1px; }
+  .brow .sc { font: 900 13px var(--mono); color: var(--cyan); text-align: right; }
+  .brow .tm { font: 900 11px var(--mono); color: var(--muted); text-align: right; }
+  .board-empty { padding: 10px; text-align: center; font-size: 12px; color: var(--muted); font-weight: 700; }
+  .entry { margin-top: 14px; padding: 10px 12px; text-align: left; }
+  .entry-row { display: flex; gap: 6px; margin-top: 6px; }
+  .entry input[type=text] { flex: 1; min-width: 0; padding: 8px 10px; border: 0; outline: none; background: #05041a; color: #fff; font: 800 14px var(--cn); box-shadow: inset 0 0 0 2px var(--line); }
+  .entry input[type=text]:focus { box-shadow: inset 0 0 0 2px var(--yellow); }
+  .entry input[type=text]:disabled { opacity: 0.45; }
+  .anon-row { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 12px; font-weight: 800; color: #c9cff0; cursor: pointer; }
+  .anon-row input { width: 15px; height: 15px; accent-color: var(--yellow); }
+  #lb-msg { margin-top: 6px; font-size: 13px; font-weight: 800; min-height: 18px; }
+
   /* 符箓 */
   .fu-grid { display: grid; grid-template-columns: repeat(3, 230px); gap: 18px; justify-content: center; margin-top: 18px; }
   .fu { position: relative; border: 0; cursor: pointer; padding: 16px 14px 14px; text-align: center; color: #5b1a0a;
@@ -232,6 +255,10 @@
           <div>
             <div class="sec">▍选择星域 · 通关解锁下一个</div>
             <div class="planets" id="planet-grid"></div>
+            <div class="board panel px">
+              <div class="board-h"><div class="sec" style="margin:0;">▍星域榜 · <span id="board-planet">不周山</span></div><span class="scope" id="board-scope">全网 TOP 5</span></div>
+              <div id="title-board"></div>
+            </div>
           </div>
           <div class="wx panel px">
             <div class="sec">▍五行速览</div>
@@ -294,10 +321,24 @@
 
     <!-- 结算 -->
     <div id="m-end" class="modal hidden">
-      <div class="card panel px" style="width:520px;text-align:center;">
+      <div class="card panel px" style="width:600px;text-align:center;">
         <h2 id="end-title" style="font-size:28px;color:var(--yellow);">守卫成功</h2>
         <p class="sub" id="end-sub"></p>
         <div class="end-stats" id="end-stats"></div>
+        <div class="entry panel px hidden" id="lb-entry">
+          <div class="sec" style="margin:0;">▍登上星域榜（留下名号，或匿名）</div>
+          <div class="entry-row">
+            <input type="text" id="lb-name" maxlength="12" placeholder="留下你的名号…">
+            <button class="btn px" id="lb-rand" title="随机名号">🎲</button>
+            <button class="btn gold px" id="lb-submit">提交</button>
+          </div>
+          <label class="anon-row"><input type="checkbox" id="lb-anon"> 匿名上榜 <span style="color:var(--muted);font-weight:700;">（榜上只显示「匿名守星人」）</span></label>
+          <div id="lb-msg"></div>
+        </div>
+        <div class="board panel px hidden" id="end-board-wrap" style="text-align:left;">
+          <div class="board-h"><div class="sec" style="margin:0;">▍<span id="end-board-planet"></span> 星域榜</div><span class="scope" id="end-board-scope"></span></div>
+          <div id="end-board"></div>
+        </div>
         <div class="row-btns">
           <button class="btn gold px hidden" id="btn-next-planet">前往下一星域 ▶</button>
           <button class="btn px" id="btn-end-retry">再战本星域</button>
@@ -346,6 +387,16 @@ const PLANETS = [
     spdMult: 1.2, rangeMult: 1.08, hpMult: 2.2, startDust: 480, bossHp: 11000, ability: 'orb',
     bg: '#0b0414', neb: ['#7c3aed', '#e11d48', '#22d3ee', '#facc15'], isle: ['#2e1065', '#f0abfc'], tex: ['#1e1b4b', '#4c1d95', '#db2777', '#fde047'] }
 ];
+
+// 镇守多阶段：半血进入第二形态，烛龙 20% 时进入第三形态
+const BOSS_PHASES = [
+  { 2: { name: '九首齐鸣', desc: '一次冰封两座炮台，并召来文鳐鱼' } },
+  { 2: { name: '离火燎天', desc: '冲撞后灼伤身边炮台，并放出狐火' } },
+  { 2: { name: '混沌无序', desc: '每次发难都会把一圈星轨强行扭转 90°' } },
+  { 2: { name: '饕餮贪食', desc: '强光轮流致盲外圈与中圈，还会吞掉你的星尘' } },
+  { 2: { name: '昼夜交替', desc: '五行每 3 秒一换，闭目时全场炮台射程 -30%' }, 3: { name: '烛照九阴', desc: '连吐两颗烛照之球，招式间隔大幅缩短' } }
+];
+const PHASE_CD = [0, 6.8, 5.4, 3.8];
 
 const TOWERS = [
   { id: 'bow',    key: '1', name: '后羿神弓', elem: 'metal', cost: 90,  dmg: 46, cd: 0.9,  range: 240, kind: 'arrow',  tag: '穿云箭，贯穿一线' },
@@ -471,6 +522,7 @@ let qCd = 0, wCd = 0;
 let slots = [], enemies = [], bullets = [], fx = [], particles = [], floats = [], orbs = [], meteors = [];
 let shakeT = 0, shakeMag = 0, flashT = 0, flashCol = '#fff', vignetteT = 0, bossDeathT = 0;
 let buffs = freshBuffs(), owned = {}, fuOffer = [];
+let darkT = 0, runTime = 0;
 let dragRing = -1, dragA0 = 0, dragBase = 0, hoverRing = -1, rotHintShown = false;
 const costOf = (i) => Math.round(TOWERS[i].cost * buffs.costMult);
 const ringMoving = (ri) => Math.abs(ringTarget[ri] - ringRot[ri]) > 0.01;
@@ -611,7 +663,7 @@ function towerStat(t) {
   const spd = (blessed ? 1.3 : 1) * (1 + (t.lv - 1) * 0.12) * turtle * buffs.atkSpd * flow;
   return {
     dmg, cd: def.cd / spd, shengFrom, turtle,
-    range: Math.round(def.range * P().rangeMult * buffs.rangeMult * (1 + (t.lv - 1) * 0.1) + (def.kind === 'slam' ? buffs.slamR : 0)),
+    range: Math.round((def.range * P().rangeMult * buffs.rangeMult * (1 + (t.lv - 1) * 0.1) + (def.kind === 'slam' ? buffs.slamR : 0)) * (darkT > 0 ? 0.7 : 1)),
     upCost: Math.round(def.cost * buffs.costMult * (t.lv === 1 ? 0.9 : 1.45)),
     slot
   };
@@ -625,7 +677,7 @@ function startPlanet(idx) {
   dust = p.startDust; maxCoreHp = 1000; coreHp = 1000; coreShield = 0; coreShieldTimer = 0; ki = maxKi;
   wave = 0; waveActive = false; waveCountdown = 9; spawnQueue = []; spawnTimer = 0;
   enemies = []; bullets = []; fx = []; particles = []; floats = []; orbs = []; meteors = [];
-  qCd = 0; wCd = 0; kills = 0; runScore = 0; blessed = false; bossDeathT = 0; slowmoT = 0; timeScale = 1;
+  qCd = 0; wCd = 0; kills = 0; runScore = 0; darkT = 0; runTime = 0; blessed = false; bossDeathT = 0; slowmoT = 0; timeScale = 1;
   selType = null; selSlot = -1; aimQ = false;
   ringRot[0] = ringRot[1] = ringRot[2] = 0; ringTarget[0] = ringTarget[1] = ringTarget[2] = 0; dragRing = -1;
   buffs = freshBuffs(); owned = {}; renderFuBar(); buildDock();
@@ -675,12 +727,13 @@ function launchWave(early = false) {
   else banner(`第 ${wave} / 4 波异兽来袭`, 2.2);
 }
 
-function spawn(kind) {
-  const p = P(), angle = Math.random() * Math.PI * 2, dist = 430 + Math.random() * 40;
+function spawn(kind, atAngle, atDist) {
+  const p = P(), angle = atAngle !== undefined ? atAngle : Math.random() * Math.PI * 2, dist = atDist !== undefined ? atDist : 430 + Math.random() * 40;
   if (kind === 'BOSS') {
     enemies.push({ isBoss: true, kind: 'boss', name: p.bossName, elem: p.elem === 'all' ? 'wood' : p.elem,
       angle, dist, x: 0, y: 0, r: 34, hp: p.bossHp, maxHp: p.bossHp, spd: 14 * p.spdMult, dust: 260, coreDmg: 450,
-      abilityCd: 6, abilityFx: 0, hit: 0, slow: 0, slowT: 0, burn: 0, burnTick: 0, face: 1, spawnT: 0 });
+      abilityCd: 6, abilityFx: 0, hit: 0, slow: 0, slowT: 0, burn: 0, burnTick: 0, face: 1, spawnT: 0,
+      phase: 1, maxPhase: p.boss === 4 ? 3 : 2, invuln: 0, flareIdx: 2, orbCount: 0 });
     return;
   }
   const d = ENEMIES[kind];
@@ -691,7 +744,7 @@ function spawn(kind) {
     hit: 0, slow: 0, slowT: 0, burn: 0, burnTick: 0, face: 1, spawnT: 0, ph: Math.random() * 6 });
 }
 
-const curElem = (e) => (e.isBoss && P().elem === 'all') ? ORDER[Math.floor(worldTime / 6) % 5] : e.elem;
+const curElem = (e) => (e.isBoss && P().elem === 'all') ? ORDER[Math.floor(worldTime / (e.phase >= 2 ? 3 : 6)) % 5] : e.elem;
 
 // ==================== 8. 建造 / 升级 / 山海玉 ====================
 function build(slotIdx, type) {
@@ -805,6 +858,82 @@ function renderFuBar() {
   });
 }
 
+// ==================== 8c. 星域榜（全网，按星域分榜） ====================
+const LB_API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://api.dada.you';
+const LB_NAMES = ['星轨守望者', '山海旅人', '九州炮手', '不周山樵夫', '青丘过客', '归墟夜航人', '建木园丁', '毕方饲养员', '精卫的朋友', '雷泽鼓手', '息壤搬运工', '洛书解谜人'];
+const boardCache = {};
+let lastSubmitId = null, submitting = false, submittedThisRun = false;
+const escHtml = (str) => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function lbFetch(path, opts = {}) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const res = await fetch(LB_API + path, { ...opts, signal: ctl.signal });
+    const data = await res.json().catch(() => ({ ok: false, error: '服务器返回异常' }));
+    return { status: res.status, data };
+  } finally { clearTimeout(timer); }
+}
+async function loadBoard(stage, force) {
+  const c = boardCache[stage];
+  if (c && !force && Date.now() - c.t < 30000) return c;
+  try {
+    const { data } = await lbFetch(`/scores?game=cosmic-shanhai&stage=${stage}&limit=10${force ? `&_=${Date.now()}` : ''}`);
+    if (data && data.ok) { boardCache[stage] = { rows: data.rows, total: data.total, t: Date.now() }; return boardCache[stage]; }
+  } catch (_e) {}
+  return null;
+}
+function boardHtml(b, limit) {
+  if (!b) return '<div class="board-empty">📡 暂时连不上全网榜</div>';
+  if (!b.rows.length) return '<div class="board-empty">还没有人守住这个星域 · 第一个名字就是你</div>';
+  const medals = ['🥇', '🥈', '🥉'];
+  return b.rows.slice(0, limit).map((r, i) => {
+    const m = String(Math.floor(r.time / 60)).padStart(2, '0'), sec = String(r.time % 60).padStart(2, '0');
+    return `<div class="brow ${r.id === lastSubmitId ? 'me' : ''}"><span class="rk">${i < 3 ? medals[i] : i + 1}</span><span class="nm ${r.anon ? 'anon' : ''}">${escHtml(r.name)}</span><span class="st">${escHtml(r.grade)}</span><span class="sc">${r.score}</span><span class="tm">${m}:${sec}</span></div>`;
+  }).join('');
+}
+async function refreshTitleBoard() {
+  const i = planetIdx;
+  $('board-planet').textContent = PLANETS[i].name;
+  $('board-scope').textContent = '加载中…';
+  const b = await loadBoard(i);
+  if (i !== planetIdx) return;
+  $('board-scope').textContent = b ? `全网 · ${b.total} 人次守住` : '离线';
+  $('title-board').innerHTML = boardHtml(b, 5);
+}
+async function refreshEndBoard(force) {
+  const i = planetIdx;
+  $('end-board-planet').textContent = PLANETS[i].name;
+  const b = await loadBoard(i, force);
+  $('end-board-scope').textContent = b ? `全网 · ${b.total} 人次` : '离线';
+  $('end-board').innerHTML = boardHtml(b, 5);
+  $('end-board-wrap').classList.remove('hidden');
+}
+const runGrade = () => (coreHp / maxCoreHp >= 0.8 ? '★★★' : coreHp / maxCoreHp >= 0.4 ? '★★' : '★');
+function syncAnon() { const a = $('lb-anon').checked; $('lb-name').disabled = a; $('lb-rand').disabled = a; }
+async function submitScore() {
+  if (submitting || submittedThisRun) return;
+  const anon = $('lb-anon').checked, name = $('lb-name').value.trim();
+  if (!anon && !name) { $('lb-msg').style.color = '#ff4d6d'; $('lb-msg').textContent = '写个名号，或者勾选匿名'; return; }
+  submitting = true; $('lb-submit').disabled = true; $('lb-submit').textContent = '提交中…'; $('lb-msg').textContent = '';
+  localStorage.setItem('csh_anon', anon ? '1' : '0'); if (!anon) localStorage.setItem('csh_lastname', name);
+  let res;
+  try {
+    const { status, data } = await lbFetch('/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ game: 'cosmic-shanhai', stage: planetIdx, name, anon, score: runScore, time: Math.max(1, Math.floor(runTime)), grade: runGrade(), hell: false, retries: 0 }) });
+    res = data && data.ok ? data : { ok: false, error: (data && data.error) || `提交失败（${status}）` };
+  } catch (_e) { res = { ok: false, network: true }; }
+  submitting = false;
+  if (res.ok) {
+    submittedThisRun = true; lastSubmitId = res.id;
+    $('lb-submit').textContent = '已上榜 ✓';
+    $('lb-msg').style.color = 'var(--green)'; $('lb-msg').textContent = `🎉 登上【${P().name}】星域榜第 ${res.rank} 名！（共 ${res.total} 人次）`;
+    sfx.win(); refreshEndBoard(true);
+  } else {
+    $('lb-submit').disabled = false; $('lb-submit').textContent = '提交';
+    $('lb-msg').style.color = res.network ? 'var(--yellow)' : '#ff4d6d';
+    $('lb-msg').textContent = res.network ? '📡 暂时连不上全网榜，本局最高分已记在本机' : `⚠️ ${res.error}`;
+  }
+}
+
 // ==================== 9. 主动技能 ====================
 function castMeteor(x, y) {
   if (qCd > 0) return;
@@ -828,6 +957,7 @@ function castBarrier() {
 // ==================== 10. 伤害与击杀 ====================
 function damage(e, raw, src = {}) {
   if (e.hp <= 0) return;
+  if (e.invuln > 0) { if (Math.random() < 0.08) addFloat(e.x, e.y - 60, '无敌', '#cbd5e1', 12); return; }
   let m = src.elem ? elemMult(src.elem, curElem(e)) : 1;
   const dmg = Math.max(1, Math.round(raw * (m === 2 ? buffs.keMult : m)));
   e.hp -= dmg; e.hit = 0.09;
@@ -838,6 +968,10 @@ function damage(e, raw, src = {}) {
     if (Math.random() < 0.35) addFloat(e.x, e.y - e.r - 10, `${dmg}`, '#94a3b8', 11, '抗');
   } else if (dmg >= 45 || src.type === 'pure') addFloat(e.x, e.y - e.r - 10, `${dmg}`, '#fff7d6', 12);
   if (e.isBoss) shake(1.5, 0.05);
+  if (e.isBoss && e.hp > 0) {
+    if (e.phase === 1 && e.hp <= e.maxHp * 0.5) enterPhase(e, 2);
+    else if (e.phase === 2 && e.maxPhase >= 3 && e.hp <= e.maxHp * 0.2) enterPhase(e, 3);
+  }
   if (e.hp <= 0) kill(e, src);
 }
 function kill(e, src) {
@@ -890,7 +1024,18 @@ function endPlanet(win) {
     $('end-sub').textContent = `止步于【${p.name}】${wave === 5 ? '镇守决战' : `第 ${wave} 波`}。换个五行组合再试试？`;
     $('btn-next-planet').classList.add('hidden');
   }
-  $('end-stats').innerHTML = `<div>总得分<b>${runScore}</b></div><div>镇压异兽<b>${kills}</b></div><div>剩余核心<b>${Math.round(coreHp)}</b></div>`;
+  const mm = String(Math.floor(runTime / 60)).padStart(2, '0'), ss = String(Math.floor(runTime % 60)).padStart(2, '0');
+  $('end-stats').innerHTML = `<div>总得分<b>${runScore}</b></div><div>${win ? '评价' : '镇压异兽'}<b>${win ? runGrade() : kills}</b></div><div>用时<b>${mm}:${ss}</b></div>`;
+  submittedThisRun = false; lastSubmitId = null;
+  $('lb-entry').classList.toggle('hidden', !win);
+  if (win) {
+    $('lb-anon').checked = localStorage.getItem('csh_anon') === '1';
+    $('lb-name').value = localStorage.getItem('csh_lastname') || LB_NAMES[Math.floor(Math.random() * LB_NAMES.length)];
+    $('lb-submit').disabled = false; $('lb-submit').textContent = '提交'; $('lb-msg').textContent = '';
+    syncAnon();
+  }
+  $('end-board-wrap').classList.add('hidden');
+  refreshEndBoard(false);
   $('m-end').classList.remove('hidden');
 }
 
@@ -979,6 +1124,8 @@ function update(dt) {
   if (slowmoT > 0) { slowmoT -= dt; timeScale = 0.3; } else timeScale = 1;
   const sDt = dt * speedMult * timeScale;
   worldTime += sDt;
+  runTime += dt;
+  if (darkT > 0) darkT -= sDt;
 
   if (bossDeathT > 0) { bossDeathT -= dt; if (bossDeathT <= 0) { endPlanet(true); return; } }
 
@@ -1147,40 +1294,82 @@ function update(dt) {
   for (let i = floats.length - 1; i >= 0; i--) { floats[i].y -= 30 * dt; floats[i].life -= dt; if (floats[i].life <= 0) floats.splice(i, 1); }
 }
 
+function enterPhase(e, n) {
+  const p = P(), ph = BOSS_PHASES[p.boss][n], col = ELEM[curElem(e)].c;
+  e.phase = n; e.invuln = 1.4; e.abilityCd = 1.8; e.spd *= 1.25; e.abilityFx = 1.4;
+  sfx.roar(); shake(12, 0.7); flashT = 0.25; flashCol = col; slowmoT = 0.5;
+  ring(e.x, e.y, 20, 260, col, 0.6, 6); ring(e.x, e.y, 10, 160, '#ffffff', 0.4, 3);
+  burst(e.x, e.y, [col, '#ffffff', '#ff2e88'], 36, 300, 6, 0.8);
+  banner(`⚠️ ${e.name} · 第${n === 2 ? '二' : '三'}形态【${ph.name}】：${ph.desc}`, 4.5);
+  if (p.boss === 0) { spawn('wenyao', e.angle + 0.3, e.dist); spawn('wenyao', e.angle - 0.3, e.dist); }
+  if (p.boss === 1) for (let k = 0; k < 3; k++) spawn('huhuo', e.angle + (k - 1) * 0.25, e.dist);
+  if (p.boss === 2) { spawn('ershu', e.angle + 0.35, e.dist); spawn('ershu', e.angle - 0.35, e.dist); }
+  if (p.boss === 4 && n === 3) { darkT = 0; }
+}
+
 function bossAct(e, sDt, p) {
   if (e.abilityFx > 0) e.abilityFx -= sDt;
+  if (e.invuln > 0) { e.invuln -= sDt; return; }
+  if (e.phase >= 2 && Math.random() < 0.35) embers(e.x + rand(-30, 30), e.y - rand(10, 60), ELEM[curElem(e)].c, 1);
   if (p.elem === 'all') {
     const el = curElem(e);
     if (el !== e.lastEl) { e.lastEl = el; ring(e.x, e.y, 20, 90, ELEM[el].c, 0.4, 4); addFloat(e.x, e.y - 70, `转为【${ELEM[el].zh}】`, ELEM[el].c, 15); }
   }
   e.abilityCd -= sDt;
   if (e.abilityCd > 0) return;
-  e.abilityCd = 6.8; e.abilityFx = 0.9;
+  e.abilityCd = PHASE_CD[e.phase]; e.abilityFx = 0.9;
+  const ph2 = e.phase >= 2;
   if (p.ability === 'freeze') {
-    const built = slots.filter(s => s.tower && s.tower.stun <= 0);
-    if (built.length) {
-      const s = built[Math.floor(Math.random() * built.length)];
+    const built = slots.filter(s => s.tower && s.tower.stun <= 0).sort(() => Math.random() - 0.5).slice(0, ph2 ? 2 : 1);
+    built.forEach(s => {
       s.tower.stun = 4;
       fx.push({ kind: 'line', x1: e.x, y1: e.y - 40, x2: s.x, y2: s.y - 12, c: '#a5f3fc', w: 6, life: 0.4, max: 0.4 });
       burst(s.x, s.y - 12, ['#a5f3fc', '#ffffff', '#38bdf8'], 14, 140, 4); addFloat(s.x, s.y - 46, '九首寒息 · 冰封！', '#a5f3fc', 14);
-    }
+    });
+    if (ph2) spawn('wenyao', e.angle + 0.2, e.dist);
   } else if (p.ability === 'berserk') {
-    e.dist = Math.max(CORE_R + 50, e.dist - 52); ring(e.x, e.y, 16, 120, '#f97316', 0.4, 5); burst(e.x, e.y, ['#f97316', '#fde047', '#dc2626'], 18, 220, 5);
+    e.dist = Math.max(CORE_R + 50, e.dist - 52); e.x = CX + Math.cos(e.angle) * e.dist; e.y = CY + Math.sin(e.angle) * e.dist;
+    ring(e.x, e.y, 16, 120, '#f97316', 0.4, 5); burst(e.x, e.y, ['#f97316', '#fde047', '#dc2626'], 18, 220, 5);
     shake(5, 0.25); addFloat(e.x, e.y - 70, '焚天冲撞！', '#fb923c', 16);
+    if (ph2) {
+      slots.forEach(s => { if (s.tower && Math.hypot(s.x - e.x, s.y - e.y) < 180) { s.tower.stun = Math.max(s.tower.stun, 1.2); embers(s.x, s.y - 14, '#fb923c', 6); } });
+      ring(e.x, e.y, 30, 180, '#fde047', 0.4, 4);
+      spawn('huhuo', e.angle + 0.2, e.dist + 30); spawn('huhuo', e.angle - 0.2, e.dist + 30);
+    }
   } else if (p.ability === 'absorb') {
     const meal = enemies.filter(m => !m.isBoss && !m.dead).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
     if (meal) {
       fx.push({ kind: 'line', x1: meal.x, y1: meal.y, x2: e.x, y2: e.y - 30, c: '#f472b6', w: 5, life: 0.35, max: 0.35 });
-      e.hp = Math.min(e.maxHp, e.hp + meal.hp + 250); meal.hp = 0; meal.dead = true;
+      e.hp = Math.min(e.maxHp * (ph2 ? 0.5 : 1), e.hp + meal.hp + 250); meal.hp = 0; meal.dead = true;
       burst(meal.x, meal.y, ['#f472b6', '#c084fc'], 12, 140); addFloat(e.x, e.y - 70, '吞噬万物！', '#f472b6', 16);
     }
+    if (ph2) {
+      const ri = Math.floor(Math.random() * 3), dir = Math.random() < 0.5 ? 1 : -1;
+      ringTarget[ri] += dir * Math.PI / 2;
+      ring(CX, CY, RINGS[ri].r - 6, RINGS[ri].r + 6, '#f472b6', 0.6, 8);
+      addFloat(CX, CY - RINGS[ri].r - 16, '混沌扭转了星轨！', '#f472b6', 16); shake(4, 0.3);
+      spawn('ershu', e.angle + 0.3, e.dist);
+    }
   } else if (p.ability === 'flare') {
-    slots.filter(s => s.ring === 2 && s.tower).forEach(s => { s.tower.stun = 2.6; });
+    const ri = ph2 ? e.flareIdx : 2;
+    e.flareIdx = e.flareIdx === 2 ? 1 : 2;
+    slots.filter(s => s.ring === ri && s.tower).forEach(s => { s.tower.stun = 2.6; });
     ring(e.x, e.y, 15, 280, '#fde047', 0.45, 6); flashT = 0.25; flashCol = '#fef9c3';
-    banner('☀️ 饕餮晶核强光：外圈炮台致盲 2.6 秒', 2.6);
+    banner(`☀️ 饕餮晶核强光：${ri === 2 ? '外圈' : '中圈'}炮台致盲 2.6 秒`, 2.6);
+    if (ph2) {
+      const steal = Math.min(dust, 40 + planetIdx * 15);
+      if (steal > 0) {
+        dust -= steal; e.hp = Math.min(e.maxHp * 0.5, e.hp + steal * 4);
+        fx.push({ kind: 'line', x1: CX, y1: CY, x2: e.x, y2: e.y - 30, c: '#facc15', w: 4, life: 0.4, max: 0.4 });
+        addFloat(e.x, e.y - 80, `贪食 -${steal} 星尘`, '#facc15', 16);
+      }
+    }
   } else if (p.ability === 'orb') {
-    orbs.push({ isOrb: true, angle: e.angle, dist: e.dist - 20, x: e.x, y: e.y, hp: 320, maxHp: 320 });
-    banner('🟣 烛龙吐出【烛照之球】！点射或集火击碎它', 3);
+    const n = e.phase >= 3 ? 2 : 1;
+    for (let k = 0; k < n; k++) orbs.push({ isOrb: true, angle: e.angle + (k ? 0.25 : 0), dist: e.dist - 20, x: e.x, y: e.y, hp: 320, maxHp: 320 });
+    e.orbCount++;
+    if (ph2 && e.orbCount % 2 === 0) { darkT = 3; banner('🌑 烛龙闭目：天地昏暗，炮台射程 -30%（3 秒）', 3); }
+    else banner(`🟣 烛龙吐出${n > 1 ? '两颗' : ''}【烛照之球】！点射或集火击碎它`, 3);
   }
 }
 
@@ -1343,14 +1532,24 @@ function render() {
   if (gameState === 'DRAGON') drawDragon();
   ctx.restore();
 
+  // 烛龙闭目：昏暗
+  if (darkT > 0) {
+    const k = Math.min(1, darkT / 0.4, (3 - darkT) / 0.3 + 0.2);
+    const gr = ctx.createRadialGradient(CX, CY, CORE_R, CX, CY, 520);
+    gr.addColorStop(0, `rgba(10,0,20,${0.25 * k})`); gr.addColorStop(1, `rgba(10,0,20,${0.75 * k})`);
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  }
+
   // Boss 血条
   const boss = enemies.find(e => e.isBoss && !e.dead);
   if (boss && gameState !== 'TITLE') {
     const el = curElem(boss), bw = 420, bx = CX - bw / 2, by = 64;
     ctx.fillStyle = 'rgba(4,3,13,0.8)'; ctx.fillRect(bx - 6, by - 20, bw + 12, 34);
     ctx.font = '900 14px "PingFang SC", sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(`星域镇守 · ${boss.name}`, bx, by - 4);
-    ctx.textAlign = 'right'; ctx.fillStyle = ELEM[el].c; ctx.fillText(`【${ELEM[el].zh}】${P().bossSkill}`, bx + bw, by - 4);
-    bar(bx, by + 2, bw, 8, boss.hp / boss.maxHp, '#ff2e88');
+    const ph = boss.phase > 1 ? BOSS_PHASES[P().boss][boss.phase].name : P().bossSkill;
+    ctx.textAlign = 'right'; ctx.fillStyle = ELEM[el].c; ctx.fillText(`【${ELEM[el].zh}】${boss.phase > 1 ? `第${boss.phase === 2 ? '二' : '三'}形态 · ` : ''}${ph}`, bx + bw, by - 4);
+    bar(bx, by + 2, bw, 8, boss.hp / boss.maxHp, boss.invuln > 0 && Math.floor(worldTime * 12) % 2 ? '#ffffff' : boss.phase >= 2 ? '#ff4d1a' : '#ff2e88');
+    [0.5].concat(boss.maxPhase >= 3 ? [0.2] : []).forEach(k => { ctx.fillStyle = '#fde047'; ctx.fillRect(Math.round(bx + bw * k) - 1, by, 2, 12); });
   }
 
   // 五行图例
@@ -1382,10 +1581,17 @@ function drawEnemy(e) {
     ctx.globalAlpha = e.spawnT > 0 ? Math.max(0.2, born) : 1;
   }
   if (e.isBoss) {
-    const s = 1.15, flash = e.hit > 0;
-    ctx.translate(Math.round(e.x - 48 * s * e.face), Math.round(e.y - 62 * s));
+    const s = 1.15, flash = e.hit > 0 || (e.invuln > 0 && Math.floor(worldTime * 14) % 2 === 0);
+    if (e.phase >= 2) {
+      const col = ELEM[el].c, R = 58 + Math.sin(worldTime * 6) * 6;
+      const gr = ctx.createRadialGradient(e.x, e.y - 30, 10, e.x, e.y - 30, R);
+      gr.addColorStop(0, hexA(col, 0.4)); gr.addColorStop(1, hexA(col, 0));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(e.x, e.y - 30, R, 0, Math.PI * 2); ctx.fill();
+    }
+    const jit = e.invuln > 0 ? (Math.random() - 0.5) * 6 : 0;
+    ctx.translate(Math.round(e.x - 48 * s * e.face + jit), Math.round(e.y - 62 * s));
     ctx.scale(s * e.face, s);
-    S.drawBoss(ctx, P().boss, worldTime, e.abilityFx > 0, { flash });
+    S.drawBoss(ctx, P().boss, worldTime, e.abilityFx > 0 || e.phase >= 2, { flash });
     ctx.restore();
   } else {
     ctx.translate(Math.round(e.x), Math.round(e.y + Math.sin(worldTime * 6 + e.ph) * 1.5));
@@ -1568,8 +1774,9 @@ function showTitle() {
   planetIdx = Math.min(planetIdx, progress.unlocked - 1);
   planetCards('planet-grid', (i) => { planetIdx = i; showTitle(); });
   const total = Object.values(progress.bestScores).reduce((a, b) => a + b, 0);
-  $('title-best').textContent = `已解锁 ${progress.unlocked}/5 星域 · 累计最高分 ${total}`;
+  $('title-best').textContent = `已解锁 ${progress.unlocked}/5 星域 · 本机累计最高分 ${total}`;
   $('m-title').classList.remove('hidden');
+  refreshTitleBoard();
   if (!bgCanvas) { bgCanvas = buildBackground(PLANETS[planetIdx], planetIdx); planetTex = buildPlanetTex(planetIdx); planetPal = PLANETS[planetIdx].tex.map(hexRgb); }
 }
 function togglePause() {
@@ -1676,6 +1883,10 @@ $('btn-to-title').onclick = showTitle;
 $('btn-up').onclick = upgrade; $('btn-sell').onclick = sell;
 $('btn-rot-l').onclick = () => { if (slots[selSlot]) rotateRing(slots[selSlot].ring, -1); };
 $('btn-rot-r').onclick = () => { if (slots[selSlot]) rotateRing(slots[selSlot].ring, 1); };
+$('lb-submit').onclick = submitScore;
+$('lb-rand').onclick = () => { $('lb-name').value = LB_NAMES[Math.floor(Math.random() * LB_NAMES.length)]; };
+$('lb-anon').onchange = syncAnon;
+$('lb-name').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') submitScore(); });
 $('btn-fu-skip').onclick = () => { dust += 80; closeTalisman(); banner('换得 80 星尘', 1.6); };
 $('btn-q').onclick = () => { sfx.init(); if (qCd <= 0) { aimQ = !aimQ; selType = null; } };
 $('btn-w').onclick = () => { sfx.init(); castBarrier(); };

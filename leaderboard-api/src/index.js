@@ -1,6 +1,7 @@
 // game.dada.you 全网排行榜 API
-//   GET  /scores?game=byte-fighter&limit=20   → { ok, total, rows: [...] }
-//   POST /scores  { game, name, anon, score, time, grade, hell, retries } → { ok, id, rank, total }
+//   GET  /scores?game=byte-fighter&limit=20            → { ok, total, rows: [...] }
+//   GET  /scores?game=cosmic-shanhai&stage=0&limit=10  （星海山海按星域分榜，stage 0-4）
+//   POST /scores  { game, stage, name, anon, score, time, grade, hell, retries } → { ok, id, rank, total }
 
 const GAMES = {
   'byte-fighter': {
@@ -9,7 +10,17 @@ const GAMES = {
     minTime: 90,          // 10 层不可能 90 秒内打完
     maxTime: 4 * 3600,
     maxRate: 1500,        // 每秒得分上限（正常通关约 300/秒）
-    grades: ['F', 'I', 'M-', 'M', 'M+', 'E', 'E+', 'O']
+    grades: ['F', 'I', 'M-', 'M', 'M+', 'E', 'E+', 'O'],
+    stages: 1
+  },
+  'cosmic-shanhai': {
+    anonName: '匿名守星人',
+    maxScore: 300_000,
+    minTime: 45,          // 一个星域 5 波，45 秒内不可能守完
+    maxTime: 4 * 3600,
+    maxRate: 500,         // 正常约 60/秒，2 倍速再翻倍
+    grades: ['★', '★★', '★★★'],
+    stages: 5
   }
 };
 
@@ -54,12 +65,13 @@ async function listScores(url, env, cors) {
   const game = url.searchParams.get('game') || '';
   if (!GAMES[game]) return json({ ok: false, error: '未知游戏' }, 400, cors);
   const limit = clampInt(url.searchParams.get('limit'), 1, 50, 20);
+  const stage = clampInt(url.searchParams.get('stage'), 0, GAMES[game].stages - 1, 0);
   const { results } = await env.DB.prepare(
-    `SELECT id, name, anon, score, time, grade, hell, retries, created_at
-       FROM scores WHERE game = ?1
+    `SELECT id, name, anon, score, time, grade, hell, retries, stage, created_at
+       FROM scores WHERE game = ?1 AND stage = ?3
       ORDER BY score DESC, time ASC, id ASC LIMIT ?2`
-  ).bind(game, limit).all();
-  const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE game = ?1').bind(game).first('n');
+  ).bind(game, limit, stage).all();
+  const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE game = ?1 AND stage = ?2').bind(game, stage).first('n');
   const rows = results.map(r => ({ ...r, anon: !!r.anon, hell: !!r.hell }));
   return json({ ok: true, total, rows }, 200, { ...cors, 'Cache-Control': 'public, max-age=15' });
 }
@@ -78,6 +90,8 @@ async function submitScore(request, env, cors) {
   if (!Number.isInteger(retries) || retries < 0 || retries > 999) return json({ ok: false, error: '数据不合理' }, 400, cors);
   const grade = String(body.grade || '');
   if (!rule.grades.includes(grade)) return json({ ok: false, error: '评级不合理' }, 400, cors);
+  const stage = Number(body.stage || 0);
+  if (!Number.isInteger(stage) || stage < 0 || stage >= rule.stages) return json({ ok: false, error: '星域不合理' }, 400, cors);
 
   const anon = body.anon === true;
   let name = rule.anonName;
@@ -97,16 +111,16 @@ async function submitScore(request, env, cors) {
   if ((recent.day || 0) >= RATE.perDay) return json({ ok: false, error: '今天提交次数已达上限' }, 429, cors);
 
   const res = await env.DB.prepare(
-    `INSERT INTO scores (game, name, anon, score, time, grade, hell, retries, ip_hash, created_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`
-  ).bind(body.game, name, anon ? 1 : 0, score, time, grade, body.hell === true ? 1 : 0, retries, ipHash, now).run();
+    `INSERT INTO scores (game, name, anon, score, time, grade, hell, retries, ip_hash, created_at, stage)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`
+  ).bind(body.game, name, anon ? 1 : 0, score, time, grade, body.hell === true ? 1 : 0, retries, ipHash, now, stage).run();
   const id = res.meta.last_row_id;
 
   const rank = await env.DB.prepare(
     `SELECT COUNT(*) + 1 AS r FROM scores
-      WHERE game = ?1 AND (score > ?2 OR (score = ?2 AND time < ?3) OR (score = ?2 AND time = ?3 AND id < ?4))`
-  ).bind(body.game, score, time, id).first('r');
-  const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE game = ?1').bind(body.game).first('n');
+      WHERE game = ?1 AND stage = ?5 AND (score > ?2 OR (score = ?2 AND time < ?3) OR (score = ?2 AND time = ?3 AND id < ?4))`
+  ).bind(body.game, score, time, id, stage).first('r');
+  const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE game = ?1 AND stage = ?2').bind(body.game, stage).first('n');
 
   return json({ ok: true, id, rank, total, name }, 201, cors);
 }

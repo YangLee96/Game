@@ -893,9 +893,9 @@ async function lbFetch(path, opts = {}) {
   } finally { clearTimeout(timer); }
 }
 
-async function fetchOnlineLB() {
+async function fetchOnlineLB(fresh) {
   try {
-    const { data } = await lbFetch('/scores?game=byte-fighter&limit=20');
+    const { data } = await lbFetch(`/scores?game=byte-fighter&limit=20${fresh ? `&_=${Date.now()}` : ''}`);
     if (data && data.ok) {
       onlineTotal = data.total;
       onlineLB = data.rows.map(r => ({ ...r, id: 'o' + r.id, floor: 10, cleared: true }));
@@ -3023,7 +3023,7 @@ document.getElementById('btn-save-record').onclick = async () => {
     hasSavedThisRun = true;
     saveLeaderboardEntry(name, anon);
     lastSavedId = 'o' + res.id;
-    await fetchOnlineLB();
+    await fetchOnlineLB(true);
     btn.textContent = '已上榜 ✓';
     msg.style.color = '#34d399';
     msg.textContent = `🎉 已登上全网通关榜 第 ${res.rank} 名！（共 ${res.total} 人次通关）`;
