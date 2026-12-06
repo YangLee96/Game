@@ -8,7 +8,12 @@
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   html, body {
     width: 100%; height: 100%;
-    background: #060a14;
+    background:
+      radial-gradient(ellipse at 50% 120%, rgba(255, 46, 136, 0.28) 0%, transparent 55%),
+      radial-gradient(ellipse at 50% -20%, rgba(34, 227, 255, 0.18) 0%, transparent 55%),
+      repeating-linear-gradient(90deg, rgba(44, 40, 112, 0.35) 0 1px, transparent 1px 48px),
+      repeating-linear-gradient(0deg, rgba(44, 40, 112, 0.35) 0 1px, transparent 1px 48px),
+      #07061a;
     color: #f8fafc;
     font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
     overflow: hidden;
@@ -20,7 +25,7 @@
     max-width: 177.78vh; max-height: 56.25vw;
     background: #0b1120;
     border: 3px solid #020617;
-    box-shadow: 0 0 60px rgba(0, 0, 0, 0.9);
+    box-shadow: 0 0 0 3px #2c2870, 0 0 0 6px #04030d, 0 0 70px rgba(34, 227, 255, 0.22), 0 0 60px rgba(0, 0, 0, 0.9);
     overflow: hidden;
   }
   canvas {
@@ -299,6 +304,26 @@
   }
   .dex-item.beaten { border-color: #34d399; background: #064e3b; }
   .dex-item.locked { opacity: 0.58; }
+  .dex-section {
+    margin-top: 18px; padding-top: 12px; border-top: 2px dashed #334155;
+    font-size: 13px; font-weight: 900; color: #fde047; letter-spacing: 2px;
+  }
+  .mob-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+  .mob-card {
+    display: flex; gap: 10px; align-items: center;
+    background: #111c33; border: 2px solid #020617; border-radius: 4px;
+    box-shadow: 3px 3px 0 #020617, inset 0 1.5px 0 #334155;
+    padding: 8px 10px;
+  }
+  .mob-card canvas {
+    width: 72px; height: 72px; flex: none;
+    background: radial-gradient(circle at 50% 70%, #1e293b 0%, #0b1120 75%);
+    border: 2px solid #020617; border-radius: 3px;
+  }
+  .mob-name { font-size: 14px; font-weight: 900; color: #f8fafc; }
+  .mob-name em { font-style: normal; font-size: 10px; color: #38bdf8; margin-left: 6px; font-family: monospace; }
+  .mob-bio { font-size: 11px; color: #cbd5e1; line-height: 1.45; margin-top: 2px; }
+  .mob-skill { font-size: 11px; color: #fb7185; font-weight: 800; margin-top: 3px; }
 
   .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
   .stat-cell {
@@ -370,7 +395,7 @@
     #title-overlay { flex-direction: column; padding: 10% 3% 3%; }
     .lb-panel { width: 92%; max-height: 44%; }
     .cards-grid { grid-template-columns: 1fr; }
-    .dex-grid { grid-template-columns: 1fr; }
+    .dex-grid, .mob-grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>
@@ -500,9 +525,12 @@
   <!-- 4. Boss 图鉴弹窗 -->
   <div id="modal-dex" class="modal-backdrop hidden">
     <div class="modal-box">
-      <div class="modal-title">📘 字节大厦 Boss 图鉴 (1F - 10F)</div>
-      <div class="modal-sub">击败各层大老板即可点亮图鉴</div>
+      <div class="modal-title">📘 字节大厦图鉴</div>
+      <div class="modal-sub">击败各层大老板即可点亮 Boss 档案</div>
+      <div class="dex-section">BOSS 档案 · 1F - 10F</div>
       <div class="dex-grid" id="dex-grid"></div>
+      <div class="dex-section">员工档案 · 大楼里的常驻居民</div>
+      <div class="mob-grid" id="mob-grid"></div>
       <div style="text-align:center; margin-top:16px;">
         <button class="btn-main" id="btn-dex-close">关闭图鉴</button>
       </div>
@@ -561,6 +589,7 @@
   </div>
 </div>
 
+<script src="enemy-sprites.js?v=2" charset="utf-8"></script>
 <script>
 (() => {
 'use strict';
@@ -809,6 +838,8 @@ let shirtScraps = [];
 let player = null;
 let enemies = [], boss = null, obstacles = [], groundWeapons = [];
 let projectiles = [], particles = [], floatTexts = [], telegraphs = [], xpOrbs = [], spawnMarks = [];
+let corpses = [];
+const SPR = window.HBBSprites;
 
 function diffHpMult() { return difficulty === 'hell' ? 1.35 : 1.0; }
 function diffSpdMult() { return difficulty === 'hell' ? 1.15 : 1.0; }
@@ -992,9 +1023,10 @@ function setupLobby() {
   obstacles = buildObstacles(1);
   player = createPlayer();
   player.x = 460; player.y = 450;
-  enemies = []; boss = null; projectiles = []; particles = []; floatTexts = [];
+  enemies = []; boss = null; projectiles = []; particles = []; floatTexts = []; corpses = [];
   telegraphs = []; xpOrbs = []; spawnMarks = []; groundWeapons = [];
   spawnGroundWeapon(690, 460, 1);
+  setupTitleParade();
   syncCursorState();
 }
 
@@ -1003,7 +1035,7 @@ function setupFloor(f, resetPlayerHp = false) {
   wave = 1;
   floorPhase = 'WAVES';
   elevatorOpen = 0;
-  enemies = []; boss = null; projectiles = []; particles = [];
+  enemies = []; boss = null; projectiles = []; particles = []; corpses = [];
   telegraphs = []; xpOrbs = []; spawnMarks = []; groundWeapons = [];
   obstacles = buildObstacles(f);
   player.x = W / 2; player.y = 560;
@@ -1061,10 +1093,56 @@ function createEnemy(kind, x, y) {
     hp: Math.round(d.hp * hpMult), maxHp: Math.round(d.hp * hpMult),
     spd: d.spd * spdMult, color: d.color, xp: d.xp + floor * 2,
     hitFlash: 0, burn: 0, burnTick: 0, slow: 0, orbitCd: 0,
-    aiCd: 0.7 + Math.random() * 0.7, walkAnim: Math.random() * 6,
+    aiCd: 0.7 + Math.random() * 0.7 + ((kind === 'intern' || kind === 'bot') ? 1.1 : 0), walkAnim: Math.random() * 6,
     frontShield: kind === 'pot' && tier >= 2,
-    kbResist: (kind === 'brute' || kind === 'printer') ? 0.35 : 1.0
+    kbResist: (kind === 'brute' || kind === 'printer') ? 0.35 : 1.0,
+    // 个性化表现状态
+    spawnT: 0.3, windup: 0, dashT: 0, dashDx: 0, dashDy: 0, sprintT: 0, slamT: 0,
+    say: '', sayT: 0, talkT: 0, chatCd: 4 + Math.random() * 7, moving: true
   };
+}
+
+function activeBubbles() {
+  let n = 0;
+  for (const e of enemies) if (e.sayT > 0) n++;
+  return n;
+}
+
+function enemySay(e, chance = 1) {
+  if (Math.random() > chance || activeBubbles() >= 2 || e.sayT > 0) return;
+  e.say = SPR.pick(SPR.ROSTER[e.kind].lines);
+  e.sayT = 1.9;
+  e.talkT = 1.2;
+}
+
+// 标题画面：小怪们在大厅里闲逛
+let titleParade = [];
+function setupTitleParade() {
+  const kinds = ['bug', 'bot', 'pm', 'intern', 'pot', 'brute', 'printer'];
+  titleParade = kinds.map((k, i) => ({
+    kind: k, uid: i * 7 + 3, tier: k === 'bot' ? 3 : (i % 3) + 1,
+    x: 800 + ((i * 131) % 420), y: 622 + (i % 3) * 34, facing: i % 2 ? -1 : 1,
+    vx: (i % 2 ? -1 : 1) * (26 + i * 4), walkAnim: i, moving: true, hitFlash: 0,
+    frontShield: k === 'pot', say: '', sayT: 0, chatCd: 2 + i * 1.3, talkT: 0
+  }));
+}
+
+function updateTitleParade(dt) {
+  for (const m of titleParade) {
+    m.x += m.vx * dt;
+    m.walkAnim += dt * 8;
+    if (m.x < 790 || m.x > W - 50) { m.vx *= -1; m.x = Math.max(790, Math.min(W - 50, m.x)); }
+    m.facing = m.vx >= 0 ? 1 : -1;
+    if (m.sayT > 0) m.sayT -= dt;
+    if (m.talkT > 0) m.talkT -= dt;
+    m.chatCd -= dt;
+    if (m.chatCd <= 0) {
+      m.chatCd = 6 + Math.random() * 8;
+      if (titleParade.filter(o => o.sayT > 0).length < 1) {
+        m.say = SPR.pick(SPR.ROSTER[m.kind].lines); m.sayT = 2.2; m.talkT = 1.4;
+      }
+    }
+  }
 }
 
 // ==================== 6. 战斗、升级满血与右键大招冲刺 ====================
@@ -1520,24 +1598,71 @@ function updatePlaying(dt) {
     if (e.slow > 0) e.slow -= dt;
     if (e.burn > 0) { e.burn -= dt; e.burnTick -= dt; if (e.burnTick <= 0) { e.burnTick = 0.5; e.hp -= 10 + floor * 2; } }
 
+    if (e.spawnT > 0) e.spawnT -= dt;
+    if (e.sayT > 0) e.sayT -= dt;
+    if (e.talkT > 0) e.talkT -= dt;
+    e.chatCd -= dt;
+    if (e.chatCd <= 0) { e.chatCd = 7 + Math.random() * 9; enemySay(e, 0.45); }
+
     const dx = player.x - e.x, dy = player.y - e.y, dist = Math.hypot(dx, dy) || 1;
-    e.facing = dx >= 0 ? 1 : -1;
     const s = e.spd * (e.slow > 0 ? 0.6 : 1);
     const keepDist = e.kind === 'pm' ? 190 : e.kind === 'printer' ? 210 : 18;
-    if (dist > keepDist) {
-      moveSlide(e, ((dx / dist) * s + e.vx) * dt, ((dy / dist) * s + e.vy) * dt, e.r);
-      e.walkAnim += dt * 10;
-    } else if (Math.abs(e.vx) > 1 || Math.abs(e.vy) > 1) {
-      moveSlide(e, e.vx * dt, e.vy * dt, e.r);
+    e.moving = false;
+    if (e.dashT > 0) {
+      // 扫地机器人直线冲撞，撞墙反弹
+      e.dashT -= dt;
+      const ox = e.x, oy = e.y;
+      const ds = s * 2.6;
+      moveSlide(e, e.dashDx * ds * dt, e.dashDy * ds * dt, e.r);
+      if (Math.abs(e.x - ox) < 0.01 && Math.abs(e.dashDx) > 0.05) { e.dashDx *= -1; spawnSparks(e.x, e.y - 6, '#94a3b8', 3); }
+      if (Math.abs(e.y - oy) < 0.01 && Math.abs(e.dashDy) > 0.05) { e.dashDy *= -1; spawnSparks(e.x, e.y - 6, '#94a3b8', 3); }
+      e.facing = e.dashDx >= 0 ? 1 : -1;
+      e.moving = true;
+      e.walkAnim += dt * 14;
+    } else if (e.slamT > 0) {
+      // 健身架构师砸地前原地扎马步
+      e.slamT -= dt;
+      e.facing = dx >= 0 ? 1 : -1;
+      e.windup = 1 - Math.max(0, e.slamT) / 0.68;
+    } else {
+      e.facing = dx >= 0 ? 1 : -1;
+      const sprintMul = e.sprintT > 0 ? 2.25 : 1;
+      if (e.sprintT > 0) e.sprintT -= dt;
+      const frozen = (e.kind === 'intern' || e.kind === 'printer') && e.windup > 0.25;
+      if (dist > keepDist && !frozen) {
+        moveSlide(e, ((dx / dist) * s * sprintMul + e.vx) * dt, ((dy / dist) * s * sprintMul + e.vy) * dt, e.r);
+        e.walkAnim += dt * 10 * sprintMul;
+        e.moving = true;
+      } else if (Math.abs(e.vx) > 1 || Math.abs(e.vy) > 1) {
+        moveSlide(e, e.vx * dt, e.vy * dt, e.r);
+      }
     }
     e.vx *= 0.85; e.vy *= 0.85;
 
     e.aiCd -= dt;
+    // 出招前摇：给每种怪一个看得见的读招动作
+    const WINDUP = { bot: 0.45, pm: 0.4, intern: 0.45, pot: 0.38, printer: 0.55 };
+    if (e.slamT <= 0) {
+      const wu = WINDUP[e.kind];
+      e.windup = (wu && e.aiCd < wu && e.dashT <= 0 && e.sprintT <= 0) ? 1 - Math.max(0, e.aiCd) / wu : 0;
+    }
     if (e.aiCd <= 0) {
       e.aiCd = Math.max(0.95, 1.95 - e.tier * 0.22);
       if (e.kind === 'bug' && e.tier >= 2) {
+        spawnSparks(e.x, e.y - 12, '#ec4899', 4);
         moveSlide(e, (dx / dist) * 105, (dy / dist) * 105, e.r);
-        spawnSparks(e.x, e.y - 12, '#22c55e', 5);
+        spawnSparks(e.x, e.y - 12, '#22d3ee', 5);
+      } else if (e.kind === 'bot') {
+        const jitter = (Math.random() - 0.5) * 0.7;
+        const ang = Math.atan2(dy, dx) + jitter;
+        e.dashDx = Math.cos(ang); e.dashDy = Math.sin(ang);
+        e.dashT = 0.85 + e.tier * 0.1;
+        e.aiCd = 2.3 - e.tier * 0.15;
+        if (Math.random() < 0.3) spawnText(e.x, e.y - 30, '滴滴!', '#22d3ee', 12);
+      } else if (e.kind === 'intern') {
+        e.sprintT = 0.6 + e.tier * 0.06;
+        e.aiCd = 2.5 - e.tier * 0.2;
+        spawnText(e.x, e.y - 56, '卷!', '#60a5fa', 15);
       } else if (e.kind === 'pm') {
         if (e.tier >= 2 && Math.random() < 0.52) {
           audio.telegraph();
@@ -1546,10 +1671,13 @@ function updatePlaying(dt) {
           projectiles.push({ fromPlayer: false, kind: 'doc', x: e.x, y: e.y - 18, vx: (dx / dist) * 305 * bSpd, vy: (dy / dist) * 305 * bSpd, life: 2.2 });
         }
       } else if (e.kind === 'pot') {
+        if (Math.random() < 0.2) enemySay(e);
         projectiles.push({ fromPlayer: false, kind: 'pot', x: e.x, y: e.y - 18, vx: (dx / dist) * 320 * bSpd, vy: (dy / dist) * 320 * bSpd, life: 2.0 });
       } else if (e.kind === 'brute') {
         audio.telegraph();
+        e.slamT = 0.68;
         telegraphs.push({ kind: 'circle', x: e.x, y: e.y, r: 84, timer: 0.68, maxTimer: 0.68, color: '#ef4444' });
+        if (Math.random() < 0.35) enemySay(e);
       } else if (e.kind === 'printer') {
         const shots = e.tier >= 3 ? 8 : 6;
         for (let k = 0; k < shots; k++) {
@@ -1566,6 +1694,11 @@ function updatePlaying(dt) {
       xpOrbs.push({ x: e.x, y: e.y, val: e.xp });
       if (Math.random() < 0.18 && groundWeapons.length < 3) spawnGroundWeapon(e.x, e.y, floor);
       spawnSparks(e.x, e.y - 16, e.color, 9);
+      corpses.push({
+        kind: e.kind, x: e.x, y: e.y, facing: e.facing, tier: e.tier, uid: e.uid,
+        frontShield: e.frontShield, walkAnim: e.walkAnim, life: 0.42, maxLife: 0.42
+      });
+      if (Math.random() < 0.3) spawnText(e.x, e.y - 40, SPR.pick(SPR.ROSTER[e.kind].death), '#e2e8f0', 12);
       enemies.splice(i, 1);
     }
   }
@@ -1636,6 +1769,10 @@ function updatePlaying(dt) {
   }
 
   // 粒子、残影与飘字
+  for (let i = corpses.length - 1; i >= 0; i--) {
+    corpses[i].life -= dt;
+    if (corpses[i].life <= 0) corpses.splice(i, 1);
+  }
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i]; p.life -= dt;
     if (p.kind === 'dot') { p.x += p.vx * dt; p.y += p.vy * dt; }
@@ -2206,6 +2343,8 @@ function render() {
 
   spawnMarks.forEach(m => {
     if (m.delay > 0) return;
+    ctx.fillStyle = 'rgba(239,68,68,0.12)';
+    ctx.beginPath(); ctx.ellipse(m.x, m.y, 26, 10, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(m.x, m.y, 18 * (1 - m.timer / 0.72) + 8, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#ef4444'; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center';
@@ -2277,6 +2416,8 @@ function render() {
   const items = [];
   obstacles.forEach(o => items.push({ y: o.y + o.h, kind: 'obs', o }));
   enemies.forEach(e => items.push({ y: e.y, kind: 'enemy', o: e }));
+  corpses.forEach(c => items.push({ y: c.y - 0.5, kind: 'corpse', o: c }));
+  if (gameState === 'TITLE') titleParade.forEach(m => items.push({ y: m.y, kind: 'parade', o: m }));
   if (boss) items.push({ y: boss.y, kind: 'boss', o: boss });
   items.push({ y: player.y, kind: 'player', o: player });
   items.sort((a, b) => a.y - b.y);
@@ -2314,25 +2455,21 @@ function render() {
       }
     } else if (it.kind === 'enemy') {
       const e = it.o;
-      if (e.body === 'mech') {
-        px(e.x - 22, e.y - 38, 44, 38, '#0f172a');
-        px(e.x - 19, e.y - 35, 38, 32, e.hitFlash > 0 ? '#fff' : '#64748b');
-        px(e.x - 14, e.y - 28, 28, 10, '#38bdf8');
-      } else if (e.body === 'mini') {
-        px(e.x - 10, e.y - 18, 20, 18, '#0f172a');
-        px(e.x - 8, e.y - 16, 16, 14, e.hitFlash > 0 ? '#fff' : e.color);
-        px(e.x - 4, e.y - 12, 3, 3, '#fff'); px(e.x + 2, e.y - 12, 3, 3, '#fff');
-      } else {
-        drawPixelChar(e.x, e.y, {
-          facing: e.facing, scale: e.body === 'brute' ? 1.32 : 1,
-          suit: e.color, moving: true, walkAnim: e.walkAnim,
-          hitFlash: e.hitFlash, tier: e.tier, frontShield: e.frontShield
-        });
-      }
+      SPR.drawEnemy(ctx, e, worldTime);
+      const top = SPR.topY(e) * (SPR.SCALES[e.kind] || 1);
       if (e.hp < e.maxHp) {
-        px(e.x - 16, e.y - (e.body === 'brute' ? 66 : 52), 32, 5, '#020617');
-        px(e.x - 15, e.y - (e.body === 'brute' ? 65 : 51), 30 * Math.max(0, e.hp / e.maxHp), 3, '#ef4444');
+        const bw = e.body === 'mech' || e.body === 'brute' ? 40 : 32;
+        px(e.x - bw / 2 - 1, e.y - top - 9, bw + 2, 5, '#020617');
+        px(e.x - bw / 2, e.y - top - 8, bw * Math.max(0, e.hp / e.maxHp), 3, e.tier >= 4 ? '#f97316' : '#ef4444');
       }
+    } else if (it.kind === 'corpse') {
+      const c = it.o;
+      const k = c.life / c.maxLife;
+      SPR.drawEnemy(ctx, Object.assign({}, c, {
+        hitFlash: k > 0.7 ? 1 : 0, squash: Math.max(0.08, k), alpha: Math.min(1, k * 1.6), moving: false
+      }), worldTime);
+    } else if (it.kind === 'parade') {
+      SPR.drawEnemy(ctx, it.o, worldTime);
     } else if (it.kind === 'boss') {
       const b = it.o;
       if (b.muscleForm) drawMuscleBoss(b.x, b.y, b);
@@ -2356,6 +2493,7 @@ function render() {
   }
 
   projectiles.forEach(p => {
+    if (!p.fromPlayer && SPR.drawProjectile(ctx, p, worldTime)) return;
     if (p.kind === 'wave') {
       px(p.x - 11, p.y - 11, 22, 22, '#020617');
       px(p.x - 9, p.y - 9, 18, 18, p.color);
@@ -2372,6 +2510,14 @@ function render() {
     } else {
       px(p.x - 6, p.y - 6, 12, 12, '#020617');
       px(p.x - 4, p.y - 4, 8, 8, p.color || (p.fromPlayer ? '#38bdf8' : '#f43f5e'));
+    }
+  });
+
+  const talkers = gameState === 'TITLE' ? titleParade : enemies;
+  talkers.forEach(e => {
+    if (e.sayT > 0 && e.say) {
+      const top = SPR.topY(e) * (SPR.SCALES[e.kind] || 1);
+      SPR.drawBubble(ctx, e.x, e.y - top - 10, e.say, e.color || '#38bdf8');
     }
   });
 
@@ -2533,7 +2679,49 @@ function openDex() {
         <span style="font-size:12px; font-weight:900; color:${ok ? '#34d399' : '#64748b'};">${ok ? '已击败 ✓' : '未解锁'}</span>
       </div>`;
   }).join('');
+  const mg = document.getElementById('mob-grid');
+  const order = ['bug', 'bot', 'pm', 'intern', 'pot', 'brute', 'printer'];
+  const firstFloor = { bug: 1, bot: 2, pm: 1, intern: 1, pot: 2, brute: 3, printer: 4 };
+  mg.innerHTML = order.map(k => {
+    const r = SPR.ROSTER[k];
+    return `
+      <div class="mob-card">
+        <canvas width="72" height="72" data-kind="${k}"></canvas>
+        <div>
+          <div class="mob-name">${r.name}<em>${firstFloor[k]}F 起出没</em></div>
+          <div class="mob-bio">${r.bio}</div>
+          <div class="mob-skill">▶ ${r.skill}</div>
+        </div>
+      </div>`;
+  }).join('');
   document.getElementById('modal-dex').classList.remove('hidden');
+  animateDexMobs();
+}
+
+let dexAnimId = 0;
+function animateDexMobs() {
+  cancelAnimationFrame(dexAnimId);
+  const cvs = Array.from(document.querySelectorAll('#mob-grid canvas'));
+  const t0 = performance.now();
+  const tick = (now) => {
+    if (document.getElementById('modal-dex').classList.contains('hidden')) return;
+    const t = (now - t0) / 1000;
+    cvs.forEach((c, i) => {
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, c.width, c.height);
+      const kind = c.dataset.kind;
+      SPR.drawEnemy(g, {
+        kind, x: 36, y: 66, facing: 1, tier: kind === 'bot' ? 3 : 2, uid: i * 5,
+        walkAnim: t * 8, moving: true, frontShield: kind === 'pot',
+        windup: (t % 3) > 2.4 ? ((t % 3) - 2.4) / 0.6 : 0,
+        slamT: kind === 'brute' && (t % 3) > 2.3 ? 3 - (t % 3) : 0,
+        scale: kind === 'brute' ? 0.7 : kind === 'printer' ? 1 : kind === 'bug' || kind === 'bot' ? 1.5 : 1.05
+      }, t);
+    });
+    dexAnimId = requestAnimationFrame(tick);
+  };
+  dexAnimId = requestAnimationFrame(tick);
 }
 
 function openEndModal(victory) {
@@ -2629,6 +2817,7 @@ function loop(ts) {
   lastTime = ts;
   if (gameState === 'TITLE') {
     worldTime += dt;
+    updateTitleParade(dt);
   } else if (gameState === 'BOSS_INTRO') {
     worldTime += dt;
     introTimer += dt;
