@@ -3,21 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DADA ARCADE · 达达游戏厅</title>
+<title>dada.you / game — 独立游戏卡带柜</title>
 <style>
   :root {
-    --bg-deep: #060a14;
-    --bg-panel: #0b1120;
-    --bg-card: #0f172a;
-    --border: rgba(56, 189, 248, 0.22);
-    --border-bright: rgba(56, 189, 248, 0.65);
-    --text-main: #f8fafc;
-    --text-muted: #94a3b8;
-    --accent: #38bdf8;
-    --accent-2: #22d3ee;
-    --gold: #fbbf24;
-    --pink: #f43f5e;
-    --green: #34d399;
+    --cream: #F3EFE6;
+    --cream-alt: #EAE4D7;
+    --ink: #141414;
+    --ink-soft: #3F3B34;
+    --cobalt: #1D4ED8;
+    --cobalt-bright: #2563EB;
+    --vermilion: #E11D48;
+    --gold: #FACC15;
+    --mint: #10B981;
+    --screen-bg: #0B1120;
+    --border-w: 3px;
   }
 
   * {
@@ -26,716 +25,816 @@
     padding: 0;
   }
 
+  ::selection {
+    background: var(--gold);
+    color: var(--ink);
+  }
+
   html, body {
     min-height: 100%;
-    background: var(--bg-deep);
-    color: var(--text-main);
-    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
 
-  /* 背景像素网格与霓虹氛围光 */
-  body {
-    background-image:
-      radial-gradient(circle at 18% 12%, rgba(14, 165, 233, 0.16) 0%, transparent 42%),
-      radial-gradient(circle at 84% 18%, rgba(34, 211, 238, 0.12) 0%, transparent 38%),
-      radial-gradient(circle at 50% 90%, rgba(244, 63, 94, 0.08) 0%, transparent 45%),
-      linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 32px 32px, 32px 32px;
-    background-position: 0 0, 0 0, 0 0, center top, center top;
-  }
-
-  /* 轻度 CRT 扫描线质感（不遮挡点击） */
-  .scanlines {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 50;
-    background: repeating-linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0) 0px,
-      rgba(255, 255, 255, 0) 3px,
-      rgba(0, 0, 0, 0.14) 4px
-    );
-    opacity: 0.45;
-  }
-
-  .container {
-    position: relative;
-    z-index: 1;
-    max-width: 1120px;
+  .page-shell {
+    max-width: 1180px;
     margin: 0 auto;
-    padding: 36px 20px 48px;
+    padding: 20px 22px 44px;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
   }
 
-  /* 顶部街机招牌 */
-  .hero {
-    position: relative;
-    padding: 28px 28px 26px;
-    border-radius: 16px;
-    background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(11, 17, 32, 0.96));
-    border: 2px solid var(--border);
-    box-shadow:
-      0 0 0 1px rgba(14, 165, 233, 0.1) inset,
-      0 20px 50px rgba(0, 0, 0, 0.65),
-      0 0 40px rgba(56, 189, 248, 0.08);
-    overflow: hidden;
-    margin-bottom: 30px;
-  }
-
-  .hero::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, #38bdf8, #22d3ee, #fbbf24, #f43f5e, #38bdf8);
-  }
-
-  .hero-top {
+  /* 顶部工具栏：干净硬朗的卡带展架标尺 */
+  .topbar {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: var(--border-w) solid var(--ink);
   }
 
-  .brand-pill {
+  .site-mark {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 5px 12px;
-    border-radius: 999px;
-    background: rgba(56, 189, 248, 0.12);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    color: #7dd3fc;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-  }
-
-  .pulse-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--green);
-    box-shadow: 0 0 8px var(--green);
-    animation: blink 1.8s infinite;
-  }
-
-  @keyframes blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.35; }
-  }
-
-  .arcade-stats {
-    display: flex;
     gap: 10px;
+    text-decoration: none;
+    color: var(--ink);
+    font-weight: 900;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+  }
+
+  .mark-block {
+    display: inline-grid;
+    grid-template-columns: repeat(2, 8px);
+    grid-template-rows: repeat(2, 8px);
+    gap: 2px;
+    padding: 4px;
+    background: var(--ink);
+  }
+
+  .mark-block span:nth-child(1) { background: var(--cobalt-bright); }
+  .mark-block span:nth-child(2) { background: var(--gold); }
+  .mark-block span:nth-child(3) { background: var(--vermilion); }
+  .mark-block span:nth-child(4) { background: var(--cream); }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     flex-wrap: wrap;
   }
 
-  .stat-chip {
+  .count-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     padding: 4px 10px;
-    border-radius: 8px;
-    background: rgba(2, 6, 23, 0.65);
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: var(--gold);
+    border: 2px solid var(--ink);
     font-size: 12px;
-    color: var(--text-muted);
-    font-weight: 700;
-  }
-
-  .stat-chip strong {
-    color: var(--gold);
+    font-weight: 900;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
-  .hero-title-row {
+  .status-led {
+    width: 8px;
+    height: 8px;
+    background: var(--vermilion);
+    border: 1.5px solid var(--ink);
+  }
+
+  .repo-link {
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border: 2px solid var(--ink);
+    background: var(--cream-alt);
+    transition: transform 0.1s ease, background 0.1s ease;
+  }
+
+  .repo-link:hover {
+    background: #FFFFFF;
+    transform: translate(-1px, -1px);
+  }
+
+  .repo-link:focus-visible,
+  .cta-play:focus-visible,
+  .screen-link:focus-visible,
+  .rail-btn:focus-visible {
+    outline: 3px solid var(--cobalt);
+    outline-offset: 3px;
+  }
+
+  /* 主展台：非对称双栏卡带主舞台 */
+  .stage {
+    margin-top: 28px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: stretch;
+    flex: 1;
+  }
+
+  /* 左侧：实体掌机/卡带实机画面框 */
+  .bezel {
+    background: #23211E;
+    border: var(--border-w) solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink);
+    padding: 16px 16px 14px;
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 16px;
-  }
-
-  .hero h1 {
-    font-size: clamp(28px, 4.6vw, 46px);
-    font-weight: 900;
-    letter-spacing: 2px;
-    line-height: 1.15;
-    background: linear-gradient(180deg, #ffffff 15%, #bae6fd 60%, #38bdf8 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 4px 0 #020617);
-  }
-
-  .hero-sub {
-    margin-top: 8px;
-    color: #cbd5e1;
-    font-size: 14px;
-    max-width: 640px;
-  }
-
-  .pixel-bars {
-    display: flex;
-    gap: 6px;
-    align-items: flex-end;
-  }
-
-  .pixel-bars span {
-    display: block;
-    width: 9px;
-    border-radius: 2px;
-    transform: skewX(-14deg);
-  }
-
-  /* 区块标题 */
-  .section-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 16px;
+    flex-direction: column;
     gap: 12px;
   }
 
-  .section-title {
+  .bezel-top {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 16px;
-    font-weight: 900;
-    letter-spacing: 1px;
-    color: #e2e8f0;
-  }
-
-  .section-title::before {
-    content: "";
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    background: var(--accent);
-    box-shadow: 0 0 10px var(--accent);
-    border-radius: 2px;
-  }
-
-  .section-hint {
-    font-size: 12px;
-    color: var(--text-muted);
+    justify-content: space-between;
+    color: #D6D0C4;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
   }
 
-  /* 游戏卡片网格 */
-  .games-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-    gap: 22px;
-    flex: 1;
-    align-content: start;
+  .bezel-leds {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
 
-  .game-card {
+  .led-power {
+    width: 9px;
+    height: 9px;
+    background: #22C55E;
+    border: 1.5px solid #000000;
+  }
+
+  .screen-link {
+    display: block;
     position: relative;
-    display: flex;
-    flex-direction: column;
-    border-radius: 14px;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(11, 17, 32, 0.98) 100%);
-    border: 2px solid var(--border);
+    border: var(--border-w) solid var(--ink);
+    background: var(--screen-bg);
+    aspect-ratio: 16 / 10;
     overflow: hidden;
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
-    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    text-decoration: none;
   }
 
-  .game-card.is-live:hover {
-    transform: translateY(-4px);
-    border-color: var(--border-bright);
-    box-shadow:
-      0 20px 42px rgba(0, 0, 0, 0.65),
-      0 0 28px rgba(56, 189, 248, 0.2);
-  }
-
-  .game-card.is-soon {
-    border-style: dashed;
-    border-color: rgba(148, 163, 184, 0.24);
-    background: rgba(11, 17, 32, 0.68);
-    opacity: 0.84;
-  }
-
-  .card-cover {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    background: #070d1a;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
-    overflow: hidden;
-  }
-
-  .card-cover svg {
+  #preview-canvas {
     display: block;
     width: 100%;
     height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
   }
 
-  .slot-badge {
+  .screen-overlay-tag {
     position: absolute;
-    top: 12px;
-    left: 12px;
-    padding: 3px 9px;
-    border-radius: 6px;
-    background: rgba(2, 6, 23, 0.85);
-    border: 1px solid rgba(56, 189, 248, 0.45);
-    color: #bae6fd;
-    font-size: 11px;
+    right: 10px;
+    bottom: 10px;
+    padding: 5px 10px;
+    background: var(--gold);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    font-size: 12px;
     font-weight: 900;
+    opacity: 0.96;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+
+  .screen-link:hover .screen-overlay-tag {
+    background: #FFFFFF;
+    transform: translate(-2px, -2px);
+  }
+
+  .bezel-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 4px 0;
+  }
+
+  .bezel-speaker {
+    display: flex;
+    gap: 5px;
+  }
+
+  .bezel-speaker span {
+    width: 5px;
+    height: 16px;
+    background: #0E0D0C;
+    border-bottom: 1px solid #3E3A35;
+  }
+
+  .bezel-cart-label {
+    color: var(--gold);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    letter-spacing: 1px;
+    font-size: 12px;
+    font-weight: 800;
   }
 
-  .status-badge {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    padding: 3px 9px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 900;
-    letter-spacing: 0.5px;
-  }
-
-  .status-live {
-    background: rgba(16, 185, 129, 0.18);
-    border: 1px solid rgba(52, 211, 153, 0.55);
-    color: #6ee7b7;
-  }
-
-  .status-soon {
-    background: rgba(148, 163, 184, 0.14);
-    border: 1px solid rgba(148, 163, 184, 0.35);
-    color: #cbd5e1;
-  }
-
-  .card-body {
-    padding: 18px 18px 18px;
+  /* 右侧：卡带信息、实绩与主按钮 */
+  .info-panel {
+    background: #FFFFFF;
+    border: var(--border-w) solid var(--ink);
+    box-shadow: 6px 6px 0 var(--ink);
+    padding: 24px 24px 22px;
     display: flex;
     flex-direction: column;
-    flex: 1;
-    gap: 11px;
-  }
-
-  .card-head {
-    display: flex;
-    align-items: baseline;
     justify-content: space-between;
-    gap: 8px;
+    gap: 18px;
   }
 
-  .card-title {
-    font-size: 20px;
+  .title-block h1 {
+    font-size: clamp(34px, 4.2vw, 52px);
     font-weight: 900;
-    color: #ffffff;
-    letter-spacing: 0.5px;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    color: var(--ink);
   }
 
-  .card-subtitle {
+  .title-en {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 8px;
+    background: var(--cobalt);
+    color: #FFFFFF;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+  }
+
+  .pitch {
+    margin-top: 14px;
+    font-size: 15px;
+    color: var(--ink-soft);
+    font-weight: 600;
+    line-height: 1.6;
+    max-width: 44ch;
+  }
+
+  /* 4 项紧凑参数表 */
+  .spec-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    border-top: 2px solid var(--ink);
+    border-left: 2px solid var(--ink);
+  }
+
+  .spec-cell {
+    padding: 9px 11px;
+    border-right: 2px solid var(--ink);
+    border-bottom: 2px solid var(--ink);
+    background: var(--cream);
+  }
+
+  .spec-label {
+    display: block;
     font-size: 11px;
     font-weight: 800;
-    color: var(--accent);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    letter-spacing: 0.8px;
+    color: var(--ink-soft);
   }
 
-  .card-desc {
-    font-size: 13.5px;
-    color: #cbd5e1;
-    line-height: 1.6;
-  }
-
-  .tag-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .tag {
-    padding: 3px 8px;
-    border-radius: 6px;
-    background: rgba(30, 41, 59, 0.85);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    color: #bae6fd;
-    font-size: 11.5px;
-    font-weight: 700;
-  }
-
-  .record-box {
-    padding: 8px 11px;
-    border-radius: 8px;
-    background: rgba(2, 6, 23, 0.62);
-    border: 1px solid rgba(251, 191, 36, 0.25);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 12px;
-  }
-
-  .record-label {
-    color: #94a3b8;
-    font-weight: 700;
-  }
-
-  .record-val {
-    color: var(--gold);
-    font-weight: 900;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-
-  .card-foot {
-    margin-top: auto;
-    padding-top: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .controls-hint {
-    font-size: 12px;
-    color: var(--text-muted);
-    font-weight: 600;
-  }
-
-  .btn-play {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 10px 20px;
-    border-radius: 9px;
-    border: 2px solid #7dd3fc;
-    background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
-    color: #ffffff;
-    text-decoration: none;
+  .spec-val {
+    display: block;
+    margin-top: 2px;
     font-size: 14px;
     font-weight: 900;
-    letter-spacing: 1px;
-    box-shadow: 0 4px 0 #075985, 0 8px 20px rgba(14, 165, 233, 0.35);
-    transition: transform 0.1s ease, filter 0.1s ease;
-    white-space: nowrap;
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
   }
 
-  .btn-play:hover {
-    filter: brightness(1.12);
-    transform: translateY(-2px);
-  }
-
-  .btn-play:active {
-    transform: translateY(2px);
-    box-shadow: 0 2px 0 #075985;
-  }
-
-  .btn-disabled {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 9px 16px;
-    border-radius: 9px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    background: rgba(30, 41, 59, 0.55);
-    color: #64748b;
-    font-size: 13px;
-    font-weight: 800;
-    cursor: not-allowed;
-    white-space: nowrap;
-  }
-
-  /* 底部信息 */
-  .footer {
-    margin-top: 38px;
-    padding-top: 18px;
-    border-top: 1px solid rgba(148, 163, 184, 0.16);
+  /* 本地通关战绩条 */
+  .record-strip {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    font-size: 12.5px;
-    color: var(--text-muted);
+    padding: 10px 12px;
+    background: #FFF9DB;
+    border: 2px solid var(--ink);
+    font-size: 13px;
   }
 
-  .footer a {
-    color: #7dd3fc;
+  .record-strip strong {
+    font-weight: 900;
+    color: var(--ink);
+  }
+
+  .record-score {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: var(--vermilion);
+  }
+
+  /* 主按钮与按键说明 */
+  .action-area {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .cta-play {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 15px 20px;
+    background: var(--vermilion);
+    color: #FFFFFF;
+    border: var(--border-w) solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
     text-decoration: none;
+    font-size: 19px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.1s ease;
+  }
+
+  .cta-play:hover {
+    background: #BE123C;
+    transform: translate(-2px, -2px);
+    box-shadow: 7px 7px 0 var(--ink);
+  }
+
+  .cta-play:active {
+    transform: translate(3px, 3px);
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+
+  .cta-key {
+    padding: 3px 8px;
+    background: var(--gold);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 900;
+  }
+
+  .controls-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    font-size: 12px;
+    color: var(--ink-soft);
     font-weight: 700;
   }
 
-  .footer a:hover {
-    text-decoration: underline;
+  .controls-legend kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    margin-right: 3px;
+    background: var(--cream-alt);
+    border: 1.5px solid var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--ink);
   }
 
-  @media (max-width: 640px) {
-    .container {
-      padding: 20px 14px 36px;
+  /* 多游戏卡带切换栏（仅在 GAMES.length > 1 时渲染） */
+  .cart-rail {
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 2px solid var(--ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .cart-rail.hidden {
+    display: none;
+  }
+
+  .rail-btn {
+    padding: 9px 14px;
+    border: 2px solid var(--ink);
+    background: var(--cream-alt);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  .rail-btn.active {
+    background: var(--gold);
+  }
+
+  .footer {
+    margin-top: 28px;
+    padding-top: 14px;
+    border-top: 2px solid rgba(20, 20, 20, 0.22);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-soft);
+  }
+
+  @media (max-width: 900px) {
+    .stage {
+      grid-template-columns: 1fr;
+      gap: 20px;
     }
-    .hero {
-      padding: 20px 18px;
-      margin-bottom: 22px;
+  }
+
+  @media (max-width: 520px) {
+    .page-shell {
+      padding: 14px 14px 30px;
     }
-    .games-grid {
+    .info-panel {
+      padding: 18px 16px;
+    }
+    .spec-grid {
       grid-template-columns: 1fr;
     }
   }
 </style>
 </head>
 <body>
-<div class="scanlines" aria-hidden="true"></div>
-
-<main class="container">
-  <header class="hero">
-    <div class="hero-top">
-      <div class="brand-pill">
-        <span class="pulse-dot"></span>
-        <span>GAME.DADA.YOU · ONLINE</span>
-      </div>
-      <div class="arcade-stats" id="arcade-stats">
-        <span class="stat-chip">已上线 <strong id="live-count">1</strong> 款</span>
-        <span class="stat-chip">筹备中 <strong id="soon-count">2</strong> 款</span>
-      </div>
-    </div>
-
-    <div class="hero-title-row">
-      <div>
-        <h1>DADA ARCADE · 达达游戏厅</h1>
-        <p class="hero-sub">独立网页游戏与创意互动作品合集，打开浏览器即刻开玩。</p>
-      </div>
-      <div class="pixel-bars" aria-hidden="true">
-        <span style="height:22px;background:#38bdf8;"></span>
-        <span style="height:32px;background:#22d3ee;"></span>
-        <span style="height:26px;background:#fbbf24;"></span>
-        <span style="height:36px;background:#f43f5e;"></span>
-      </div>
+<div class="page-shell">
+  <header class="topbar">
+    <a class="site-mark" href="./">
+      <span class="mark-block" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      <span>dada.you / game</span>
+    </a>
+    <div class="topbar-right">
+      <span class="count-tag"><span class="status-led"></span><span id="cart-count">1 CARTRIDGE</span></span>
+      <a class="repo-link" href="https://github.com/YangLee96/Game" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
     </div>
   </header>
 
-  <div class="section-bar">
-    <h2 class="section-title">街机机台列表</h2>
-    <span class="section-hint">SELECT CARTRIDGE TO START</span>
-  </div>
+  <main class="stage">
+    <section class="bezel" aria-label="游戏实机动态画面">
+      <div class="bezel-top">
+        <span class="bezel-leds"><span class="led-power"></span><span>LIVE ATTRACT MODE</span></span>
+        <span id="bezel-res">1280×720 PIXEL ENGINE</span>
+      </div>
+      <a class="screen-link" id="screen-link" href="./byte-fighter/" aria-label="点击直接启动热血字节">
+        <canvas id="preview-canvas" width="640" height="400"></canvas>
+        <span class="screen-overlay-tag">点击画面直接开战</span>
+      </a>
+      <div class="bezel-bottom">
+        <div class="bezel-speaker" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <span class="bezel-cart-label" id="bezel-slug">CART-01 // /byte-fighter/</span>
+      </div>
+    </section>
 
-  <section class="games-grid" id="games-grid" aria-label="游戏列表"></section>
+    <section class="info-panel" aria-label="当前选中游戏信息">
+      <div class="title-block">
+        <h1 id="game-title">热血字节</h1>
+        <span class="title-en" id="game-en">HOT-BLOODED BYTE</span>
+        <p class="pitch" id="game-desc">2.5D 像素风办公室动作肉鸽。拾取趁手的办公武器与飞书神技，杀穿 10 层大楼与双形态终极 Boss 正面对决。</p>
+      </div>
+
+      <div class="spec-grid" id="spec-grid"></div>
+
+      <div class="record-strip" id="record-strip">
+        <span id="record-label">本机通关榜首</span>
+        <span class="record-score" id="record-val">李阳 · 128,600 (O)</span>
+      </div>
+
+      <div class="action-area">
+        <a class="cta-play" id="cta-play" href="./byte-fighter/">
+          <span>插入卡带 · 开始游玩</span>
+          <span class="cta-key">ENTER</span>
+        </a>
+        <div class="controls-legend" id="controls-legend">
+          <span><kbd>WASD</kbd>移动</span>
+          <span><kbd>左键</kbd>攻击</span>
+          <span><kbd>右键/Q</kbd>大招冲刺</span>
+          <span><kbd>Space</kbd>闪避</span>
+          <span><kbd>E</kbd>拾取武器</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="cart-rail hidden" id="cart-rail" aria-label="切换游戏卡带"></nav>
 
   <footer class="footer">
-    <span>© 2026 DADA ARCADE · <code>game.dada.you</code></span>
-    <span>
-      源码托管于
-      <a href="https://github.com/YangLee96/Game" target="_blank" rel="noopener noreferrer">GitHub · YangLee96/Game</a>
-    </span>
+    <span>dada.you 独立游戏实验空间 · 纯前端零构建直出</span>
+    <span id="footer-hint">支持桌面键鼠与移动端触控</span>
   </footer>
-</main>
+</div>
 
 <script>
+(() => {
+  'use strict';
+
   /**
-   * 扩展新游戏说明：
-   * 1. 在仓库根目录新建目录，例如 `my-new-game/index.html`；
-   * 2. 在下方 GAMES 数组中追加一条对象（path 填 './my-new-game/'，status 填 'live'）；
-   * 3. 执行 git push 推送到 main 分支即可自动上线。
+   * 上架新游戏步骤：
+   * 1. 在仓库根目录创建新游戏文件夹与入口，例如 `puzzle-lab/index.html`；
+   * 2. 在下方 GAMES 数组中追加一个配置对象，多款游戏时页面底部会自动显示卡带切换栏；
+   * 3. git push 到 main 分支即可在 game.dada.you 自动发布。
    */
   const GAMES = [
     {
       id: 'byte-fighter',
-      slot: 'NO.01',
       title: '热血字节',
-      subtitle: 'HOT-BLOODED BYTE',
-      status: 'live',
+      en: 'HOT-BLOODED BYTE',
       path: './byte-fighter/',
-      description: '2.5D 像素风办公室动作肉鸽闯关！一路拾取办公武器、叠加职场肉鸽技能，冲破 10 层大楼与双形态终极 Boss 对决。',
-      tags: ['2.5D 像素动作', '肉鸽闯关', '10层 Boss'],
-      controls: '键鼠 / 移动端触控',
+      slugLabel: 'CART-01 // /byte-fighter/',
+      desc: '2.5D 像素风办公室动作肉鸽。拾取趁手的办公武器与飞书神技，杀穿 10 层大楼与双形态终极 Boss 正面对决。',
+      specs: [
+        { label: '关卡规模', val: '10F + 双形态 Boss' },
+        { label: '武装系统', val: '7 种办公武器' },
+        { label: '难度模式', val: '标准加班 / 卷王地狱' },
+        { label: '操作支持', val: '键鼠 + 触控摇杆' }
+      ],
       leaderboardKey: 'hbb_cleared_leaderboard_v3',
-      coverSvg: `
-        <svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
-          <defs>
-            <linearGradient id="sky-bg" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#0b1736"/>
-              <stop offset="65%" stop-color="#132b57"/>
-              <stop offset="100%" stop-color="#1e293b"/>
-            </linearGradient>
-          </defs>
-          <rect width="640" height="360" fill="url(#sky-bg)"/>
-          <!-- 远景大楼剪影 -->
-          <rect x="28" y="96" width="66" height="184" fill="#0f2144"/>
-          <rect x="108" y="64" width="84" height="216" fill="#0d1d3c"/>
-          <rect x="208" y="114" width="58" height="166" fill="#0f2144"/>
-          <rect x="404" y="84" width="76" height="196" fill="#0d1d3c"/>
-          <rect x="496" y="54" width="112" height="226" fill="#0f2144"/>
-          <!-- 大楼灯光窗户 -->
-          <rect x="124" y="82" width="10" height="10" fill="#38bdf8" opacity="0.7"/>
-          <rect x="148" y="82" width="10" height="10" fill="#fbbf24" opacity="0.65"/>
-          <rect x="124" y="108" width="10" height="10" fill="#38bdf8" opacity="0.45"/>
-          <rect x="516" y="76" width="12" height="12" fill="#22d3ee" opacity="0.7"/>
-          <rect x="544" y="76" width="12" height="12" fill="#38bdf8" opacity="0.5"/>
-          <rect x="572" y="102" width="12" height="12" fill="#fbbf24" opacity="0.7"/>
-          <!-- 地板 -->
-          <rect x="0" y="258" width="640" height="102" fill="#0f172a"/>
-          <rect x="0" y="258" width="640" height="4" fill="#38bdf8" opacity="0.6"/>
-          <!-- 字节四色斜条装饰 -->
-          <polygon points="36,240 52,240 62,196 46,196" fill="#38bdf8"/>
-          <polygon points="58,240 74,240 84,180 68,180" fill="#22d3ee"/>
-          <polygon points="80,240 96,240 106,190 90,190" fill="#fbbf24"/>
-          <polygon points="102,240 118,240 128,172 112,172" fill="#f43f5e"/>
-          <!-- 像素主角 -->
-          <rect x="218" y="180" width="32" height="12" fill="#1e293b"/>
-          <rect x="220" y="192" width="28" height="22" fill="#fed7aa"/>
-          <rect x="236" y="199" width="5" height="5" fill="#0f172a"/>
-          <rect x="216" y="214" width="36" height="32" fill="#0ea5e9"/>
-          <rect x="220" y="246" width="11" height="18" fill="#1e293b"/>
-          <rect x="237" y="246" width="11" height="18" fill="#1e293b"/>
-          <!-- 黄金期权大剑与斩击光效 -->
-          <rect x="252" y="212" width="56" height="8" fill="#fbbf24"/>
-          <rect x="308" y="208" width="14" height="16" fill="#fef08a"/>
-          <path d="M294 156 Q364 196 312 264" fill="none" stroke="#38bdf8" stroke-width="8" opacity="0.85"/>
-          <!-- Boss 剪影 -->
-          <rect x="444" y="156" width="44" height="16" fill="#334155"/>
-          <rect x="448" y="172" width="36" height="26" fill="#fecaca"/>
-          <rect x="454" y="182" width="6" height="5" fill="#f43f5e"/>
-          <rect x="468" y="182" width="6" height="5" fill="#f43f5e"/>
-          <rect x="434" y="198" width="64" height="44" fill="#be123c"/>
-          <rect x="446" y="242" width="14" height="22" fill="#1e293b"/>
-          <rect x="472" y="242" width="14" height="22" fill="#1e293b"/>
-          <!-- 红心与绩效角标 -->
-          <text x="24" y="328" fill="#f43f5e" font-family="monospace" font-size="22" font-weight="900">♥♥♥</text>
-          <text x="530" y="328" fill="#fbbf24" font-family="monospace" font-size="20" font-weight="900">10F · O</text>
-        </svg>
-      `
-    },
-    {
-      id: 'creative-slot-2',
-      slot: 'NO.02',
-      title: '创意新作筹备中',
-      subtitle: 'COMING SOON',
-      status: 'soon',
-      path: '',
-      description: '下一款独立网页游戏或交互实验作品预留机台，开发完成后将直接在此上线。',
-      tags: ['敬请期待', '机台预留'],
-      controls: '开发中',
-      coverSvg: `
-        <svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
-          <rect width="640" height="360" fill="#090f1e"/>
-          <rect x="200" y="106" width="240" height="148" rx="8" fill="#0f172a" stroke="#334155" stroke-width="4" stroke-dasharray="10 8"/>
-          <text x="320" y="176" text-anchor="middle" fill="#475569" font-family="monospace" font-size="34" font-weight="900">INSERT COIN</text>
-          <text x="320" y="212" text-anchor="middle" fill="#38bdf8" opacity="0.6" font-family="monospace" font-size="16" font-weight="700">SLOT 02 · READY FOR NEXT GAME</text>
-        </svg>
-      `
-    },
-    {
-      id: 'creative-slot-3',
-      slot: 'NO.03',
-      title: '实验玩法预留位',
-      subtitle: 'COMING SOON',
-      status: 'soon',
-      path: '',
-      description: '用于存放后续的创意互动 Demo、音游或小游戏实验项目。',
-      tags: ['创意实验', '机台预留'],
-      controls: '待解锁',
-      coverSvg: `
-        <svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
-          <rect width="640" height="360" fill="#090f1e"/>
-          <rect x="200" y="106" width="240" height="148" rx="8" fill="#0f172a" stroke="#334155" stroke-width="4" stroke-dasharray="10 8"/>
-          <text x="320" y="176" text-anchor="middle" fill="#475569" font-family="monospace" font-size="34" font-weight="900">LOCKED</text>
-          <text x="320" y="212" text-anchor="middle" fill="#22d3ee" opacity="0.55" font-family="monospace" font-size="16" font-weight="700">SLOT 03 · NEW PROJECT</text>
-        </svg>
-      `
+      fallbackRecord: { name: '李阳', score: 128600, grade: 'O' }
     }
   ];
 
-  function getLocalTopRecord(storageKey) {
-    if (!storageKey) return null;
+  let activeIndex = 0;
+
+  function readBestRecord(game) {
     try {
-      const raw = localStorage.getItem(storageKey);
-      if (!raw) return null;
-      const list = JSON.parse(raw);
-      if (!Array.isArray(list) || list.length === 0) return null;
-      const sorted = list.slice().sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
-      const best = sorted[0];
-      if (!best || typeof best.score === 'undefined') return null;
-      return {
-        name: String(best.name || '玩家'),
-        score: Number(best.score) || 0,
-        grade: best.grade ? String(best.grade) : ''
-      };
-    } catch (_err) {
-      return null;
+      const raw = localStorage.getItem(game.leaderboardKey);
+      if (raw) {
+        const list = JSON.parse(raw);
+        if (Array.isArray(list) && list.length > 0) {
+          const cleared = list.filter(item => item && item.cleared === true);
+          if (cleared.length > 0) {
+            cleared.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+            return cleared[0];
+          }
+        }
+      }
+    } catch (_err) {}
+    return game.fallbackRecord || null;
+  }
+
+  function renderSelectedGame(idx) {
+    activeIndex = idx;
+    const g = GAMES[idx];
+    document.getElementById('game-title').textContent = g.title;
+    document.getElementById('game-en').textContent = g.en;
+    document.getElementById('game-desc').textContent = g.desc;
+    document.getElementById('bezel-slug').textContent = g.slugLabel;
+    document.getElementById('screen-link').href = g.path;
+    document.getElementById('cta-play').href = g.path;
+
+    const specGrid = document.getElementById('spec-grid');
+    specGrid.innerHTML = g.specs.map(s => `
+      <div class="spec-cell">
+        <span class="spec-label">${s.label}</span>
+        <span class="spec-val">${s.val}</span>
+      </div>
+    `).join('');
+
+    const best = readBestRecord(g);
+    const strip = document.getElementById('record-strip');
+    if (best) {
+      strip.style.display = 'flex';
+      document.getElementById('record-val').textContent =
+        `${best.name || '匿名'} · ${Number(best.score || 0).toLocaleString()} (${best.grade || 'O'})`;
+    } else {
+      strip.style.display = 'none';
+    }
+
+    document.getElementById('cart-count').textContent =
+      `${GAMES.length} ${GAMES.length === 1 ? 'CARTRIDGE' : 'CARTRIDGES'}`;
+
+    const rail = document.getElementById('cart-rail');
+    if (GAMES.length > 1) {
+      rail.classList.remove('hidden');
+      rail.innerHTML = GAMES.map((item, i) => `
+        <button type="button" class="rail-btn ${i === idx ? 'active' : ''}" data-idx="${i}">
+          ${item.title}
+        </button>
+      `).join('');
+      rail.querySelectorAll('.rail-btn').forEach(btn => {
+        btn.onclick = () => renderSelectedGame(Number(btn.dataset.idx));
+      });
+    } else {
+      rail.classList.add('hidden');
     }
   }
 
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Enter' && document.activeElement === document.body) {
+      window.location.href = GAMES[activeIndex].path;
+    }
+  });
+
+  // ==================== 实时像素实机画面预览引擎 ====================
+  const canvas = document.getElementById('preview-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const PW = canvas.width, PH = canvas.height;
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let simTime = 1.2;
+  let lastTs = 0;
+
+  function px(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
-  function renderGames() {
-    const grid = document.getElementById('games-grid');
-    const liveCountEl = document.getElementById('live-count');
-    const soonCountEl = document.getElementById('soon-count');
-
-    let liveCount = 0;
-    let soonCount = 0;
-
-    grid.innerHTML = GAMES.map((game) => {
-      const isLive = game.status === 'live';
-      if (isLive) liveCount += 1;
-      else soonCount += 1;
-
-      const best = isLive ? getLocalTopRecord(game.leaderboardKey) : null;
-      const recordHtml = best
-        ? `<div class="record-box">
-             <span class="record-label">本机最高通关记录</span>
-             <span class="record-val">${escapeHtml(best.name)} · ${best.score.toLocaleString()}${best.grade ? ' (' + escapeHtml(best.grade) + ')' : ''}</span>
-           </div>`
-        : '';
-
-      const actionHtml = isLive
-        ? `<a class="btn-play" href="${escapeHtml(game.path)}">立即开玩 ▶</a>`
-        : `<span class="btn-disabled">即将上线</span>`;
-
-      return `
-        <article class="game-card ${isLive ? 'is-live' : 'is-soon'}">
-          <div class="card-cover">
-            ${game.coverSvg}
-            <span class="slot-badge">${escapeHtml(game.slot)}</span>
-            <span class="status-badge ${isLive ? 'status-live' : 'status-soon'}">${isLive ? '可游玩' : '筹备中'}</span>
-          </div>
-          <div class="card-body">
-            <div class="card-head">
-              <h3 class="card-title">${escapeHtml(game.title)}</h3>
-              <span class="card-subtitle">${escapeHtml(game.subtitle)}</span>
-            </div>
-            <p class="card-desc">${escapeHtml(game.description)}</p>
-            <div class="tag-list">
-              ${game.tags.map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}
-            </div>
-            ${recordHtml}
-            <div class="card-foot">
-              <span class="controls-hint">${escapeHtml(game.controls)}</span>
-              ${actionHtml}
-            </div>
-          </div>
-        </article>
-      `;
-    }).join('');
-
-    liveCountEl.textContent = String(liveCount);
-    soonCountEl.textContent = String(soonCount);
+  function drawPixelHero(x, y, facing, walkPhase, swinging) {
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(facing * 1.6, 1.6);
+    const leg = Math.round(Math.sin(walkPhase) * 3);
+    ctx.fillStyle = 'rgba(15,23,42,0.35)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+    px(-7, -10 + leg, 5, 10, '#0f172a');
+    px(2, -10 - leg, 5, 10, '#0f172a');
+    px(-10, -30, 20, 21, '#0f172a');
+    px(-8, -28, 16, 17, '#0284c7');
+    px(-3, -28, 6, 15, '#f8fafc');
+    px(1, -22, 4, 6, '#38bdf8');
+    px(-9, -46, 18, 17, '#0f172a');
+    px(-7, -44, 14, 13, '#fde68a');
+    px(-9, -48, 18, 6, '#1e293b');
+    px(2, -39, 3, 3, '#0f172a');
+    // 黄金期权大剑
+    const off = swinging ? 6 : 0;
+    px(7 + off, -25, 19, 6, '#0f172a');
+    px(9 + off, -24, 15, 4, '#facc15');
+    ctx.restore();
   }
 
-  renderGames();
+  function drawPixelEnemy(x, y, suit, walkPhase, hitFlash, scale = 1.45, hasShield = false) {
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(-scale, scale);
+    const leg = Math.round(Math.sin(walkPhase) * 3);
+    ctx.fillStyle = 'rgba(15,23,42,0.3)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+    px(-7, -10 + leg, 5, 10, '#0f172a');
+    px(2, -10 - leg, 5, 10, '#0f172a');
+    px(-10, -30, 20, 21, '#0f172a');
+    px(-8, -28, 16, 17, hitFlash ? '#ffffff' : suit);
+    px(-9, -46, 18, 17, '#0f172a');
+    px(-7, -44, 14, 13, hitFlash ? '#ffffff' : '#fde68a');
+    px(-9, -48, 18, 6, '#1e293b');
+    px(2, -39, 3, 3, '#0f172a');
+    if (hasShield) px(11, -30, 4, 20, '#22d3ee');
+    ctx.restore();
+  }
+
+  function renderPreview(t) {
+    // 1. 天空与远景天际线
+    const sky = ctx.createLinearGradient(0, 0, 0, 128);
+    sky.addColorStop(0, '#38bdf8');
+    sky.addColorStop(1, '#e0f2fe');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, PW, 128);
+
+    const cloudX = (t * 22) % (PW + 160) - 80;
+    px(cloudX, 24, 72, 14, 'rgba(255,255,255,0.65)');
+    px(cloudX + 16, 14, 38, 10, 'rgba(255,255,255,0.65)');
+    px((cloudX + 340) % (PW + 160) - 80, 40, 62, 12, 'rgba(255,255,255,0.5)');
+
+    for (let i = 0; i < 12; i++) {
+      const bh = 34 + ((i * 29) % 52);
+      px(i * 58, 128 - bh, 48, bh, 'rgba(51,65,85,0.28)');
+    }
+
+    // 2. 1F 办公大厅背景墙与地板
+    px(0, 114, PW, 46, '#e2e8f0');
+    px(0, 112, PW, 4, '#334155');
+    ['#3b82f6', '#06b6d4', '#14b8a6', '#34d399'].forEach((c, i) => {
+      px(48 + i * 10, 124, 7, 22, c);
+    });
+    // 电梯门
+    px(PW / 2 - 36, 94, 72, 66, '#334155');
+    px(PW / 2 - 30, 100, 60, 56, '#64748b');
+    px(PW / 2 - 1, 100, 2, 56, '#1e293b');
+
+    px(0, 160, PW, PH - 160, '#f1f5f9');
+    ctx.fillStyle = '#cbd5e1';
+    for (let x = 0; x < PW; x += 48) ctx.fillRect(x, 160, 1, PH - 160);
+    for (let y = 160; y < PH; y += 48) ctx.fillRect(0, y, PW, 1);
+
+    // 办公桌障碍物
+    px(96, 210, 106, 36, '#334155');
+    px(100, 214, 98, 24, '#e2e8f0');
+    px(114, 204, 18, 12, '#0f172a');
+    px(116, 206, 14, 8, '#38bdf8');
+
+    // 3. 动态角色演示（挥砍、剑气、暴击飘字、敌人受击）
+    const cycle = t % 2.4;
+    const swinging = cycle > 0.7 && cycle < 1.05;
+    const hitFlash = cycle > 0.8 && cycle < 0.96;
+    const heroX = 215 + Math.sin(t * 2.1) * 28;
+    const heroY = 305 + Math.cos(t * 1.7) * 14;
+
+    // 旋转工牌
+    for (let i = 0; i < 2; i++) {
+      const a = t * 4.5 + i * Math.PI;
+      px(heroX + Math.cos(a) * 52 - 5, heroY - 26 + Math.sin(a) * 32 - 6, 10, 12, '#38bdf8');
+    }
+
+    drawPixelHero(heroX, heroY, 1, t * 9, swinging);
+
+    // 斩击弧光
+    if (swinging) {
+      ctx.save();
+      ctx.translate(heroX + 18, heroY - 28);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, 54, -0.95, 0.85);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 剑气波
+    if (cycle >= 0.82 && cycle < 1.55) {
+      const waveX = heroX + 64 + (cycle - 0.82) * 330;
+      px(waveX - 8, heroY - 38, 16, 24, '#0f172a');
+      px(waveX - 5, heroY - 35, 10, 18, '#facc15');
+    }
+
+    // 敌人与 Boss
+    const enemyX = 415 + Math.sin(t * 1.8) * 14;
+    const enemyY = 295;
+    drawPixelEnemy(enemyX, enemyY, '#a855f7', t * 7, hitFlash, 1.45, false);
+    drawPixelEnemy(518, 255, '#ef4444', t * 5, false, 1.75, true);
+
+    // 敌人头顶血条与暴击飘字
+    px(enemyX - 20, enemyY - 78, 40, 6, '#0f172a');
+    px(enemyX - 18, enemyY - 77, hitFlash ? 18 : 28, 4, '#ef4444');
+
+    if (cycle > 0.82 && cycle < 1.45) {
+      const lift = (cycle - 0.82) * 34;
+      ctx.font = '900 18px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText('184!', enemyX + 2, enemyY - 90 - lift);
+      ctx.fillStyle = '#facc15';
+      ctx.fillText('184!', enemyX, enemyY - 92 - lift);
+    }
+
+    // 高对比战术准星演示
+    const aimX = enemyX + Math.cos(t * 1.4) * 26;
+    const aimY = enemyY - 34 + Math.sin(t * 1.9) * 14;
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(aimX, aimY, 13, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = hitFlash ? '#fb7185' : '#fde047';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(aimX, aimY, 13, 0, Math.PI * 2);
+    ctx.stroke();
+    px(aimX - 2, aimY - 2, 4, 4, '#fde047');
+
+    // 4. 紧凑游戏内预览 HUD
+    px(12, 12, 132, 34, '#0f172a');
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(12, 12, 132, 34);
+    ctx.fillStyle = '#fb7185';
+    ctx.font = '900 16px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('♥ ♥ ♥', 22, 34);
+    ctx.fillStyle = '#facc15';
+    ctx.font = '900 12px monospace';
+    ctx.fillText('1F / 10F', 84, 33);
+  }
+
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+    lastTs = ts;
+    simTime += dt;
+    renderPreview(simTime);
+    if (!reduceMotion) requestAnimationFrame(frame);
+  }
+
+  renderSelectedGame(0);
+  if (reduceMotion) {
+    renderPreview(0.9);
+  } else {
+    requestAnimationFrame(frame);
+  }
+})();
 </script>
 </body>
 </html>
