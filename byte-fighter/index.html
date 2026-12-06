@@ -453,7 +453,7 @@
     <div class="lb-panel">
       <div class="lb-head">
         <span class="lb-title">🏆 字节通关排行榜</span>
-        <span style="font-size:11px; color:#67e8f9; font-weight:800;" title="排行榜记录保存在当前浏览器">本机 · 仅限 10F 通关</span>
+        <span id="lb-scope" style="font-size:11px; color:#67e8f9; font-weight:800;" title="排行榜记录保存在当前浏览器">本机 · 仅限 10F 通关</span>
       </div>
       <div class="lb-list" id="lb-list"></div>
       <div class="lb-foot">
@@ -879,6 +879,48 @@ function getLeaderboard() {
 }
 
 const ANON_NAME = '匿名打工人';
+// 全网排行榜（Cloudflare Workers + D1，源码见 leaderboard-api/）；本地开发时连 wrangler dev
+const LB_API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://api.dada.you';
+let onlineLB = null, onlineTotal = 0, savingRecord = false;
+
+async function lbFetch(path, opts = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const res = await fetch(LB_API + path, { ...opts, signal: ctl.signal });
+    const data = await res.json().catch(() => ({ ok: false, error: '服务器返回异常' }));
+    return { status: res.status, data };
+  } finally { clearTimeout(timer); }
+}
+
+async function fetchOnlineLB() {
+  try {
+    const { data } = await lbFetch('/scores?game=byte-fighter&limit=20');
+    if (data && data.ok) {
+      onlineTotal = data.total;
+      onlineLB = data.rows.map(r => ({ ...r, id: 'o' + r.id, floor: 10, cleared: true }));
+      renderLeaderboard();
+    }
+  } catch (_e) { /* 离线就继续显示本机榜 */ }
+}
+
+async function submitOnline(name, anon) {
+  const pf = getPerf();
+  try {
+    const { status, data } = await lbFetch('/scores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        game: 'byte-fighter', name, anon, score, time: Math.floor(runTime),
+        grade: pf.g, hell: difficulty === 'hell', retries: floorRetries
+      })
+    });
+    if (data && data.ok) return { ok: true, ...data };
+    return { ok: false, error: (data && data.error) || `提交失败（${status}）` };
+  } catch (_e) {
+    return { ok: false, network: true };
+  }
+}
 const escHtml = (str) => String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function saveLeaderboardEntry(name, anon) {
@@ -912,11 +954,16 @@ function saveLeaderboardEntry(name, anon) {
 }
 
 function renderLeaderboard() {
-  const list = getLeaderboard().filter(it => it.cleared === true).slice(0, 8);
+  const online = Array.isArray(onlineLB);
+  const list = (online ? onlineLB : getLeaderboard().filter(it => it.cleared === true)).slice(0, online ? 20 : 8);
+  const scope = document.getElementById('lb-scope');
+  scope.textContent = online ? `全网 · ${onlineTotal} 人次通关` : '本机 · 仅限 10F 通关';
+  scope.title = online ? '所有玩家共用的通关排行榜' : '暂时连不上全网榜，显示的是当前浏览器的记录';
   const el = document.getElementById('lb-list');
   const medals = ['🥇', '🥈', '🥉'];
   const gCol = g => (PERF_TIERS.find(t => t.g === g) || { c: '#38bdf8' }).c;
-  el.innerHTML = list.map((it, i) => {
+  if (!list.length) { el.innerHTML = '<div class="lb-row" style="grid-template-columns:1fr;text-align:center;color:#94a3b8;">虚位以待 · 第一个通关的就是你</div>'; }
+  else el.innerHTML = list.map((it, i) => {
     const m = String(Math.floor(it.time / 60)).padStart(2, '0');
     const s = String(it.time % 60).padStart(2, '0');
     return `
@@ -2802,6 +2849,7 @@ function openEndModal(victory) {
   document.getElementById('anon-check').checked = localStorage.getItem('hbb10_anon') === '1';
   syncAnonUi();
   document.getElementById('save-rank-msg').textContent = '';
+  document.getElementById('save-rank-msg').style.color = '#34d399';
   document.getElementById('btn-save-record').disabled = false;
   document.getElementById('btn-save-record').textContent = '提交上榜';
 
@@ -2847,6 +2895,7 @@ function backToTitle() {
   gameState = 'TITLE';
   syncCursorState();
   renderLeaderboard();
+  fetchOnlineLB();
   setupLobby();
 }
 
@@ -2958,14 +3007,38 @@ function syncAnonUi() {
   document.getElementById('btn-rand-name').disabled = anon;
 }
 document.getElementById('anon-check').onchange = syncAnonUi;
-document.getElementById('btn-save-record').onclick = () => {
-  if (hasSavedThisRun) return;
+document.getElementById('btn-save-record').onclick = async () => {
+  if (hasSavedThisRun || savingRecord) return;
+  const btn = document.getElementById('btn-save-record');
+  const msg = document.getElementById('save-rank-msg');
   const anon = document.getElementById('anon-check').checked;
-  const rank = saveLeaderboardEntry(document.getElementById('player-name-input').value, anon);
-  hasSavedThisRun = true;
-  document.getElementById('btn-save-record').disabled = true;
-  document.getElementById('btn-save-record').textContent = '已上榜 ✓';
-  document.getElementById('save-rank-msg').textContent = `🎉 通关战绩已录入！当前位列字节通关榜 第 ${rank} 名！`;
+  const name = document.getElementById('player-name-input').value;
+  savingRecord = true;
+  btn.disabled = true;
+  btn.textContent = '提交中…';
+  msg.textContent = '';
+  const res = await submitOnline(name, anon);
+  savingRecord = false;
+  if (res.ok) {
+    hasSavedThisRun = true;
+    saveLeaderboardEntry(name, anon);
+    lastSavedId = 'o' + res.id;
+    await fetchOnlineLB();
+    btn.textContent = '已上榜 ✓';
+    msg.style.color = '#34d399';
+    msg.textContent = `🎉 已登上全网通关榜 第 ${res.rank} 名！（共 ${res.total} 人次通关）`;
+  } else if (res.network) {
+    hasSavedThisRun = true;
+    const rank = saveLeaderboardEntry(name, anon);
+    btn.textContent = '已存本机 ✓';
+    msg.style.color = '#fde047';
+    msg.textContent = `📡 暂时连不上全网榜，战绩已先记在本机榜 第 ${rank} 名。`;
+  } else {
+    btn.disabled = false;
+    btn.textContent = '提交上榜';
+    msg.style.color = '#fb7185';
+    msg.textContent = `⚠️ ${res.error}`;
+  }
 };
 
 // 移动端触控与摇杆
@@ -3002,6 +3075,7 @@ document.getElementById('t-pick').ontouchstart = e => { e.preventDefault(); audi
 
 window.onload = () => {
   renderLeaderboard();
+  fetchOnlineLB();
   setupLobby();
   requestAnimationFrame(loop);
 };

@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dada-leaderboard",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // 正式地址：https://api.dada.you（Cloudflare 自动建 DNS 记录与证书）
+  "routes": [{ "pattern": "api.dada.you", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dada-leaderboard",
+      "database_id": "e1fbe962-20a1-460f-add1-066a8ddc892c",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

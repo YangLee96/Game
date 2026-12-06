@@ -844,6 +844,7 @@
       } catch (_e) {}
       return { rows: [], note: '尚未出征 · 第一名等你来' };
     }
+    if (g.online) return { rows: g.online.rows, note: `全网通关榜 · ${g.online.total} 人次通关` };
     let rows = [];
     try {
       const list = JSON.parse(localStorage.getItem(g.leaderboardKey) || 'null');
@@ -858,6 +859,21 @@
     let hi = 0;
     GAMES.forEach(g => readScores(g).rows.forEach(r => { hi = Math.max(hi, Number(r.score) || 0); }));
     return hi;
+  }
+
+  // 全网排行榜（leaderboard-api/），连不上时退回本机记录
+  const LB_API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://api.dada.you';
+  function loadOnlineScores() {
+    GAMES.filter(g => g.leaderboardKey).forEach(g => {
+      fetch(`${LB_API}/scores?game=${encodeURIComponent(g.id)}&limit=3`)
+        .then(r => r.json())
+        .then(d => {
+          if (!d || !d.ok) return;
+          g.online = { rows: d.rows, total: d.total };
+          if (GAMES[active] === g) select(active, false);
+        })
+        .catch(() => {});
+    });
   }
 
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1534,6 +1550,7 @@
   buildShelf();
   buildTicker();
   select(0, false);
+  loadOnlineScores();
   if (reduceMotion) { drawPreview(1.2); drawBg(1); drawRoster(1.2); }
   else requestAnimationFrame(frame);
 })();

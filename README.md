@@ -40,7 +40,7 @@
 * **10 种可叠加职场肉鸽神技 + 飞书阶段赋能**：旋转工牌、飞书连环 `@`、PPT 波动拳、甩锅太极盾、冰美式超频等自由构筑，并在 1F / 4F / 8F 乘电梯时触发飞书阶段目标三选一。
 * **7 种有灵魂的同事小怪**：Bug 精、背着猫的扫地机器人、举需求板的 PM、喝功能饮料冲刺的卷王实习生、甩铁锅的甩锅侠、举哑铃砸地的健身架构师、喷 A4 纸的暴走打印机——各有独立造型、读招前摇、头顶吐槽与阵亡台词。
 * **10 位造型各异的大老板**：踩滑板车的组长、端咖啡的主管、铺红毯的总监、带无人机的总裁、挥审批章的绩效大总管、兜帽 CTO、金链 VP、披斗篷的 CEO……每层 Boss 都有专属立绘、出场演出与读招姿势。
-* **通关留名 / 匿名上榜**：通关 10F 后可录入花名，或勾选「匿名上榜」只显示「匿名打工人」（排行榜记录保存在玩家本机浏览器）。
+* **全网通关排行榜 + 匿名上榜**：通关 10F 后可录入花名或勾选「匿名上榜」，所有玩家共用一张榜（`api.dada.you`）；断网时自动退回本机记录。
 * **8-bit 合成音效与 32 步多段 BGM**：零外部音频文件，纯 Web Audio API 实时合成打击音效、主旋律、贝斯线与鼓点。
 * **全平台操作适配**：桌面键鼠与移动端虚拟摇杆 + 自动索敌全支持。
 
@@ -99,6 +99,10 @@ Game/
 │   └── enemy-sprites.js     # 7 种小怪像素精灵库（游戏与大厅预览共用）
 ├── cosmic-shanhai/
 │   └── index.html           # 《星海山海：七龙珠防线》360° 星球轨道塔防
+├── leaderboard-api/         # 全网排行榜后端（Cloudflare Workers + D1）
+│   ├── src/index.js         # GET/POST /scores：花名过滤、分数合理性校验、IP 哈希限流
+│   ├── migrations/          # D1 表结构
+│   └── wrangler.jsonc       # 部署配置（自定义域名 api.dada.you）
 ├── assets/
 │   └── banner.svg           # GitHub 仓库像素街机横幅
 ├── CNAME                    # 自定义域名绑定：game.dada.you
@@ -109,6 +113,14 @@ Game/
 1. 在仓库根目录新建游戏子目录并放入入口文件（例如 `my-new-game/index.html`）。
 2. 在根目录 [`index.html`](./index.html) 的 `GAMES` 数组中追加一条配置对象（`path`、卡带颜色 `cart` / `label`、主题色 `accent`、能力值 `stats`、操作说明 `controls`）。
 3. 提交并 `git push` 到 `main` 分支，等待约 1 分钟即可通过 `https://game.dada.you/my-new-game/` 访问，新卡带会自动出现在大厅货架上。
+
+### 排行榜后端怎么更新？
+```bash
+cd leaderboard-api
+npm install
+npx wrangler dev            # 本地调试（游戏在 localhost 下会自动连 127.0.0.1:8787）
+npx wrangler deploy         # 发布到 api.dada.you
+```
 
 ---
 
