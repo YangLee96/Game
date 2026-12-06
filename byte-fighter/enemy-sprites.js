@@ -76,9 +76,10 @@
     }
   }
 
-  function painter(ctx, flash) {
+  function painter(ctx, flash, silhouette) {
     return (x, y, w, h, c) => {
-      ctx.fillStyle = (flash && c !== OL) ? '#ffffff' : c;
+      ctx.fillStyle = silhouette ? (typeof c === 'string' && c.startsWith('rgba') ? 'rgba(0,0,0,0)' : '#3b4a66')
+        : (flash && c !== OL) ? '#ffffff' : c;
       ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     };
   }
@@ -439,6 +440,262 @@
     }
   }
 
+
+  // ==================== Boss：1F-10F 专属造型 ====================
+  // 通用：前臂姿势
+  function frontArm(p, color, pose) {
+    if (pose === 'up') { p(5, -48, 4, 21, OL); p(6, -47, 2, 19, color); }
+    else if (pose === 'forward') { p(5, -28, 12, 4, OL); p(6, -27, 10, 2, color); }
+    else { p(5, -27, 4, 11, OL); p(6, -26, 2, 9, color); }
+  }
+  function casting(b) { return b.state === 'ATTACK' && Math.hypot(b.vx || 0, b.vy || 0) < 120; }
+
+  // 1F 一线组长：踩滑板车的年轻 TL
+  function boss1(ctx, p, b, t) {
+    const zoom = b.state === 'ATTACK' && !casting(b);
+    if (zoom || b.state === 'INTRO') {
+      for (let k = 0; k < 4; k++) {
+        const len = 8 + ((k * 5 + Math.floor(t * 24)) % 10);
+        p(-22 - len, -34 + k * 8, len, 2, 'rgba(148,163,184,0.7)');
+      }
+    }
+    // 滑板车
+    p(-15, -4, 32, 4, OL); p(-14, -3, 30, 2, '#f97316');
+    const spin = Math.floor(t * 20) % 2;
+    p(-15, -1, 7, 7, OL); p(-14, 0, 5, 5, spin ? '#94a3b8' : '#cbd5e1');
+    p(11, -1, 7, 7, OL);  p(12, 0, 5, 5, spin ? '#cbd5e1' : '#94a3b8');
+    p(15, -38, 3, 35, OL); p(16, -37, 1, 33, '#e2e8f0');
+    p(11, -40, 10, 3, OL);
+    const bob = Math.round(Math.sin((b.walkAnim || 0) * 0.6));
+    ctx.translate(0, -4 + bob);
+    humanoid(p, { moving: false, pants: '#1e293b', top: '#3b82f6', topShade: '#1d4ed8', shoe: '#f8fafc' });
+    // 卫衣抽绳 + 工牌
+    p(-3, -28, 1, 5, '#e2e8f0'); p(2, -28, 1, 5, '#e2e8f0');
+    p(-6, -22, 4, 5, '#f8fafc'); p(-5, -21, 2, 1, '#3b82f6');
+    // 乱发 + 挂脖耳机
+    p(-8, -46, 16, 5, OL); p(-7, -45, 14, 4, '#1f2937'); p(-3, -48, 3, 2, '#1f2937'); p(3, -47, 3, 2, '#1f2937');
+    p(-7, -30, 14, 2, '#111827'); p(-8, -32, 3, 4, '#ef4444'); p(5, -32, 3, 4, '#ef4444');
+    p(3, -39, 2, 3, OL); p(3, -34, 4, 1, OL); p(6, -35, 1, 1, OL);
+    frontArm(p, '#3b82f6', 'forward');
+  }
+
+  // 2F 直属主管：端咖啡、夹周报的西装主管
+  function boss2(ctx, p, b, t) {
+    p(-14, -26, 6, 11, OL); p(-13, -25, 4, 9, '#fde047'); p(-13, -22, 4, 1, '#a16207'); // 周报夹
+    humanoid(p, { moving: b.state !== 'CHARGE_PREP', walk: b.walkAnim || 0, pants: '#334155', top: '#0ea5e9', topShade: '#0369a1', shoe: '#111827' });
+    p(-2, -28, 4, 11, '#f8fafc'); p(-1, -27, 2, 9, '#dc2626');
+    p(-8, -46, 16, 5, OL); p(-7, -45, 14, 4, '#78350f'); p(-8, -43, 3, 6, '#78350f'); p(1, -45, 6, 1, '#a16207');
+    p(1, -40, 7, 3, OL); p(2, -39, 5, 1, '#bae6fd');
+    p(3, -34, 5, 1, '#78350f');
+    const sip = casting(b);
+    if (sip) { frontArm(p, '#0ea5e9', 'up'); }
+    else frontArm(p, '#0ea5e9', 'down');
+    const cx = sip ? 4 : 7, cy = sip ? -56 : -31;
+    p(cx, cy, 7, 9, OL); p(cx + 1, cy + 1, 5, 7, '#f8fafc'); p(cx + 1, cy + 3, 5, 2, '#92400e'); p(cx + 7, cy + 2, 2, 4, OL);
+    for (let k = 0; k < 2; k++) {
+      const s = (t * 0.8 + k * 0.5) % 1;
+      p(cx + 2 + k * 2 + Math.sin(t * 4 + k) * 1.5, cy - 3 - s * 9, 2, 2, `rgba(226,232,240,${0.9 * (1 - s)})`);
+    }
+  }
+
+  // 3F 资深总监：高领毛衣 + 银发 + 激光笔
+  function boss3(ctx, p, b, t) {
+    humanoid(p, { moving: b.state !== 'CHARGE_PREP', walk: b.walkAnim || 0, pants: '#1e1b4b', top: '#6366f1', topShade: '#4338ca', shoe: '#111827' });
+    p(-4, -30, 8, 3, '#111827'); p(-3, -28, 6, 10, '#111827');
+    p(-6, -25, 3, 2, '#f43f5e'); // 口袋巾
+    p(-8, -46, 16, 4, OL); p(-7, -45, 14, 3, '#e2e8f0'); p(-9, -44, 4, 7, '#cbd5e1'); p(-8, -43, 2, 5, '#e2e8f0');
+    p(1, -41, 4, 4, OL); p(2, -40, 2, 2, '#e0e7ff'); p(5, -40, 3, 1, OL);
+    p(1, -34, 7, 4, '#94a3b8'); p(3, -33, 3, 1, OL);
+    frontArm(p, '#6366f1', 'forward');
+    p(15, -28, 7, 3, OL); p(16, -27, 5, 1, '#94a3b8');
+    if (casting(b) || b.state === 'INTRO') {
+      p(22, -27, 30, 1, 'rgba(239,68,68,0.85)');
+      p(51, -28, 3, 3, '#ef4444');
+    }
+  }
+
+  // 4F 部门负责人：教练哨 + KPI 平板
+  function boss4(ctx, p, b, t) {
+    humanoid(p, { moving: b.state !== 'CHARGE_PREP', walk: b.walkAnim || 0, pants: '#1e293b', top: '#8b5cf6', topShade: '#6d28d9', shoe: '#f8fafc' });
+    p(-1, -28, 1, 7, '#fde047'); p(-2, -21, 4, 3, '#e2e8f0');
+    p(-8, -46, 16, 4, OL); p(-7, -45, 14, 3, '#111827');
+    p(1, -42, 7, 2, OL); p(3, -39, 2, 3, OL); p(2, -34, 5, 1, OL);
+    frontArm(p, '#8b5cf6', casting(b) ? 'up' : 'down');
+    const tx = casting(b) ? 2 : 6, ty = casting(b) ? -66 : -38;
+    p(tx, ty, 14, 17, OL); p(tx + 1, ty + 1, 12, 15, '#0f172a');
+    for (let i = 0; i < 3; i++) {
+      const h = Math.max(2, Math.round(3 + i * 3 + Math.sin(t * 5 + i) * 1.5));
+      p(tx + 2 + i * 4, ty + 14 - h, 3, h, '#34d399');
+    }
+    p(tx + 10, ty + 2, 2, 2, '#f43f5e'); p(tx + 11, ty + 1, 1, 1, '#f43f5e');
+  }
+
+  // 5F 业务线总裁：飞行员墨镜 + 头顶无人机
+  function boss5(ctx, p, b, t) {
+    humanoid(p, { moving: b.state !== 'CHARGE_PREP', walk: b.walkAnim || 0, pants: '#164e63', top: '#06b6d4', topShade: '#0e7490', shoe: '#111827' });
+    p(-3, -28, 6, 12, '#f8fafc'); p(-3, -28, 1, 12, '#0e7490'); p(2, -28, 1, 12, '#0e7490');
+    p(-8, -46, 16, 5, OL); p(-7, -45, 14, 4, '#1f2937'); p(-4, -45, 5, 1, '#475569');
+    p(0, -40, 9, 4, OL); p(1, -39, 3, 2, '#fbbf24'); p(5, -39, 3, 2, '#fbbf24');
+    p(-4, -38, 2, 4, '#e2e8f0');
+    p(3, -34, 4, 1, OL);
+    frontArm(p, '#06b6d4', casting(b) ? 'up' : 'down');
+    // 无人机
+    const dy = -62 + Math.round(Math.sin(t * 3) * 2);
+    const dx = casting(b) ? 8 : -2;
+    p(dx - 8, dy, 16, 5, OL); p(dx - 7, dy + 1, 14, 3, '#e2e8f0');
+    p(dx - 1, dy + 4, 2, 2, (Math.floor(t * 6) % 2) ? '#ef4444' : '#22c55e');
+    const pw = (Math.floor(t * 30) % 2) ? 8 : 4;
+    p(dx - 10 - pw / 2 + 2, dy - 2, pw, 1, '#94a3b8'); p(dx + 8 - pw / 2 + 2, dy - 2, pw, 1, '#94a3b8');
+    p(dx - 9, dy - 1, 2, 2, OL); p(dx + 7, dy - 1, 2, 2, OL);
+  }
+
+  // 6F 绩效大总管：大波浪 + 猫眼镜 + 巨型审批章
+  function boss6(ctx, p, b, t) {
+    const hair = '#7c2d12';
+    p(-12, -46, 8, 18, OL); p(-11, -45, 6, 16, hair);
+    humanoid(p, { moving: b.state !== 'CHARGE_PREP', walk: b.walkAnim || 0, pants: '#4c0519', top: '#ec4899', topShade: '#be185d', shoe: '#be123c' });
+    p(-2, -28, 4, 4, '#f8fafc');
+    p(-10, -49, 19, 7, OL); p(-9, -48, 17, 5, hair); p(-6, -54, 10, 6, OL); p(-5, -53, 8, 4, hair);
+    p(-9, -43, 3, 4, hair);
+    p(0, -41, 9, 4, OL); p(1, -40, 3, 2, '#fbcfe8'); p(5, -40, 3, 2, '#fbcfe8'); p(9, -42, 2, 2, OL);
+    p(-1, -37, 1, 7, '#fde047');
+    p(4, -33, 3, 1, '#be123c');
+    const raise = casting(b) || b.state === 'CHARGE_PREP';
+    frontArm(p, '#ec4899', raise ? 'up' : 'down');
+    if (raise) {
+      p(3, -62, 8, 10, OL); p(4, -61, 6, 8, '#78350f');
+      p(0, -54, 14, 6, OL); p(1, -53, 12, 4, '#dc2626');
+    } else {
+      p(8, -32, 5, 9, OL); p(9, -31, 3, 7, '#78350f');
+      p(5, -24, 12, 6, OL); p(6, -23, 10, 4, '#dc2626');
+    }
+  }
+
+  // 7F 集团 CTO：兜帽 + 绿光笔记本
+  function boss7(ctx, p, b, t) {
+    for (let k = 0; k < 5; k++) {
+      const s = (t * 0.7 + k * 0.21) % 1;
+      p(-18 + k * 9, -36 - s * 30, 2, 3, `rgba(34,197,94,${0.9 * (1 - s)})`);
+    }
+    humanoid(p, { moving: b.state !== 'CHARGE_PREP', walk: b.walkAnim || 0, pants: '#111827', top: '#10b981', topShade: '#047857', shoe: '#f8fafc' });
+    p(-10, -48, 19, 21, OL); p(-9, -47, 17, 19, '#10b981'); p(-9, -47, 4, 19, '#047857');
+    p(-8, -49, 14, 2, OL); p(-7, -48, 12, 1, '#10b981');
+    p(-1, -43, 9, 14, '#fde68a'); p(-1, -32, 9, 3, '#bbf7d0');
+    p(-1, -44, 9, 2, '#111827');
+    p(1, -40, 7, 3, OL); p(2, -39, 2, 1, '#4ade80'); p(6, -39, 2, 1, '#4ade80');
+    p(3, -34, 3, 1, '#166534');
+    p(-1, -28, 1, 6, '#ecfdf5'); p(3, -28, 1, 6, '#ecfdf5');
+    frontArm(p, '#10b981', 'forward');
+    p(6, -36, 14, 11, OL); p(7, -35, 12, 8, '#052e16');
+    const scroll = Math.floor(t * 6) % 3;
+    for (let i = 0; i < 3; i++) p(8, -34 + i * 2, 3 + ((i + scroll) * 5) % 8, 1, '#22c55e');
+    p(5, -26, 16, 2, OL);
+  }
+
+  // 8F 商业化 VP：金西装 + 金链 + 公文包 + 环绕金币
+  function boss8(ctx, p, b, t) {
+    const coins = [];
+    for (let k = 0; k < 4; k++) {
+      const a = t * 3 + k * Math.PI / 2;
+      coins.push({ x: Math.cos(a) * 22, y: -30 + Math.sin(a) * 7, front: Math.sin(a) > 0 });
+    }
+    const coin = (c) => { p(c.x - 3, c.y - 3, 6, 6, OL); p(c.x - 2, c.y - 2, 4, 4, '#fde047'); p(c.x - 1, c.y - 1, 1, 2, '#a16207'); };
+    coins.filter(c => !c.front).forEach(coin);
+    humanoid(p, { moving: b.state !== 'CHARGE_PREP', walk: b.walkAnim || 0, pants: '#78350f', top: '#f59e0b', topShade: '#b45309', shoe: '#111827' });
+    // 啤酒肚
+    p(-10, -25, 21, 14, OL); p(-9, -24, 19, 12, '#f59e0b'); p(-9, -14, 19, 2, '#b45309'); p(-1, -24, 3, 10, '#111827');
+    p(-2, -28, 4, 5, '#111827');
+    p(-5, -28, 10, 1, '#fde047'); p(-5, -27, 1, 3, '#fde047'); p(4, -27, 1, 3, '#fde047'); p(-1, -25, 3, 3, '#fde047');
+    p(-8, -46, 16, 5, OL); p(-7, -45, 14, 4, '#111827'); p(-3, -45, 4, 1, '#475569'); p(-8, -43, 3, 4, '#111827');
+    p(2, -39, 3, 2, OL); p(2, -41, 4, 1, OL);
+    p(3, -34, 4, 1, OL); p(5, -34, 1, 1, '#fde047');
+    frontArm(p, '#f59e0b', 'down');
+    p(6, -20, 13, 10, OL); p(7, -19, 11, 8, '#78350f'); p(7, -19, 11, 1, '#92400e'); p(11, -21, 3, 3, OL); p(12, -19, 1, 1, '#fde047');
+    coins.filter(c => c.front).forEach(coin);
+  }
+
+  // 9F 集团 CEO：发布会耳麦 + 高领 + 斗篷，二阶段红光
+  function boss9(ctx, p, b, t) {
+    const rage = !!b.phase2;
+    const flap = Math.round(Math.sin(t * 6) * 2);
+    p(-16, -32, 11, 32, OL); p(-15, -31, 9, 30, rage ? '#7f1d1d' : '#991b1b');
+    p(-17 + flap, -4, 6, 4, OL); p(-16 + flap, -3, 4, 2, rage ? '#7f1d1d' : '#991b1b');
+    humanoid(p, { moving: b.state !== 'CHARGE_PREP', walk: b.walkAnim || 0, pants: '#1e293b', top: '#334155', topShade: '#1e293b', shoe: '#111827' });
+    p(-4, -30, 8, 3, '#0b0f19'); p(-3, -28, 6, 11, '#0b0f19');
+    p(-8, -46, 16, 4, OL); p(-7, -45, 14, 3, '#e2e8f0'); p(-8, -43, 3, 5, '#cbd5e1');
+    p(-3, -42, 2, 6, '#111827'); p(-1, -36, 7, 1, '#111827'); p(6, -37, 2, 2, '#e2e8f0');
+    p(3, -39, rage ? 4 : 2, rage ? 2 : 3, rage ? '#ef4444' : OL);
+    p(3, -33, 4, 1, OL);
+    frontArm(p, '#334155', casting(b) ? 'forward' : 'down');
+    if (casting(b)) { p(16, -28, 4, 4, OL); p(17, -27, 2, 2, '#111827'); }
+    else { p(6, -17, 4, 4, OL); }
+  }
+
+  // 10F 终极 Boss（第一形态）：极简毛衣 + 四色棱镜环绕
+  function boss10(ctx, p, b, t) {
+    const cols = ['#3b82f6', '#06b6d4', '#14b8a6', '#34d399'];
+    const cubes = cols.map((c, i) => {
+      const a = t * 2.4 + i * Math.PI / 2;
+      return { x: Math.cos(a) * 26, y: -32 + Math.sin(a) * 9, c, front: Math.sin(a) > 0 };
+    });
+    const cube = (q) => { p(q.x - 4, q.y - 5, 8, 10, OL); p(q.x - 3, q.y - 4, 6, 8, q.c); p(q.x - 3, q.y - 4, 2, 2, '#ffffff'); };
+    // 斗篷
+    p(-15, -31, 10, 31, OL); p(-14, -30, 8, 29, '#0f172a'); p(-14, -30, 1, 29, '#22d3ee');
+    cubes.filter(q => !q.front).forEach(cube);
+    humanoid(p, { moving: b.state !== 'CHARGE_PREP', walk: b.walkAnim || 0, pants: '#0f172a', top: '#1e293b', topShade: '#0f172a', shoe: '#f8fafc' });
+    p(-3, -29, 6, 3, '#f8fafc'); p(-2, -26, 4, 1, '#e2e8f0');
+    p(-8, -46, 16, 4, OL); p(-7, -45, 14, 3, '#111827'); p(-8, -43, 3, 4, '#111827');
+    p(0, -40, 9, 3, OL); p(1, -39, 3, 1, '#67e8f9'); p(5, -39, 3, 1, '#67e8f9');
+    p(3, -34, 4, 1, OL);
+    frontArm(p, '#1e293b', casting(b) ? 'up' : 'down');
+    const phx = casting(b) ? 4 : 7, phy = casting(b) ? -60 : -21;
+    p(phx, phy, 6, 9, OL); p(phx + 1, phy + 1, 4, 7, cols[Math.floor(t * 6) % 4]);
+    cubes.filter(q => q.front).forEach(cube);
+  }
+
+  const BOSS_DRAWERS = [null, boss1, boss2, boss3, boss4, boss5, boss6, boss7, boss8, boss9, boss10];
+  const BOSS_HEADROOM = [0, 52, 56, 52, 52, 68, 58, 52, 52, 52, 54];
+
+  function bossScale(b) { return (b.floor >= 10 ? 1.5 : b.floor === 9 ? 1.46 : 1.38 + b.floor * 0.008) * (b.scale || 1); }
+  function bossTopY(b) {
+    let h = BOSS_HEADROOM[b.floor] || 54;
+    if (b.floor === 1) h += 4;
+    if (b.floor === 4 && casting(b)) h = 68;
+    if (b.floor === 6 && (casting(b) || b.state === 'CHARGE_PREP')) h = 64;
+    return h * bossScale(b);
+  }
+
+  function drawBoss(ctx, b, t) {
+    const fn = BOSS_DRAWERS[b.floor];
+    if (!fn) return;
+    const sc = bossScale(b);
+    ctx.save();
+    ctx.translate(Math.round(b.x), Math.round(b.y));
+    if (b.alpha != null) ctx.globalAlpha = b.alpha;
+    if (!b.silhouette) {
+      shadow(ctx, 20, 7);
+      if (b.phase2 && b.floor === 9) {
+        const pulse = 0.4 + Math.sin(t * 10) * 0.25;
+        ctx.strokeStyle = `rgba(239,68,68,${pulse})`; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, -36, 34, 50, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    let rot = 0;
+    if (b.state === 'CHARGE_PREP') {
+      ctx.translate(Math.round((Math.random() - 0.5) * 3), 2);
+      rot = 0.1;
+    } else if (b.state === 'ATTACK' && !casting(b)) {
+      rot = 0.18;
+    }
+    let sx = 1, sy = 1;
+    if ((b.hitFlash || 0) > 0) { sx = 1.06; sy = 0.93; }
+    ctx.scale((b.facing || 1) * sc * sx, sc * sy);
+    if (rot) ctx.rotate(rot);
+    const p = painter(ctx, (b.hitFlash || 0) > 0 || b.state === 'CHARGE_PREP' && Math.floor(t * 10) % 2 === 0, !!b.silhouette);
+    fn(ctx, p, b, t);
+    ctx.restore();
+  }
+
   const DRAWERS = { bug: drawBug, bot: drawBot, pm: drawPM, intern: drawIntern, pot: drawPot, brute: drawBrute, printer: drawPrinter };
   const SCALES = { brute: 1.3 };
 
@@ -517,5 +774,5 @@
 
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
-  root.HBBSprites = { ROSTER, drawEnemy, drawBubble, drawProjectile, topY, pick, SCALES };
+  root.HBBSprites = { ROSTER, drawEnemy, drawBubble, drawProjectile, topY, pick, SCALES, drawBoss, bossTopY };
 })(typeof window !== 'undefined' ? window : this);

@@ -304,6 +304,12 @@
   }
   .dex-item.beaten { border-color: #34d399; background: #064e3b; }
   .dex-item.locked { opacity: 0.58; }
+  .boss-portrait {
+    width: 52px; height: 58px; flex: none; image-rendering: pixelated;
+    background: radial-gradient(circle at 50% 75%, #1e293b 0%, #0b1120 80%);
+    border: 2px solid #020617; border-radius: 3px;
+  }
+  .dex-item.beaten .boss-portrait { background: radial-gradient(circle at 50% 75%, #065f46 0%, #022c22 80%); }
   .dex-section {
     margin-top: 18px; padding-top: 12px; border-top: 2px dashed #334155;
     font-size: 13px; font-weight: 900; color: #fde047; letter-spacing: 2px;
@@ -589,7 +595,7 @@
   </div>
 </div>
 
-<script src="enemy-sprites.js?v=2" charset="utf-8"></script>
+<script src="enemy-sprites.js?v=3" charset="utf-8"></script>
 <script>
 (() => {
 'use strict';
@@ -2172,7 +2178,26 @@ function drawMuscleBoss(x, y, b) {
 function drawBossIntroScene() {
   const p = Math.min(1, introTimer / introDuration);
   ctx.fillStyle = 'rgba(2, 6, 23, 0.58)'; ctx.fillRect(0, 0, W, H);
-  const bx = W / 2, by = 320;
+  let bx = W / 2;
+  const by = 320;
+  const ease = 1 - Math.pow(1 - Math.min(1, p * 1.6), 3);
+  if (introData.intro === 'scooter') {
+    bx = W / 2 - 520 * (1 - ease);
+  } else if (introData.intro === 'carpet') {
+    const len = Math.round((H - 52 - by) * ease) + 30;
+    px(bx - 46, by - 20, 92, len, '#b91c1c'); px(bx - 46, by - 20, 6, len, '#fde047'); px(bx + 40, by - 20, 6, len, '#fde047');
+  } else if (introData.intro === 'stage' || introData.intro === 'drone') {
+    ctx.fillStyle = introData.intro === 'stage' ? 'rgba(253,224,71,0.16)' : 'rgba(34,211,238,0.12)';
+    [-1, 1].forEach(sd => {
+      ctx.beginPath(); ctx.moveTo(bx + sd * 260, 52); ctx.lineTo(bx + sd * 230, 52);
+      ctx.lineTo(bx - 70, by + 10); ctx.lineTo(bx + 70, by + 10); ctx.closePath(); ctx.fill();
+    });
+  } else if (introData.intro === 'coffee') {
+    for (let i = 0; i < 10; i++) {
+      const s = (worldTime * 0.6 + i * 0.1) % 1;
+      px(bx - 160 + i * 34 + Math.sin(worldTime * 3 + i) * 6, by - 30 - s * 160, 6, 6, `rgba(226,232,240,${0.5 * (1 - s)})`);
+    }
+  }
   if (introData.intro === 'prism') {
     const cols = ['#3b82f6', '#06b6d4', '#14b8a6', '#34d399'];
     cols.forEach((c, i) => {
@@ -2191,7 +2216,7 @@ function drawBossIntroScene() {
       px(260 + i * 48, ((worldTime * 220 + i * 67) % 340) + 70, 8, 14, introData.intro === 'code' ? '#22c55e' : '#fde047');
     }
   }
-  drawPixelChar(bx, by, { facing: -1, scale: 1.5, suit: introData.suit, glasses: true, hasCape: introData.hasCape });
+  SPR.drawBoss(ctx, { floor: introData.floor, x: bx, y: by, facing: (introData.intro === 'scooter' && ease < 0.98) ? 1 : -1, state: 'INTRO', walkAnim: worldTime * 8, scale: 1.15 }, worldTime);
   px(0, 0, W, 52, '#050810'); px(0, H - 52, W, 52, '#050810');
   px(0, H - 134, W, 70, 'rgba(15, 23, 42, 0.94)'); px(0, H - 134, W, 3, '#38bdf8');
   ctx.textAlign = 'center';
@@ -2210,7 +2235,7 @@ function drawBossTransformScene() {
   ctx.fillStyle = 'rgba(253,224,71,0.68)'; ctx.fillRect(boss.x - 10, 0, 20, boss.y + 10);
   shirtScraps.forEach(s => px(s.x, s.y, s.sz, s.sz, s.color));
   if (p < 0.5) {
-    drawPixelChar(boss.x + Math.round((Math.random() - 0.5) * 6), boss.y, { facing: -1, scale: 1.48, suit: boss.suit, glasses: true });
+    SPR.drawBoss(ctx, Object.assign({}, boss, { x: boss.x + Math.round((Math.random() - 0.5) * 6), facing: -1, state: 'CHARGE_PREP' }), worldTime);
   } else {
     drawMuscleBoss(boss.x, boss.y, boss);
   }
@@ -2473,21 +2498,19 @@ function render() {
     } else if (it.kind === 'boss') {
       const b = it.o;
       if (b.muscleForm) drawMuscleBoss(b.x, b.y, b);
-      else drawPixelChar(b.x, b.y, {
-        facing: b.facing, scale: b.isFinal ? 1.45 : 1.35, suit: b.suit,
-        moving: true, walkAnim: b.walkAnim, hitFlash: b.hitFlash, hasCape: b.hasCape, glasses: true
-      });
+      else SPR.drawBoss(ctx, b, worldTime);
+      const tagY = b.y - (b.muscleForm ? 96 : Math.round(SPR.bossTopY(b)) + 22);
       ctx.textAlign = 'center';
-      px(b.x - 32, b.y - (b.muscleForm ? 96 : 84), 64, 18, b.muscleForm ? '#f97316' : '#ef4444');
+      px(b.x - 32, tagY, 64, 18, b.muscleForm ? '#f97316' : '#ef4444');
       ctx.fillStyle = '#fff'; ctx.font = '900 11px sans-serif';
-      ctx.fillText(b.tag, b.x, b.y - (b.muscleForm ? 83 : 71));
+      ctx.fillText(b.tag, b.x, tagY + 13);
       if (b.quoteTimer > 0) {
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(b.x - 112, b.y - 124, 224, 24);
+        ctx.fillRect(b.x - 112, tagY - 40, 224, 24);
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
-        ctx.strokeRect(b.x - 112, b.y - 124, 224, 24);
+        ctx.strokeRect(b.x - 112, tagY - 40, 224, 24);
         ctx.fillStyle = '#fde047'; ctx.font = '800 11px sans-serif';
-        ctx.fillText(b.quote, b.x, b.y - 108);
+        ctx.fillText(b.quote, b.x, tagY - 24);
       }
     }
   }
@@ -2672,7 +2695,8 @@ function openDex() {
     const ok = beatenBosses.includes(b.floor);
     return `
       <div class="dex-item ${ok ? 'beaten' : 'locked'}">
-        <div>
+        <canvas class="boss-portrait" width="64" height="72" data-floor="${b.floor}" data-ok="${ok ? 1 : 0}"></canvas>
+        <div style="flex:1; min-width:0;">
           <div style="font-size:14px; font-weight:900; color:${ok ? '#f8fafc' : '#94a3b8'};">${b.floor}F · [${b.tag}] ${ok ? b.name : '???'}</div>
           <div style="font-size:11px; color:#94a3b8; margin-top:2px;">${ok ? b.quote : '击败该层 Boss 解锁档案'}</div>
         </div>
@@ -2706,6 +2730,16 @@ function animateDexMobs() {
   const tick = (now) => {
     if (document.getElementById('modal-dex').classList.contains('hidden')) return;
     const t = (now - t0) / 1000;
+    document.querySelectorAll('#dex-grid canvas.boss-portrait').forEach(c => {
+      const g = c.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.clearRect(0, 0, c.width, c.height);
+      const f = Number(c.dataset.floor);
+      SPR.drawBoss(g, {
+        floor: f, x: 32, y: 68, facing: 1, walkAnim: t * 8, scale: f === 5 ? 0.6 : 0.72,
+        state: (t + f * 0.4) % 3 > 2.2 ? 'ATTACK' : 'CHASE', vx: 0, silhouette: c.dataset.ok !== '1'
+      }, t);
+    });
     cvs.forEach((c, i) => {
       const g = c.getContext('2d');
       g.imageSmoothingEnabled = false;
