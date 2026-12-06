@@ -1,0 +1,106 @@
+<div align="center">
+
+<a href="https://game.dada.you/">
+  <img src="./assets/banner.svg" alt="DADA.YOU / GAME — 独立像素游戏厅" width="100%" />
+</a>
+
+<br/><br/>
+
+[![Play Live](https://img.shields.io/badge/PLAY_LIVE-game.dada.you-E11D48?style=flat-square&logo=googlechrome&logoColor=white)](https://game.dada.you/)
+![HTML5 Canvas 2D](https://img.shields.io/badge/HTML5-Canvas_2D-1D4ED8?style=flat-square&logo=html5&logoColor=white)
+![Web Audio 8-bit](https://img.shields.io/badge/Audio-Web_Audio_8--bit-F59E0B?style=flat-square)
+![Zero Build](https://img.shields.io/badge/Build-Zero_Dependency-10B981?style=flat-square)
+![GitHub Pages](https://img.shields.io/badge/Hosted-GitHub_Pages-141414?style=flat-square&logo=github&logoColor=white)
+
+<h3>🎮 纯前端零构建 · 独立像素网页游戏卡带柜</h3>
+
+[**🕹️ 进入游戏大厅 (`game.dada.you`)**](https://game.dada.you/) &nbsp;·&nbsp; [**⚔️ 直达《热血字节》**](https://game.dada.you/byte-fighter/) &nbsp;·&nbsp; [**📄 查看设计规格文档**](./document.md)
+
+</div>
+
+---
+
+## 🕹️ 已收录游戏卡带
+
+| 卡带 | 游戏名称 | 类型 | 核心亮点 | 线上试玩 | 源码目录 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **NO.01** | **热血字节 (`HOT-BLOODED BYTE`)** | 2.5D 像素动作肉鸽 | 10 层办公室闯关、7 种办公武器、10 种职场神技、10F 双形态 Boss、战术准星 | [**立即开玩 ▶**](https://game.dada.you/byte-fighter/) | [`byte-fighter/`](./byte-fighter/) |
+
+---
+
+## ⚔️ 首发作品：《热血字节 (HOT-BLOODED BYTE)》
+
+一款融合职场文化与经典像素清版打击感的纯前端单文件动作肉鸽网页游戏。
+
+### 核心特色
+* **双难度挑战模式**：支持 **「标准加班」** 与 **「🔥 卷王地狱（+40% 得分）」**，满足休闲割草与硬核极限通关需求。
+* **高对比 4 合 1 战术准星**：战斗时自动隐藏系统指针，替换为黑描边高饱和战术准星 + `X` 形命中/暴击确认标 + 大招外环进度 + 玩家脚下方向箭头，混战永不丢视野。
+* **7 种成长型办公武器**：机械键盘、重型订书机、滚烫保温杯、旋转办公椅、双屏显示器、激光翻页笔、黄金期权大剑（含耐久条与地面武器强弱对比提示）。
+* **10 种可叠加职场肉鸽神技 + 飞书阶段赋能**：旋转工牌、飞书连环 `@`、PPT 波动拳、甩锅太极盾、冰美式超频等自由构筑，并在 1F / 4F / 8F 乘电梯时触发飞书阶段目标三选一。
+* **8-bit 合成音效与 32 步多段 BGM**：零外部音频文件，纯 Web Audio API 实时合成打击音效、主旋律、贝斯线与鼓点。
+* **全平台操作适配**：桌面键鼠与移动端虚拟摇杆 + 自动索敌全支持。
+
+### 操作指南
+
+| 按键 / 手势 | 功能 |
+| :--- | :--- |
+| `W` `A` `S` `D` / 方向键 | 角色移动（支持贴障碍物滑动） |
+| `鼠标左键` / `J` | 普通攻击 / 3 段重击 |
+| `鼠标右键` / `Q` | 满能释放「全员@暴走」清屏大招 + 2.8 秒冲刺加速 |
+| `Space` / `Shift` | 战术闪避（无敌位移，Boss 出场时按 `Space` 可跳过演出） |
+| `E` | 拾取地面办公武器 |
+| `Esc` | 暂停 / 本层重试 / 返回大厅 |
+
+<details>
+<summary>📘 查看 1F–10F 大老板全档案（含 10F 双形态 Boss）</summary>
+
+| 楼层 | 职级标识 | Boss 名称 | 机制与专属演出 |
+| :--- | :--- | :--- | :--- |
+| **1F** | `TL` | 一线组长 | 直线冲撞（带红黄路径预警） + 红圈点名 + 扇形弹幕 |
+| **2F** | `+1` | 直属主管 | 进阶冲撞 + 多点红圈点名 + 扇形追击 |
+| **3F** | `+2` | 资深总监 | KPI 十字打击阵 + 错位双重扇形弹幕 |
+| **4F** | `+3` | 部门负责人 | KPI 柱状图出场演出 + 十字阵压迫 |
+| **5F** | `+4` | 业务线总裁 | 360° 螺旋穿墙弹环 + 追踪预警圈 |
+| **6F** | `+5` | 绩效大总管 | `F/I/M/E/O` 字母天降出场 + 密集螺旋弹环 |
+| **7F** | `+6` | 集团 CTO | 机房代码雨出场 + 纵贯全场的穿墙代码雨弹幕 |
+| **8F** | `+7` | 商业化 VP | 金币雨出场 + 金币新星环 + 召唤下属协同作战 |
+| **9F** | `+8` | 集团 CEO | 十字打击 + 环形弹幕组合，50% 血量开启狂暴二阶段 |
+| **10F** | `BOSS` | **张一鸣 → 爆肌张一鸣** | 四色棱镜汇聚出场；第一形态含「信息茧房」与追踪算法弹；**击破第一管血条后触发 2.5 秒雷电爆衣变身演出，进化为肌肉男「爆肌张一鸣」第二形态**，解锁猛男霸体冲撞、双拳震地砸、爆肌连环拳波与终极信息风暴 |
+
+</details>
+
+---
+
+## 🧩 仓库架构与扩展指南
+
+本项目采用 **「零构建单文件 + 子目录即插即用」** 架构，所有项目托管在同一个 GitHub Pages 仓库中，共享 `game.dada.you` 域名：
+
+```text
+Game/
+├── index.html               # 游戏大厅首页（Neo-Brutalist 卡带展架 + 实机动态预览）
+├── byte-fighter/
+│   └── index.html           # 《热血字节》完整单文件游戏
+├── assets/
+│   └── banner.svg           # GitHub 仓库像素街机横幅
+├── CNAME                    # 自定义域名绑定：game.dada.you
+└── document.md              # 《热血字节》完整产品规格与迭代记录
+```
+
+### 如何往 `game.dada.you` 上架新游戏？
+1. 在仓库根目录新建游戏子目录并放入入口文件（例如 `my-new-game/index.html`）。
+2. 在根目录 [`index.html`](./index.html) 的 `GAMES` 数组中追加一条配置对象（`path: './my-new-game/'`）。
+3. 提交并 `git push` 到 `main` 分支，等待约 1 分钟即可通过 `https://game.dada.you/my-new-game/` 访问，大厅底部会自动显示卡带切换栏。
+
+---
+
+## 🚀 本地运行
+
+由于全部游戏均为零依赖纯前端实现，无需 `npm install` 或任何打包工具：
+
+```bash
+git clone https://github.com/YangLee96/Game.git
+cd Game
+python3 -m http.server 8080
+```
+
+然后浏览器打开 `http://localhost:8080/`（或直接双击 `index.html`）即可运行。
