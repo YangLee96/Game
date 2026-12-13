@@ -225,6 +225,7 @@
     <div class="sub">鹈鹕们在路边喝口水</div>
     <div class="btns" style="flex-direction:column">
       <button class="pri" id="resumeBtn">继续 <kbd>P</kbd></button>
+      <button id="qualityBtn">画质：自动</button>
       <button id="restartBtn">重新开始本局</button>
       <button id="quitBtn">退出到车库</button>
     </div>
@@ -674,7 +675,7 @@ function hurt(o, dmg, by, side, kind) {
   const s = scrOf(o);
   feathers(o, kind === 'ram' ? 16 : 9, o.def.jacket ? '#333' : '#ffffff');
   if (involved) {
-    G.hitstop = kind === 'ram' ? 0.08 : 0.05;
+    G.hitstop = kind === 'ram' ? 0.045 : 0.025;
     G.shake = Math.max(G.shake, o.isPlayer ? 10 : 6);
     AU.slap();
     if (by && by.isPlayer) txt(s.x + rand(-20, 20), s.y - s.h * 0.9, kind === 'ram' ? '撞飞！' : kind === 'spit' ? '啪叽！' : pick(['啪！', '啪！', '啪啪！', '嘎！']), '#ffe08a', 34);
@@ -695,7 +696,7 @@ function knockOut(o, by, side, why) {
     G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 7;
     const names = ['', 'KO！', '双杀！', '三连扇！', '鹈鹕之怒！！', '海岸之王！！！'];
     txt(W / 2, H * 0.36, names[Math.min(G.combo, 5)], G.combo > 1 ? '#ff4d6d' : '#ffe08a', G.combo > 1 ? 64 : 54, 1.4, true);
-    G.slowmo = 0.5; G.shake = 14; AU.ko(); AU.honk(0.7);
+    G.slowmo = 0.3; G.shake = 12; AU.ko(); AU.honk(0.7);
     ticker(`你一翅膀把 ${o.name} 扇下了车！`);
     o.koByPlayer = true;
   } else if (o.isPlayer) {
@@ -1080,7 +1081,7 @@ try {
   $('loading').textContent = '你的浏览器不支持 WebGL，玩不了 3D 版 😢';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1.25 : 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -1097,13 +1098,45 @@ if (!LOW) {
   composer.addPass(bloom);
   composer.addPass(new THREE.OutputPass());
 }
+// ---------- 画质：高 / 中 / 低，「自动」会在帧率不够时往下降 ----------
+const QUALITY = { setting: localStorage.getItem('pr_quality') || 'auto', level: LOW ? 1 : 2, t: 0, frames: 0, grace: 3 };
+const QNAME = ['低', '中', '高'];
+function applyQuality(level) {
+  QUALITY.level = level;
+  const dpr = window.devicePixelRatio || 1;
+  const pr = level === 2 ? Math.min(dpr, 1.5) : level === 1 ? Math.min(dpr, LOW ? 1.25 : 1) : Math.min(dpr, 0.8);
+  renderer.setPixelRatio(pr);
+  if (composer) composer.setPixelRatio(pr);
+  const sz = level === 2 ? 2048 : 1024;
+  if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  OUTLINE_MESHES.forEach((m) => { m.visible = level >= 1; });
+  resize();
+  const b = document.getElementById('qualityBtn');
+  if (b) b.textContent = `画质：${QUALITY.setting === 'auto' ? '自动（当前' + QNAME[level] + '）' : QNAME[level]}`;
+}
+function cycleQuality() {
+  const order = ['auto', 'high', 'mid', 'low'];
+  QUALITY.setting = order[(order.indexOf(QUALITY.setting) + 1) % order.length];
+  localStorage.setItem('pr_quality', QUALITY.setting);
+  applyQuality(QUALITY.setting === 'auto' ? (LOW ? 1 : 2) : { high: 2, mid: 1, low: 0 }[QUALITY.setting]);
+}
+function watchFps(real) {
+  if (QUALITY.setting !== 'auto' || QUALITY.level === 0 || !(G.mode === 'race' || G.mode === 'attract')) { QUALITY.t = 0; QUALITY.frames = 0; return; }
+  if (QUALITY.grace > 0) { QUALITY.grace -= real; return; }
+  QUALITY.t += real; QUALITY.frames++;
+  if (QUALITY.t >= 2.5) {
+    const fps = QUALITY.frames / QUALITY.t;
+    QUALITY.t = 0; QUALITY.frames = 0;
+    if (fps < 48) { applyQuality(QUALITY.level - 1); QUALITY.grace = 2; }
+  }
+}
 function resize() {
   const r = view.getBoundingClientRect();
   const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
   renderer.setSize(w, h, false);
   if (composer) composer.setSize(w, h);
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr);
   hudScale = hud.width / W;
 }
@@ -1459,7 +1492,7 @@ const hemi = new THREE.HemisphereLight('#cfe9ff', '#e8d6a8', 1.1);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight('#ffffff', 2.4);
 sun.castShadow = true;
-sun.shadow.mapSize.set(LOW ? 1024 : 4096, LOW ? 1024 : 4096);
+sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 220 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
@@ -1547,11 +1580,12 @@ OUTLINE.onBeforeCompile = (sh) => {
     gl_Position = projectionMatrix * mvPosition;`);
 };
 const OUTLINES = !LOW;
+const OUTLINE_MESHES = [];
 function outline(root) {
   if (!OUTLINES) return;
   const list = [];
   root.traverse((o) => { if (o.isMesh && !o.userData.noOutline && o.material !== FLAME && !(o.material.transparent) && !(o.material.isMeshBasicMaterial)) list.push(o); });
-  list.forEach((o) => { const m = new THREE.Mesh(o.geometry, OUTLINE); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.castShadow = false; m.userData.noOutline = true; o.parent.add(m); });
+  list.forEach((o) => { const m = new THREE.Mesh(o.geometry, OUTLINE); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.castShadow = false; m.userData.noOutline = true; m.visible = QUALITY.level >= 1; o.parent.add(m); OUTLINE_MESHES.push(m); });
 }
 function buildRiderModel(def) {
   const addMesh = (parent, geo, material, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, shadow = true) =>
@@ -1960,6 +1994,21 @@ function buildWorld() {
   SHOTS.forEach((m) => { m.visible = false; });
   PARTS.length = 0;
   camInit = false;
+  warmup();
+}
+function warmup() {
+  const restore = [];
+  const show = (o) => { restore.push([o, o.visible]); o.visible = true; };
+  SHOTS.forEach(show);
+  MODELS.forEach((m) => { const u = m.userData; show(m); u.flames.forEach(show); show(u.stars); show(u.warn); });
+  TRAFFIC_POOL.truck.concat(TRAFFIC_POOL.trike).forEach(show);
+  if (W3.group) W3.group.children.forEach(show);
+  OUTLINE_MESHES.forEach(show);
+  [clouds, stars, rain, sunDisc, sunGlow].forEach(show);
+  const pc = partIM.count; partIM.count = 1;
+  try { renderer.compile(scene, camera); if (composer) composer.render(); else renderer.render(scene, camera); } catch (_e) {}
+  partIM.count = pc;
+  restore.forEach(([o, v]) => { o.visible = v; });
 }
 function setItemMatrix(it, t) {
   if (it.taken) { _m4.makeScale(0, 0, 0); it.hidden = true; }
@@ -2126,7 +2175,7 @@ function render3D(dt) {
       r.scr = { x: bot.x, y: bot.y, w: h * 0.75, h, vis: G.rf };
     } else r.scr = null;
   }
-  if (composer) composer.render(); else renderer.render(scene, camera);
+  if (composer && QUALITY.level === 2) composer.render(); else renderer.render(scene, camera);
 }
 // 速度线、闪电（画在 HUD 层）
 function drawOverlayFX() {
@@ -2269,6 +2318,7 @@ function showScreen(id) {
   $('pauseBtn').classList.toggle('on', inRace && isTouch);
 }
 function startRace(ti) {
+  QUALITY.grace = 3;
   if (ti + 1 > SAVE.unlocked) return;
   AU.init();
   SAVE.sel = ti; persist();
@@ -2381,6 +2431,7 @@ function finishRace() {
 $('againBtn').addEventListener('click', () => startRace(G.ti));
 $('garageBtn').addEventListener('click', showGarage);
 $('resumeBtn').addEventListener('click', togglePause);
+$('qualityBtn').addEventListener('click', cycleQuality);
 $('restartBtn').addEventListener('click', () => startRace(G.ti));
 $('quitBtn').addEventListener('click', showGarage);
 $('pauseBtn').addEventListener('click', () => { if (G.mode === 'race' || G.mode === 'intro' || G.mode === 'paused') togglePause(); });
@@ -2398,6 +2449,7 @@ function loop(now) {
   while (acc >= DT && steps < 600) { update(DT); acc -= DT; steps++; }
   // 相机和动画跟着游戏时间走（慢镜头、暂停时也一致）
   render3D(G.mode === 'paused' || G.mode === 'results' ? 0 : steps * DT);
+  watchFps(real);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, hud.width, hud.height);
   ctx.setTransform(hudScale, 0, 0, hudScale, 0, 0);
@@ -2405,7 +2457,7 @@ function loop(now) {
   if (G.mode !== 'attract' && G.mode !== 'garage') drawHUD(); else drawAttract();
   requestAnimationFrame(loop);
 }
-resize();
+applyQuality(QUALITY.setting === 'auto' ? (LOW ? 1 : 2) : { high: 2, mid: 1, low: 0 }[QUALITY.setting] ?? 2);
 showGarage();
 $('loading').remove();
 requestAnimationFrame(loop);
