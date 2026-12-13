@@ -116,6 +116,10 @@
   }
   .go:active { transform: translateY(3px); box-shadow: 0 2px 0 #b45309; }
   @media (max-height: 560px) { .go { position: sticky; bottom: 0; } .panel { padding-bottom: 8px; } }
+  .online-row { display: flex; gap: 12px; align-items: stretch; margin-top: 12px; flex-wrap: wrap; }
+  .online-row label { display: flex; align-items: center; gap: 8px; font-weight: 900; color: #c9c5f0; }
+  .online-row input { width: 150px; padding: 10px 12px; border-radius: 10px; border: 2px solid #3b3870; background: #1c1a3a; color: #fff; font: 700 15px var(--cn); }
+  .go.online { flex: 1; margin-top: 0; font-size: 20px; background: linear-gradient(180deg, #4cc9f0, #3a86ff); color: #04122e; box-shadow: 0 5px 0 #1d4ed8, 0 0 30px rgba(58,134,255,.35); animation: none; }
   .go small { display: block; font: 900 11px var(--mono); letter-spacing: .3em; opacity: .7; margin-top: 2px; }
   @keyframes pulse { 50% { filter: brightness(1.12); } }
 
@@ -198,6 +202,10 @@
       </div>
     </div>
     <button class="go" id="goBtn">开 飙 ！<small>PRESS ENTER</small></button>
+    <div class="online-row">
+      <label>花名 <input id="nickInput" maxlength="10" placeholder="给自己起个名"></label>
+      <button class="go online" id="onlineBtn">🌐 联机对战<small>随机匹配 · 最多 8 人 · 空位由电脑补上</small></button>
+    </div>
   </div>
 </div>
 
@@ -215,6 +223,16 @@
       <button id="nextBtn" class="pri">下一赛道 ▶ <kbd>Enter</kbd></button>
       <button id="garageBtn">🔧 回车库 <kbd>G</kbd></button>
     </div>
+  </div>
+</div>
+
+<!-- 联机匹配 -->
+<div class="screen" id="online">
+  <div class="panel res" style="max-width:560px;text-align:center">
+    <h2 id="onTitle">匹配中…</h2>
+    <div class="sub" id="onSub">正在寻找其他鹈鹕</div>
+    <div class="box" style="text-align:left"><h3>ROOM · 本局选手</h3><div class="rw" id="onList"></div></div>
+    <div class="btns"><button id="onCancel">取消</button></div>
   </div>
 </div>
 
@@ -630,7 +648,7 @@ function makeRider(def, isPlayer) {
   };
 }
 
-function setupRace(ti, attract) {
+function setupRace(ti, attract, roster) {
   buildTrack(ti, attract);
   G.riders = []; G.shots = []; G.parts = []; G.texts = []; G.ticker = []; G.bubbles = [];
   G.time = 0; G.combo = 0; G.comboT = 0; G.slowmo = 0; G.hitstop = 0; G.shake = 0; G.flash = 0; G.endT = 0;
@@ -657,11 +675,12 @@ function setupRace(ti, attract) {
     r.grudge = SAVE.grudge[d.name] || 0;
     G.riders.push(r);
   });
-  // 发车格：玩家在最后一排
-  const order = G.riders.slice(1).sort(() => Math.random() - 0.5);
-  order.unshift(P);
+  if (roster) netRiders(roster, ti);
+  // 发车格：单机时玩家在最后一排；联机按座位号排
+  const order = roster ? G.riders.slice() : G.riders.slice(1).sort(() => Math.random() - 0.5);
+  if (!roster) order.unshift(G.player);
   order.forEach((r, i) => { const row = (i / 2) | 0; r.z = (10 + row * 3) * SEG; r.x = i % 2 ? 0.42 : -0.42; r.prevZ = r.z; });
-  if (!attract) { P.x = -0.42; }
+  if (!attract && !roster) { G.player.x = -0.42; }
   updatePlaces();
   buildWorld();
 }
@@ -715,6 +734,7 @@ function startAttack(r, side) {
   if (r.atk > 0 || r.state !== 'ride' || r.air) return;
   const w = r.weapon ? WEAPONS[r.weapon.type] : null;
   r.atkSide = side;
+  r.atkSeq = (r.atkSeq || 0) + 1;
   if (w && w.throw) { throwCoconut(r); return; }
   r.atk = r.atkDur = w ? w.atk : 0.26; r.atkHit = false;
   r.atkCd = r.isPlayer ? (w ? w.cd : 0.38) : r.atkCd;
@@ -755,6 +775,7 @@ function useWeapon(r) {
 }
 function throwCoconut(r) {
   G.shots.push({ z: r.z + 150, x: r.x, speed: r.speed + BASE_MAX * 0.55, owner: r, life: 1.4, kind: 'coco' });
+  if (NET.on) netSend({ t: 'shot', o: r.slot, z: Math.round(r.z + 150), x: r.x, sp: Math.round(r.speed + BASE_MAX * 0.55), k: 'coco' });
   r.atk = r.atkDur = 0.22; r.atkHit = true;
   r.atkCd = r.isPlayer ? WEAPONS.coco.cd : rand(1.2, 2.2);
   useWeapon(r);
@@ -781,6 +802,18 @@ function land(r) {
 }
 function hurt(o, dmg, by, side, kind, w) {
   if (o.state !== 'ride' || o.inv > 0) return;
+  if (NET.on && o.remote) {
+    NET.hitsOut = NET.hitsOut || {}; NET.hitsOut[o.slot] = (NET.hitsOut[o.slot] || 0) + 1;
+    netSend({ t: 'hit', to: o.slot, by: by ? by.slot : -1, dmg: Math.round(dmg), side, kind, w: w ? WEAPON_KEYS.indexOf(Object.keys(WEAPONS).find((k) => WEAPONS[k] === w)) : -1,
+      stun: kind === 'spit' ? 1.2 : kind === 'coco' ? 1.4 : kind === 'stomp' ? 0.9 : 0 });
+    feathers(o, kind === 'weapon' || kind === 'stomp' ? 16 : 9);
+    if (by && by.isPlayer) {
+      const s = scrOf(o);
+      G.hitstop = 0.025; G.shake = Math.max(G.shake, 6); AU.slap();
+      txt(s.x + rand(-20, 20), s.y - s.h * 0.9, kind === 'coco' ? '椰子爆头！' : kind === 'stomp' ? '踩扁！' : kind === 'weapon' ? pick(w.word) : pick(['啪！', '啪啪！', '嘎！']), '#ffe08a', 36);
+    }
+    return;
+  }
   o.hp -= dmg; o.x += side * 0.13; o.wobble = 0.4; o.speed *= 0.93;
   if (G.stats) { if (by && by.isPlayer) G.stats.landed++; if (o.isPlayer) G.stats.taken++; }
   const involved = o.isPlayer || (by && by.isPlayer);
@@ -802,16 +835,9 @@ function knockOut(o, by, side, why) {
   o.fly = { t: 0, x: 0, vx: side * 1.6, spin: side * 10, rot: 0, bx: 0, bvx: side * 0.7 };
   const s = scrOf(o);
   feathers(o, 26, o.def.jacket ? '#333' : '#ffffff');
-  if (by && by.isPlayer) {
-    const P = G.player;
-    P.kos++;
-    G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 7;
-    const names = ['', 'KO！', '双杀！', '三连扇！', '鹈鹕之怒！！', '海岸之王！！！'];
-    txt(W / 2, H * 0.36, names[Math.min(G.combo, 5)], G.combo > 1 ? '#ff4d6d' : '#ffe08a', G.combo > 1 ? 64 : 54, 1.4, true);
-    G.slowmo = 0.3; G.shake = 12; AU.ko(); AU.honk(0.7);
-    ticker(`你一翅膀把 ${o.name} 扇下了车！`);
-    o.koByPlayer = true;
-  } else if (o.isPlayer) {
+  if (NET.on && by && by.remote) netSend({ t: 'ko', v: o.slot, by: by.slot });
+  if (by && by.isPlayer) creditKO(o);
+  else if (o.isPlayer) {
     if (G.stats) G.stats.crashes++;
     txt(W / 2, H * 0.4, why === 'crash' ? '撞车啦——！' : '嘎——！！', '#ff6b6b', 58, 1.6, true);
     G.shake = 18; AU.crash(); AU.honk(0.6);
@@ -822,6 +848,16 @@ function knockOut(o, by, side, why) {
     ticker(by ? `${by.name} 把 ${o.name} 扇飞了` : `${o.name} ${why === 'oil' ? '滑倒了' : '撞车了'}`);
   }
   if (!o.isPlayer && o.def.ko) bubble(o, pick(o.def.ko), 2.2);
+}
+function creditKO(o) {
+  const P = G.player;
+  P.kos++;
+  G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 7;
+  const names = ['', 'KO！', '双杀！', '三连扇！', '鹈鹕之怒！！', '海岸之王！！！'];
+  txt(W / 2, H * 0.36, names[Math.min(G.combo, 5)], G.combo > 1 ? '#ff4d6d' : '#ffe08a', G.combo > 1 ? 64 : 54, 1.4, true);
+  G.slowmo = NET.on ? 0 : 0.3; G.shake = 12; AU.ko(); AU.honk(0.7);
+  ticker(`你一翅膀把 ${o.name} 扇下了车！`);
+  o.koByPlayer = true;
 }
 function recover(r) {
   r.state = 'ride';
@@ -834,6 +870,7 @@ function spit(r) {
   if (r.pouch <= 0 || r.state !== 'ride') return false;
   r.pouch--;
   G.shots.push({ z: r.z + 120, x: r.x, speed: r.speed + BASE_MAX * 0.65, owner: r, life: 1.3 });
+  if (NET.on) netSend({ t: 'shot', o: r.slot, z: Math.round(r.z + 120), x: r.x, sp: Math.round(r.speed + BASE_MAX * 0.65), k: 'fish' });
   if (r.isPlayer || near(r)) AU.spit();
   return true;
 }
@@ -874,7 +911,7 @@ function findFoe(r) {
     const dz = o.z - r.z;
     if (dz < -350 || dz > 1100) continue;
     let d = Math.abs(dz) / 400 + Math.abs(o.x - r.x);
-    if (o.isPlayer) d -= 0.6 + (r.grudge || 0) * 0.5;
+    if (o.isPlayer || o.human) d -= 0.6 + (r.grudge || 0) * 0.5;
     if (d < bd) { bd = d; best = o; }
   }
   return best;
@@ -887,8 +924,13 @@ function obstacleAhead(r) {
   }
   return best;
 }
+function nearestHuman(r) {
+  let best = null, bd = 1e12;
+  for (const o of G.riders) { if ((o.isPlayer || o.human) && o !== r && o.state === 'ride' && !o.finished) { const d = Math.abs(o.z - r.z); if (d < bd) { bd = d; best = o; } } }
+  return best;
+}
 function autoInput(r) {
-  const P = G.player;
+  const P = NET.on && !r.isPlayer ? (nearestHuman(r) || G.player) : G.player;
   r.thinkT -= 1 / 60;
   if (r.thinkT <= 0) { r.thinkT = rand(1.2, 3); r.targetX = rand(-0.7, 0.7); }
   let tx = r.targetX;
@@ -1028,17 +1070,18 @@ function collisions(dt) {
       const dz = b.z - a.z, dx = b.x - a.x;
       if (Math.abs(dz) < 170 && Math.abs(dx) < 0.24) {
         const push = (0.24 - Math.abs(dx)) * 0.5 * (dx >= 0 ? 1 : -1);
-        a.x -= push; b.x += push;
+        if (!a.remote) a.x -= push;
+        if (!b.remote) b.x += push;
         const back = dz > 0 ? a : b, front = dz > 0 ? b : a;
-        if (back.speed > front.speed) back.speed = lerp(back.speed, front.speed, 0.3);
-        const ram = (x, y) => { if (x.nitro > 0 && x.ramCd <= 0 && y.inv <= 0) { x.ramCd = 0.5; hurt(y, 40, x, Math.sign(y.x - x.x) || 1, 'ram'); } };
+        if (back.speed > front.speed && !back.remote) back.speed = lerp(back.speed, front.speed, 0.3);
+        const ram = (x, y) => { if (!x.remote && x.nitro > 0 && x.ramCd <= 0 && y.inv <= 0) { x.ramCd = 0.5; hurt(y, 40, x, Math.sign(y.x - x.x) || 1, 'ram'); } };
         ram(a, b); ram(b, a);
       }
     }
   }
-  // 车流和路边物件
+  // 车流和路边物件（联机时只算自己控制的骑手）
   for (const r of rs) {
-    if (r.state !== 'ride') continue;
+    if (r.state !== 'ride' || r.remote) continue;
     for (const t of G.traffic) {
       const dz = t.z - r.z;
       if (r.air && r.air.h > 1.5) break;
@@ -1075,12 +1118,12 @@ function collisions(dt) {
           continue;
         }
         if (it.type === 'crate') {
-          if (dx < 0.28 && !r.air && !r.weapon) { it.taken = true; giveWeapon(r); }
+          if (dx < 0.28 && !r.air && !r.weapon) { it.taken = true; netTakeSend(i, seg, it); giveWeapon(r); }
           continue;
         }
         if (dx > 0.24 || r.air) continue;
         if (!r.isPlayer && !(r.def.spitter && it.type === 'fish')) continue;
-        it.taken = true;
+        it.taken = true; netTakeSend(i, seg, it);
         if (it.type === 'gold') {
           r.nitro = 3; SAVE_RUN.gold++;
           txt(W / 2, H * 0.5, '金鱼！超级加速！+15', '#ffd34d', 40, 1.2, true); AU.gold(); G.shake = 6;
@@ -1099,6 +1142,7 @@ function updShots(dt) {
     for (const o of G.riders) {
       if (o === s.owner || o.state !== 'ride' || o.inv > 0) continue;
       if (Math.abs(o.z - s.z) < 170 && Math.abs(o.x - s.x) < 0.22) {
+        if (s.owner.remote) { splats(o, 10, s.kind === 'coco' ? '#6b4423' : '#f4a261'); s.life = 0; break; }
         const coco = s.kind === 'coco';
         o.stun = coco ? 1.4 : 1.2;
         splats(o, 14, coco ? '#6b4423' : '#f4a261');
@@ -1148,7 +1192,8 @@ function update(dt) {
     AU.engine(keys.up ? 0.7 : 0.1, true, false);
     return;
   }
-  const racing = G.mode === 'race' || G.mode === 'finish' || G.mode === 'attract';
+  // 联机时自己冲线后也继续算（房主还要替其他人驱动电脑对手）
+  const racing = G.mode === 'race' || G.mode === 'finish' || G.mode === 'attract' || (G.mode === 'results' && NET.on);
   if (!racing) return;
   if (G.mode === 'race') {
     G.time += dt; G.stats.total += dt;
@@ -1162,6 +1207,7 @@ function update(dt) {
   }
   if (G.T.rain && Math.random() < dt * 0.08) { G.flash = 1; setTimeout(() => AU.thunder(), 300); }
   for (const r of G.riders) {
+    if (r.remote) { netFollow(r, dt); continue; }
     const inp = r.isPlayer ? playerInput(r) : autoInput(r);
     if (G.mode === 'finish' && !r.isPlayer && !r.finished) inp.acc = true;
     updRider(r, dt, inp);
@@ -1169,12 +1215,13 @@ function update(dt) {
   for (const t of G.traffic) t.z += t.speed * dt;
   collisions(dt);
   updShots(dt);
+  if (NET.on) netTick(dt);
   // 终点
   for (const r of G.riders) {
     if (!r.finished && r.z >= G.finishZ) {
       r.finished = true; r.finishTime = G.time;
       if (r.isPlayer && G.mode === 'race') {
-        G.mode = 'finish'; G.endT = 2.4; G.slowmo = 0.8;
+        G.mode = 'finish'; G.endT = 2.4; G.slowmo = NET.on ? 0 : 0.8;
         updatePlaces();
         txt(W / 2, H * 0.38, r.place === 1 ? '冠军冲线！！' : `第 ${r.place} 名冲线！`, '#ffe08a', 60, 2.2, true);
         AU.ko(); AU.honk(1.2);
@@ -2673,10 +2720,228 @@ function drawHUD() {
 }
 
 // =====================================================================
+//  联机：随机匹配（服务器代码见仓库 rumble-server/）
+//  · 自己的鹈鹕自己算，12 次/秒广播；别人的鹈鹕只做平滑跟随
+//  · 电脑对手由房主（号码最小的真人）计算；房主掉线自动换人接管
+//  · 扇中别人时把「挨打」发给对方，由挨打的一方结算扣血和扇飞
+// =====================================================================
+const NET_URL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8788' : 'https://rumble.dada.you';
+const NET = { on: false, ws: null, slot: -1, hostSlot: -1, roster: [], offset: 0, rtt: 150, room: '', track: 0, startAt: 0, sendT: 0, pingAt: 0, pingTimer: 0, waitTimer: 0, started: false, name: '' };
+const HUMAN_COLORS = ['#1e90ff', '#ff7a00', '#22c55e', '#e11d48', '#a855f7', '#06b6d4', '#eab308', '#f472b6'];
+const HUMAN_BIKES = ['#00c2d1', '#3d3d3d', '#14532d', '#f1f5f9', '#312e81', '#0e7490', '#1f2937', '#831843'];
+const HUMAN_DEFS = HUMAN_COLORS.map((c, i) => ({ name: '玩家', color: c, bike: HUMAN_BIKES[i], gear: 'helmet', hp: 100, skill: 0.95, aggro: 0.55, hi: ['嘎！'], ko: ['可恶！'], grudge: '' }));
+const NICKS = ['飙车鹈', '大嘴侠', '海风骑士', '喉囊战神', '咸鱼翻身', '浪里白条', '嘎嘎怪', '翅膀哥', '海岸小霸王', '椰子射手'];
+const serverNow = () => Date.now() + NET.offset;
+const isHost = () => NET.slot >= 0 && NET.hostSlot === NET.slot;
+function netName() {
+  let n = (localStorage.getItem('pr_nick') || '').trim();
+  if (!n) { n = pick(NICKS) + (10 + ((Math.random() * 90) | 0)); localStorage.setItem('pr_nick', n); }
+  return n;
+}
+function netSend(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
+function netLeave() {
+  const ws = NET.ws;
+  NET.ws = null; NET.on = false; NET.started = false; NET.slot = -1;
+  clearInterval(NET.pingTimer); clearInterval(NET.waitTimer);
+  if (ws) { try { ws.close(); } catch (_e) {} }
+}
+async function startOnline() {
+  AU.init();
+  netLeave();
+  const nick = ($('nickInput').value || '').trim().slice(0, 10);
+  if (nick) localStorage.setItem('pr_nick', nick);
+  NET.name = netName();
+  $('nickInput').value = NET.name;
+  showScreen('online');
+  $('onTitle').textContent = '匹配中…'; $('onSub').textContent = '正在寻找其他鹈鹕'; $('onList').innerHTML = '';
+  if (G.mode !== 'attract') { setupRace(SAVE.sel % 3, true); G.mode = 'attract'; }
+  let m;
+  try {
+    const res = await fetch(NET_URL + '/match');
+    m = await res.json();
+    if (!m.room) throw new Error('no room');
+  } catch (_e) {
+    $('onTitle').textContent = '连不上联机服务器'; $('onSub').textContent = '请检查网络后再试，或者先单机练练手';
+    return;
+  }
+  NET.offset = m.now - Date.now(); NET.room = m.room; NET.track = m.track; NET.startAt = m.startAt; NET.started = false;
+  const ws = NET.ws = new WebSocket(NET_URL.replace(/^http/, 'ws') + `/room/${m.room}?name=${encodeURIComponent(NET.name)}&startAt=${m.startAt}&track=${m.track}`);
+  ws.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch (_e) { return; } netMsg(d); };
+  ws.onclose = () => { if (NET.ws === ws) netLost(); };
+  NET.pingTimer = setInterval(() => { if (ws.readyState === 1) { NET.pingAt = performance.now(); ws.send('p'); } }, 1000);
+  NET.waitTimer = setInterval(netWaitTick, 200);
+}
+function netWaitTick() {
+  if (NET.started) return;
+  const left = (NET.startAt - serverNow()) / 1000;
+  $('onSub').textContent = left > 4 ? `${Math.ceil(left - 4)} 秒后发车 · 空位由电脑鹈鹕补上` : '准备发车！';
+  if (left <= 4.2 && NET.slot >= 0 && NET.roster.length) netBegin();
+}
+function netRosterHTML() {
+  const by = new Map(NET.roster.map((p) => [p.slot, p.name]));
+  let ai = 0;
+  return Array.from({ length: 8 }, (_, i) => {
+    const human = by.has(i);
+    const nm = human ? by.get(i) : RIVALS[ai++ % RIVALS.length].name + '（电脑）';
+    return `<div class="${i === NET.slot ? 'new' : ''}"><span><b style="color:${human ? HUMAN_COLORS[i] : '#888'}">●</b> ${i + 1}号 ${esc(nm)}${i === NET.slot ? '（你）' : ''}${i === NET.hostSlot ? ' · 房主' : ''}</span></div>`;
+  }).join('');
+}
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function netMsg(m) {
+  switch (m.t) {
+    case 'welcome': NET.slot = m.slot; NET.offset = m.now - Date.now(); break;
+    case 'pong': { const rtt = performance.now() - NET.pingAt; NET.rtt = lerp(NET.rtt, rtt, 0.3); NET.offset = lerp(NET.offset, m.now + rtt / 2 - Date.now(), 0.4); break; }
+    case 'roster': netRoster(m); break;
+    case 's': netStates(m); break;
+    case 'hit': NET.hitsIn = (NET.hitsIn || 0) + 1; netHit(m); break;
+    case 'ko': if (m.by === NET.slot) { const v = G.riders.find((r) => r.slot === m.v); if (v) creditKO(v); } break;
+    case 'take': { const it = G.segs[m.s] && G.segs[m.s].items[m.k]; if (it) it.taken = true; break; }
+    case 'shot': { const o = G.riders.find((r) => r.slot === m.o); if (o && NET.started) G.shots.push({ z: m.z, x: m.x, speed: m.sp, owner: o, life: m.k === 'coco' ? 1.4 : 1.3, kind: m.k === 'coco' ? 'coco' : undefined }); break; }
+  }
+}
+function netRoster(m) {
+  NET.roster = m.players; NET.hostSlot = m.host; NET.startAt = m.startAt;
+  if (!NET.started) {
+    $('onTitle').textContent = `匹配中… ${m.players.length}/8 人`;
+    $('onList').innerHTML = netRosterHTML();
+    return;
+  }
+  const here = new Set(m.players.map((p) => p.slot));
+  for (const p of m.players) {
+    const r = G.riders.find((o) => o.slot === p.slot);
+    if (r && !r.isPlayer && !r.human) { r.human = true; r.ai = false; r.remote = true; r.name = p.name; }
+  }
+  for (const r of G.riders) {
+    if (r.human && !here.has(r.slot)) { r.human = false; r.ai = true; ticker(`${r.name} 掉线了，由电脑接管`); }
+    if (r.ai) r.remote = !isHost();
+  }
+}
+function netRiders(roster, ti) {
+  G.riders = [];
+  const by = new Map(roster.map((p) => [p.slot, p.name]));
+  let ai = 0;
+  for (let slot = 0; slot < 8; slot++) {
+    let r;
+    if (by.has(slot)) {
+      r = makeRider(HUMAN_DEFS[slot], slot === NET.slot);
+      r.name = slot === NET.slot ? '你' : by.get(slot);
+      r.human = true; r.maxSpeed = BASE_MAX; r.accel = BASE_MAX / 4.2; r.maxHp = r.hp = 100; r.cap = 3;
+    } else {
+      const d = RIVALS[ai++ % RIVALS.length];
+      r = makeRider(d, false);
+      r.ai = true;
+      r.maxHp = r.hp = Math.round(d.hp * (1 + 0.12 * ti));
+      r.dmg = Math.round((10 + d.aggro * 7) * (1 + 0.08 * ti));
+      r.maxSpeed = BASE_MAX * 1.5; r.accel = BASE_MAX / 4.5; r.cap = 3; r.pouch = d.spitter ? 2 : 0;
+    }
+    r.slot = slot;
+    r.remote = slot !== NET.slot && !(r.ai && isHost());
+    G.riders.push(r);
+  }
+  G.player = G.riders.find((r) => r.slot === NET.slot);
+  PL.slap = 26; PL.cap = 3;
+  G.aiMul = G.T.ai;
+}
+function netBegin() {
+  NET.started = true; NET.on = true;
+  clearInterval(NET.waitTimer);
+  SAVE_RUN.gold = 0; SAVE_RUN.extra = 0;
+  setupRace(NET.track, false, NET.roster);
+  if (!G.player) { netLeave(); showGarage(); return; }
+  G.mode = 'intro'; G.lastBeep = 4;
+  G.count = Math.max(1, (NET.startAt - serverNow()) / 1000);
+  for (const k in press) press[k] = false;
+  QUALITY.grace = 3;
+  showScreen(null);
+}
+function netLost() {
+  const wasRacing = NET.started && (G.mode === 'race' || G.mode === 'intro' || G.mode === 'finish');
+  netLeave();
+  if (wasRacing) {
+    for (const r of G.riders) if (!r.isPlayer) { r.remote = false; if (r.human) { r.human = false; r.ai = true; } r.net = null; }
+    ticker('联机断开了，剩下的路和电脑比');
+  } else if ($('online').classList.contains('on')) {
+    $('onTitle').textContent = '联机断开了'; $('onSub').textContent = '房间可能已经开赛或满员，再试一次吧';
+  }
+}
+// 每秒 12 次：广播自己控制的骑手（自己 + 房主身份下的电脑对手）
+function netTick(dt) {
+  NET.sendT += dt;
+  if (NET.sendT < 1 / 12) return;
+  NET.sendT = 0;
+  const rows = [];
+  for (const r of G.riders) {
+    if (r.remote) continue;
+    rows.push([r.slot, Math.round(r.z), +r.x.toFixed(3), Math.round(r.speed), +r.steer.toFixed(2), r.state === 'crash' ? 1 : 0, Math.max(0, Math.round(r.hp)), r.maxHp, r.pouch,
+      r.weapon ? WEAPON_KEYS.indexOf(r.weapon.type) + 1 : 0, r.weapon ? r.weapon.uses : 0, r.atkSeq || 0, r.atkSide, r.windup > 0 ? 1 : 0,
+      (r.nitro > 0 ? 1 : 0) | (r.stun > 0 ? 2 : 0) | (r.inv > 0 ? 4 : 0), r.air ? +r.air.h.toFixed(2) : 0, r.air ? +r.air.vy.toFixed(2) : 0, +(r.lift || 0).toFixed(2),
+      r.fly ? +r.fly.vx.toFixed(2) : 0, r.finished ? 1 : 0, r.finished ? +r.finishTime.toFixed(2) : 0]);
+  }
+  netSend({ t: 's', ts: Math.round(serverNow()), r: rows });
+}
+function netStates(m) {
+  if (!NET.started) return;
+  for (const a of m.r || []) {
+    const [slot, z, x, speed, steer, st, hp, maxHp, pouch, wt, wu, seq, side, wind, flags, airH, airVy, lift, flyVx, fin, ft] = a;
+    const r = G.riders.find((o) => o.slot === slot);
+    if (!r || !r.remote) continue;
+    r.net = { z, x, speed, steer, t: m.ts };
+    r.hp = hp; r.maxHp = maxHp; r.pouch = pouch;
+    r.weapon = wt ? { type: WEAPON_KEYS[wt - 1], uses: wu } : null;
+    if (seq !== r.atkSeqSeen) {
+      if (r.atkSeqSeen !== undefined) { r.atkSide = side; const w = r.weapon && WEAPONS[r.weapon.type]; r.atk = r.atkDur = w && !w.throw ? w.atk : 0.26; }
+      r.atkSeqSeen = seq;
+    }
+    r.windup = wind ? 0.2 : 0; if (wind) r.atkSide = side;
+    r.nitro = flags & 1 ? 0.3 : 0; r.stun = flags & 2 ? 0.3 : 0; r.inv = flags & 4 ? 0.3 : 0;
+    r.lift = lift;
+    if (airH > 0 || airVy !== 0) { if (!r.air) r.air = { h: airH, vy: airVy }; else { r.air.h = airH; r.air.vy = airVy; } } else r.air = null;
+    if (st && r.state !== 'crash') {
+      const sd = Math.sign(flyVx) || 1;
+      r.state = 'crash'; r.fly = { t: 0, x: 0, vx: flyVx || sd * 1.6, spin: sd * 10, rot: 0, bx: 0, bvx: sd * 0.7 };
+      feathers(r, 20, r.def.jacket ? '#333' : '#ffffff');
+    } else if (!st && r.state === 'crash') { r.state = 'ride'; r.fly = null; }
+    if (fin && !r.finished) { r.finished = true; r.finishTime = ft; }
+  }
+}
+// 别人控制的骑手：按最近一次的状态外推，再柔和地拉回去
+function netFollow(r, dt) {
+  r.atk = Math.max(0, r.atk - dt); r.windup = Math.max(0, r.windup - dt);
+  r.prevZ = r.z;
+  if (r.state === 'crash' && r.fly) {
+    const f = r.fly;
+    f.t += dt; f.x += f.vx * dt; f.vx *= Math.pow(0.25, dt); f.rot += f.spin * dt * (f.t < 1.1 ? 1 : 0.15);
+    f.bx += f.bvx * dt; f.bvx *= Math.pow(0.2, dt);
+  }
+  if (r.air) { r.air.vy -= 22 * dt; r.air.h = Math.max(0, r.air.h + r.air.vy * dt); }
+  const n = r.net;
+  if (!n) { r.z += r.speed * dt; return; }
+  const age = clamp((serverNow() - n.t) / 1000, 0, 0.6);
+  const pred = n.z + n.speed * age;
+  r.speed = n.speed; r.steer = lerp(r.steer, n.steer, Math.min(1, dt * 10));
+  r.z += r.speed * dt;
+  r.z += (pred - r.z) * Math.min(1, dt * 6);
+  if (Math.abs(pred - r.z) > 4000) r.z = pred;
+  r.x += (n.x - r.x) * Math.min(1, dt * 10);
+}
+// 别人扇中了「我控制的」骑手：在这里结算
+function netHit(m) {
+  const o = G.riders.find((r) => r.slot === m.to);
+  if (!o || o.remote) return;
+  const by = G.riders.find((r) => r.slot === m.by) || null;
+  const w = m.w >= 0 ? WEAPONS[WEAPON_KEYS[m.w]] : null;
+  if (o.state !== 'ride' || o.inv > 0) return;
+  if (m.stun) o.stun = Math.max(o.stun, m.stun);
+  if (w && w.yank) o.speed *= 0.6;
+  hurt(o, m.dmg, by, m.side || 1, m.kind, w);
+}
+function netTakeSend(i, seg, it) { if (NET.on) netSend({ t: 'take', s: i, k: seg.items.indexOf(it) }); }
+
+// =====================================================================
 //  流程 / 界面
 // =====================================================================
 function showScreen(id) {
-  ['garage', 'results', 'pause'].forEach((s) => $(s).classList.toggle('on', s === id));
+  ['garage', 'results', 'pause', 'online'].forEach((s) => $(s).classList.toggle('on', s === id));
   const inRace = !id;
   $('touch').classList.toggle('on', inRace && isTouch);
   $('pauseBtn').classList.toggle('on', inRace && isTouch);
@@ -2693,6 +2958,7 @@ function startRace(ti) {
   showScreen(null);
 }
 function togglePause() {
+  if (NET.on && G.mode !== 'paused') return;
   if (G.mode === 'paused') { G.mode = G.prevMode; showScreen(null); }
   else { G.prevMode = G.mode; G.mode = 'paused'; AU.engine(0, false, false); showScreen('pause'); }
 }
@@ -2741,6 +3007,7 @@ function renderGarage() {
 $('goBtn').addEventListener('click', () => startRace(SAVE.sel || 0));
 
 function finishRace() {
+  if (NET.on) return finishOnline();
   G.mode = 'results'; AU.music = false; AU.engine(0, false, false);
   const P = G.player;
   // 没冲线的按当前速度估算到达时间
@@ -2792,14 +3059,40 @@ function finishRace() {
   $('nextBtn').onclick = () => startRace(nextOk ? ti + 1 : ti);
   showScreen('results');
 }
-$('againBtn').addEventListener('click', () => startRace(G.ti));
-$('garageBtn').addEventListener('click', showGarage);
+function finishOnline() {
+  G.mode = 'results'; AU.music = false; AU.engine(0, false, false);
+  const P = G.player;
+  for (const r of G.riders) if (!r.finished) r.finishTime = G.time + (G.finishZ - r.z) / Math.max(r.speed, BASE_MAX * 0.6) + (r.state === 'crash' ? r.crashT || 1 : 0);
+  const arr = G.riders.slice().sort((a, b) => a.finishTime - b.finishTime);
+  arr.forEach((r, i) => { r.place = i + 1; });
+  const place = P.place;
+  const humans = G.riders.filter((r) => r.isPlayer || r.human).length;
+  const lines = [[`联机第 ${place} 名`, Math.round([180, 130, 95, 70, 50, 38, 26, 16][place - 1] * (1 + G.ti * 0.2))]];
+  if (P.kos) lines.push([`扇飞 ${P.kos} 只`, P.kos * 30]);
+  if (SAVE_RUN.gold) lines.push([`金鱼 ×${SAVE_RUN.gold}`, SAVE_RUN.gold * 15]);
+  if (humans > 1) lines.push([`和 ${humans - 1} 位真人同场`, 20 * (humans - 1)]);
+  const total = lines.reduce((a, l) => a + l[1], 0);
+  SAVE.coins += total; SAVE.races++; SAVE.kos += P.kos; if (place === 1) SAVE.wins++;
+  persist();
+  $('resTitle').textContent = place === 1 ? '🏆 联机冠军！' : `联机第 ${place} 名`;
+  $('resSub').textContent = `${G.T.name} · ${humans} 位真人 + ${8 - humans} 只电脑鹈鹕 · 扇飞 ${P.kos} 只`;
+  $('resTable').innerHTML = arr.map((r) => `<tr class="${r.isPlayer ? 'me' : ''}"><td class="pl">${r.place}</td><td>${r.isPlayer ? '🫵 你' : (r.human ? '🌐 ' : '') + esc(r.name)}</td><td class="r">${r.finished ? r.finishTime.toFixed(1) + 's' : '未完赛'}</td></tr>`).join('');
+  $('resRw').innerHTML = lines.map((l) => `<div><span>${l[0]}</span><b>+${l[1]}</b></div>`).join('') + `<div class="sum"><span>合计</span><b>🐟 +${total}</b></div><div><span>当前小鱼干</span><b>🐟 ${SAVE.coins}</b></div>`;
+  $('nextBtn').textContent = '🌐 再匹配一局 ▶';
+  $('nextBtn').onclick = () => startOnline();
+  showScreen('results');
+}
+$('againBtn').addEventListener('click', () => (NET.started ? startOnline() : startRace(G.ti)));
+$('garageBtn').addEventListener('click', () => { netLeave(); showGarage(); });
+$('onlineBtn').addEventListener('click', startOnline);
+$('onCancel').addEventListener('click', () => { netLeave(); showGarage(); });
+$('nickInput').value = localStorage.getItem('pr_nick') || '';
 $('resumeBtn').addEventListener('click', togglePause);
 $('qualityBtn').addEventListener('click', cycleQuality);
 $('restartBtn').addEventListener('click', () => startRace(G.ti));
-$('quitBtn').addEventListener('click', showGarage);
+$('quitBtn').addEventListener('click', () => { netLeave(); showGarage(); });
 $('pauseBtn').addEventListener('click', () => { if (G.mode === 'race' || G.mode === 'intro' || G.mode === 'paused') togglePause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && (G.mode === 'race' || G.mode === 'intro')) togglePause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !NET.on && (G.mode === 'race' || G.mode === 'intro')) togglePause(); });
 
 // =====================================================================
 //  主循环
@@ -2825,7 +3118,7 @@ applyQuality(QUALITY.setting === 'auto' ? (LOW ? 1 : 2) : { high: 2, mid: 1, low
 showGarage();
 $('loading').remove();
 requestAnimationFrame(loop);
-window.__PR = { G, SAVE: () => SAVE, startRace, keys, press, THREE, scene, camera, renderer, modelFor, RIVALS, PLAYER_DEF };
+window.__PR = { G, SAVE: () => SAVE, startRace, keys, press, THREE, scene, camera, renderer, modelFor, RIVALS, PLAYER_DEF, NET };
 </script>
 </body>
 </html>

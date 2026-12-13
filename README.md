@@ -104,6 +104,7 @@
 * **5 条赛道**：椰林海滨大道、夕阳渔港、跨海大桥（两侧护栏）、灯塔山道·夜（大起伏）、台风之夜·决赛（暴雨、闪电、侧风）。前三名解锁下一条，每条 3 颗星挑战。
 * **一路换景**：每条赛道分成几个景区——沙滩、挂满彩旗的小渔村、渔港码头（集装箱、塔吊）、一边岩壁一边大海的悬崖公路、会变暗的穿山隧道；海鸥群、海上帆船、路边草丛和野花。
 * **飞跃跳台**：冲上黄黑跳台会腾空，落到对手头上直接「踩扁」。
+* **随机匹配联机**：车库里点「🌐 联机对战」，自动进入正在凑人的房间（最多等 12 秒、最多 8 人），空位由电脑鹈鹕补上。每个玩家的鹈鹕由自己的浏览器计算并广播，电脑对手由房主计算（房主掉线自动换人接管），被扇中时由挨打的一方结算。联机局大家属性相同，不吃各自的升级。
 * **捡武器**：开过发光的「?」箱子随机拿到 🏄 冲浪板（重击）、🎣 鱼竿（最远、把人往后拽）、🥥 椰子（往前扔）、🌿 海带鞭（同时抽左右），用几次就坏；对手也会抢。
 * **成长**：赢小鱼干升级引擎 / 翅膀 / 喉囊 / 羽毛；台风决赛夺冠开启新赛季，对手更强、奖励更多。
 * **手感**：完美起步、打击停顿、屏幕震动、羽毛粒子、WebAudio 合成音效与冲浪摇滚小曲；手机上自动油门 + 触屏按钮。
@@ -127,6 +128,9 @@ Game/
 │   ├── index.html           # 《鹈鹕狂飙》3D 机车格斗竞速（Three.js，模型全部由代码生成）
 │   ├── vendor/three.min.js  # Three.js r187（含合并几何、泛光后期），MIT 许可见 three.LICENSE
 │   └── art/                 # 从游戏里渲染导出的高清立绘和预览图（大厅使用）
+├── rumble-server/           # 《鹈鹕狂飙》联机服务器（Cloudflare Workers + Durable Objects，地址 rumble.dada.you）
+│   ├── src/index.js         # GET /match 随机匹配；WS /room/<id> 房间实时转发
+│   └── wrangler.jsonc       # 部署配置
 ├── leaderboard-api/         # 全网排行榜后端（Cloudflare Workers + D1）
 │   ├── src/index.js         # GET/POST /scores：花名过滤、分数合理性校验、IP 哈希限流
 │   ├── migrations/          # D1 表结构
@@ -141,6 +145,14 @@ Game/
 1. 在仓库根目录新建游戏子目录并放入入口文件（例如 `my-new-game/index.html`）。
 2. 在根目录 [`index.html`](./index.html) 的 `GAMES` 数组中追加一条配置对象（`path`、卡带颜色 `cart` / `label`、主题色 `accent`、能力值 `stats`、操作说明 `controls`）。
 3. 提交并 `git push` 到 `main` 分支，等待约 1 分钟即可通过 `https://game.dada.you/my-new-game/` 访问，新卡带会自动出现在大厅货架上。
+
+### 联机服务器怎么更新？
+```bash
+cd rumble-server
+npm install
+npx wrangler dev --port 8788   # 本地调试（游戏在 localhost 下会自动连 127.0.0.1:8788）
+npx wrangler deploy            # 发布到 rumble.dada.you
+```
 
 ### 发布与防扒（Cloudflare Workers）
 线上站点由 Cloudflare Workers（名为 `game`）从本仓库 `main` 分支自动构建部署，**线上只放混淆后的代码**：

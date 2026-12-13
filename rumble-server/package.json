@@ -1,0 +1,12 @@
+{
+  "name": "pelican-rumble-server",
+  "private": true,
+  "description": "《鹈鹕狂飙》联机服务器：随机匹配 + 房间转发（Cloudflare Workers + Durable Objects）",
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}
