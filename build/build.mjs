@@ -1,5 +1,5 @@
-// 发布构建：把游戏站复制到 dist/，并把所有 JS（外链 .js 与 HTML 内联 <script>）混淆 + 域名锁定。
-// 源码只留在仓库里，线上只放混淆后的 dist/。Cloudflare Pages 构建命令：npm run build，输出目录：dist
+// 发布构建（Cloudflare Workers 静态资源，见根目录 wrangler.jsonc）：把游戏站复制到 dist/，并把所有 JS（外链 .js 与 HTML 内联 <script>）混淆 + 域名锁定。
+// 源码只留在仓库里，线上只放混淆后的 dist/。每次部署前 wrangler 会自动运行这个构建
 import { readFile, writeFile, mkdir, rm, cp, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import JavaScriptObfuscator from 'javascript-obfuscator';
@@ -11,7 +11,8 @@ const OUT = path.join(ROOT, 'dist');
 const PUBLISH = ['index.html', 'byte-fighter', 'cosmic-shanhai', 'assets', '_headers', 'robots.txt'];
 
 // 只允许在这些域名运行，其他域名打开会跳回正版
-const ALLOWED_DOMAINS = ['game.dada.you', 'dada-game.pages.dev', '.dada-game.pages.dev', 'localhost', '127.0.0.1'];
+// game.dada-leaderboard.workers.dev 是你账号自己的 workers.dev 子域，别人抢注不了
+const ALLOWED_DOMAINS = ['game.dada.you', 'game.dada-leaderboard.workers.dev', 'localhost', '127.0.0.1'];
 const HOME = 'https://game.dada.you/';
 
 // 游戏每帧都在跑，选“中等”强度：难读，但不明显拖慢帧率

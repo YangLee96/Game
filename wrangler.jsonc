@@ -1,0 +1,10 @@
+{
+  // game.dada.you 静态站：Cloudflare Workers Builds 从 main 自动部署
+  // 部署前先构建：混淆所有 JS、锁定域名，只把 dist/ 发布上线（源码、文档、后端都不上线）
+  "name": "game",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "npm ci --no-audit --no-fund && npm run build" },
+  "assets": { "directory": "./dist" },
+  "workers_dev": true,
+  "preview_urls": false
+}

@@ -26,7 +26,7 @@ const GAMES = {
 
 const ALLOWED_ORIGINS = new Set([
   'https://game.dada.you',
-  'https://dada-game.pages.dev',
+  'https://game.dada-leaderboard.workers.dev',
   'http://localhost:8765',
   'http://127.0.0.1:8765'
 ]);
