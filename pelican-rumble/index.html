@@ -156,6 +156,7 @@
   .t-left { left: 18px; bottom: 26px; } .t-right { left: 106px; bottom: 26px; }
   .t-brake { left: 62px; bottom: 116px; width: 56px !important; height: 56px !important; font-size: 15px !important; }
   .t-slap { right: 18px; bottom: 26px; width: 88px !important; height: 88px !important; }
+  #view { cursor: crosshair; }
   .t-spit { right: 120px; bottom: 22px; } .t-gulp { right: 60px; bottom: 128px; }
   #pauseBtn {
     position: fixed; top: 10px; right: 10px; z-index: 6; display: none; width: 40px; height: 40px; border-radius: 8px;
@@ -193,9 +194,9 @@
         <h3>HOW TO RUMBLE · 操作</h3>
         <div class="howto">
           <p><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 油门 / 刹车 / 转向</p>
-          <p><kbd>J</kbd>/<kbd>Z</kbd> 扇翅膀：自动扇身边最近的对手；捡到武器后改用武器</p>
-          <p><kbd>K</kbd>/<kbd>X</kbd> 吐鱼：把喉囊里的鱼吐出去砸前面的人</p>
-          <p><kbd>Space</kbd> 吞鱼：咕嘟一口，氮气加速，加速时撞人直接撞飞</p>
+          <p>🖱️ <b>鼠标左键</b>点在自己鹈鹕的<b>左边 / 右边</b> = 往那边扇（有武器就用武器）</p>
+          <p>🖱️ <b>鼠标右键</b> = 吐鱼，砸前面的人　<kbd>Space</kbd> = 吞鱼加速，加速时撞人直接撞飞</p>
+          <p style="opacity:.7">键盘也行：<kbd>J</kbd> 自动扇最近的对手　<kbd>K</kbd> 吐鱼</p>
           <p><kbd>P</kbd> 暂停　<kbd>M</kbd> 静音</p>
           <p class="tip">💡 开过发光的「?」箱子能捡到武器：🏄冲浪板 🎣鱼竿 🥥椰子 🌿海带鞭<br>💡 冲上黄黑跳台会飞起来，落到别人头上能踩扁他<br>💡 发车倒数到「嘎！」的瞬间按住油门 = 完美起步<br>💡 对手头上冒「！」就是要扇你了，赶紧闪开或者先下手<br>💡 被你扇下车的家伙会记仇，下一局专门来找你</p>
         </div>
@@ -708,6 +709,26 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
+// 鼠标：左键点在自己鹈鹕的左边 / 右边 = 往那边扇；右键 = 吐鱼；按下滚轮 = 吞鱼
+{
+  const view = document.getElementById('view');
+  const aim = (e) => {
+    const rc = view.getBoundingClientRect();
+    const lx = (e.clientX - rc.left) / rc.width * W;
+    const P = G.player, px = P && P.scr ? P.scr.x : W / 2;
+    return lx < px ? -1 : 1;
+  };
+  view.addEventListener('contextmenu', (e) => e.preventDefault());
+  view.addEventListener('pointerdown', (e) => {
+    AU.init();
+    if (G.mode !== 'race' && G.mode !== 'intro') return;
+    if (e.button === 2) { press.spit = true; e.preventDefault(); return; }
+    if (e.button === 1) { press.gulp = true; e.preventDefault(); return; }
+    if (e.button === 0) { press.slap = true; press.slapSide = aim(e); G.aimFx = { side: press.slapSide, t: 0.25 }; }
+  });
+  view.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') G.aimHover = aim(e); });
+  view.addEventListener('pointerleave', () => { G.aimHover = 0; });
+}
 const isTouch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 document.querySelectorAll('#touch .tb').forEach((b) => {
   const k = b.dataset.k;
@@ -888,9 +909,10 @@ function playerInput(P) {
   if (window.__bot) { const a = autoInput(P); if (P.atkCd <= 0 && Math.random() < (window.__botSlap || 0.08)) press.slap = true; if (P.pouch && Math.random() < 0.01) press[Math.random() < 0.5 ? 'spit' : 'gulp'] = true; keys.up = true; keys.left = a.steer < -0.3; keys.right = a.steer > 0.3; }
   const st = (keys.left ? -1 : 0) + (keys.right ? 1 : 0);
   const inp = { acc: keys.up || (isTouch && !keys.brake), brake: keys.down || keys.brake, steer: st };
+  const aimSide = press.slapSide; press.slapSide = 0;
   if (consume('slap') && P.atkCd <= 0 && P.state === 'ride') {
-    // 自动找身边最近的对手
-    let side = st || (P.lastSide || 1), best = 1e9;
+    // 鼠标 / 触屏点了哪边就往哪边扇；键盘 J 则自动找身边最近的对手
+    let side = aimSide || st || (P.lastSide || 1), best = aimSide ? -1 : 1e9;
     for (const o of G.riders) {
       if (o === P || o.state !== 'ride') continue;
       const dz = Math.abs(o.z - P.z), dx = o.x - P.x;
@@ -2648,6 +2670,18 @@ function drawHUD() {
       textOut(side < 0 ? `◀ ${r.name}` : `${r.name} ▶`, side < 0 ? 18 : W - 18, H - 120, 15, '#ffb4a2', side < 0 ? 'left' : 'right');
     }
   }
+  // 鼠标瞄准提示：人物左右两侧的箭头
+  if (G.mode === 'race' && P.scr && P.state === 'ride') {
+    const s = P.scr, y = s.y - s.h * 0.55;
+    for (const sd of [-1, 1]) {
+      const hot = G.aimHover === sd, fx = G.aimFx && G.aimFx.t > 0 && G.aimFx.side === sd;
+      if (!hot && !fx) continue;
+      ctx.globalAlpha = fx ? 1 : 0.55;
+      textOut(sd < 0 ? '◀' : '▶', s.x + sd * (s.w * 0.75 + 26), y, fx ? 40 : 28, fx ? '#ffd34d' : '#ffffff');
+      ctx.globalAlpha = 1;
+    }
+    if (G.aimFx) G.aimFx.t -= 1 / 60;
+  }
   // 名次
   textOut(String(P.place), 26, 74, 64, P.place === 1 ? '#ffd34d' : '#fff', 'left', MONO);
   textOut(`/${G.riders.length}`, 26 + (P.place > 9 ? 76 : 40), 74, 24, '#c9c5f0', 'left', MONO);
@@ -2687,7 +2721,7 @@ function drawHUD() {
   ctx.globalAlpha = 1;
   const wy = isTouch ? hy + 64 : hy - 34;
   if (P.weapon) { const w = WEAPONS[P.weapon.type]; textOut(`${w.ic} ${w.name} ×${P.weapon.uses}`, hx, wy, 20, '#ffd34d', 'left'); }
-  if (!isTouch) textOut(P.weapon ? 'J 用武器　K 吐　空格 吞' : 'J 扇　K 吐　空格 吞', hx, H - 10, 13, 'rgba(255,255,255,0.55)', 'left');
+  if (!isTouch) textOut(`点鹈鹕左/右边 = 往那边${P.weapon ? '打' : '扇'}　右键 吐鱼　空格 吞鱼`, hx, H - 10, 13, 'rgba(255,255,255,0.6)', 'left');
   // 速度（触屏时放在进度条下面）
   const kmh = Math.round(P.speed / BASE_MAX * 220);
   const sx = isTouch ? W / 2 + 40 : W - 90, sy = isTouch ? 92 : H - 28;
