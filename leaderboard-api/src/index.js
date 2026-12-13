@@ -26,6 +26,7 @@ const GAMES = {
 
 const ALLOWED_ORIGINS = new Set([
   'https://game.dada.you',
+  'https://dada-game.pages.dev',
   'http://localhost:8765',
   'http://127.0.0.1:8765'
 ]);
@@ -49,7 +50,8 @@ export default {
     try {
       if (url.pathname === '/scores' && request.method === 'GET') return await listScores(url, env, cors);
       if (url.pathname === '/scores' && request.method === 'POST') {
-        if (origin && !ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: '来源不被允许' }, 403, cors);
+        // 必须带允许的 Origin：不带 Origin 的脚本/curl 直接提交一律拒绝
+        if (!ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: '来源不被允许' }, 403, cors);
         return await submitScore(request, env, cors);
       }
       if (url.pathname === '/' || url.pathname === '/health') return json({ ok: true, service: 'dada-leaderboard' }, 200, cors);

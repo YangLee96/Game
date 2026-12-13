@@ -121,6 +121,17 @@ Game/
 2. 在根目录 [`index.html`](./index.html) 的 `GAMES` 数组中追加一条配置对象（`path`、卡带颜色 `cart` / `label`、主题色 `accent`、能力值 `stats`、操作说明 `controls`）。
 3. 提交并 `git push` 到 `main` 分支，等待约 1 分钟即可通过 `https://game.dada.you/my-new-game/` 访问，新卡带会自动出现在大厅货架上。
 
+### 发布与防扒（Cloudflare Pages）
+线上站点由 Cloudflare Pages 从本仓库自动构建，**线上只放混淆后的代码**：
+
+- 构建命令 `npm run build`，输出目录 `dist`（见 [`build/build.mjs`](./build/build.mjs)）
+- 所有 JS（外链 `.js` 与 HTML 内联 `<script>`）都会混淆，并锁定域名：不在 `game.dada.you` 上运行会自动跳回正版
+- `README.md`、`document.md`、`leaderboard-api/` 等不会发布到线上
+- [`_headers`](./_headers) 禁止其他网站用 iframe 嵌入；[`robots.txt`](./robots.txt) 拒绝 AI 训练爬虫
+- 新游戏的子目录要加进 `build/build.mjs` 的 `PUBLISH` 列表
+
+本地预览发布版：`npm install && npm run build && python3 -m http.server 8765 -d dist`
+
 ### 排行榜后端怎么更新？
 ```bash
 cd leaderboard-api
