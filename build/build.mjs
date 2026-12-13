@@ -8,7 +8,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const OUT = path.join(ROOT, 'dist');
 
 // 只发布这些；README、document.md、leaderboard-api、build 等都不上线
-const PUBLISH = ['index.html', 'byte-fighter', 'cosmic-shanhai', 'assets', '_headers', 'robots.txt'];
+const PUBLISH = ['index.html', 'byte-fighter', 'cosmic-shanhai', 'pelican-rumble', 'assets', '_headers', 'robots.txt'];
 
 // 只允许在这些域名运行，其他域名打开会跳回正版
 // game.dada-leaderboard.workers.dev 是你账号自己的 workers.dev 子域，别人抢注不了

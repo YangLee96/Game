@@ -14,7 +14,7 @@
 
 <h3>🎮 纯前端零构建 · 独立像素网页游戏卡带柜</h3>
 
-[**🕹️ 进入游戏大厅 (`game.dada.you`)**](https://game.dada.you/) &nbsp;·&nbsp; [**⚔️ 《热血字节》**](https://game.dada.you/byte-fighter/) &nbsp;·&nbsp; [**🐉 《星海山海》**](https://game.dada.you/cosmic-shanhai/) &nbsp;·&nbsp; [**📄 设计文档**](./document.md)
+[**🕹️ 进入游戏大厅 (`game.dada.you`)**](https://game.dada.you/) &nbsp;·&nbsp; [**⚔️ 《热血字节》**](https://game.dada.you/byte-fighter/) &nbsp;·&nbsp; [**🐉 《星海山海》**](https://game.dada.you/cosmic-shanhai/) &nbsp;·&nbsp; [**🏍️ 《鹈鹕狂飙》**](https://game.dada.you/pelican-rumble/) &nbsp;·&nbsp; [**📄 设计文档**](./document.md)
 
 </div>
 
@@ -26,6 +26,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **NO.01** | **热血字节 (`HOT-BLOODED BYTE`)** | 2.5D 像素动作肉鸽 | 10 层办公室闯关、7 种办公武器、10 种职场神技、10F 双形态 Boss、战术准星 | [**立即开玩 ▶**](https://game.dada.you/byte-fighter/) | [`byte-fighter/`](./byte-fighter/) |
 | **NO.02** | **星海山海 (`COSMIC SHANHAI`)** 🚧 重制中 | 360° 星轨塔防 | 五行相生相克、6 座山海经炮台、6 种异兽 + 貔貅宝船、5 位星域镇守、集齐七枚山海玉召唤应龙 | [**抢先试玩 ▶**](https://game.dada.you/cosmic-shanhai/) | [`cosmic-shanhai/`](./cosmic-shanhai/) |
+| **NO.03** | **鹈鹕狂飙 (`PELICAN RUMBLE`)** | 伪 3D 机车格斗竞速 | 8 只鹈鹕同场飙车互扇、喉囊存鱼（吐鱼砸人 / 吞鱼氮气）、7 个会记仇的对手、5 条海岸赛道、改装升级与赛季 | [**立即开玩 ▶**](https://game.dada.you/pelican-rumble/) | [`pelican-rumble/`](./pelican-rumble/) |
 
 ---
 
@@ -93,6 +94,19 @@
 
 ---
 
+## 🏍️ 第三作：《鹈鹕狂飙 (PELICAN RUMBLE)》
+
+原创伪 3D 机车格斗竞速：8 只鹈鹕骑着机车沿海岸公路飙车，边飙边扇翅膀。
+
+* **扇翅膀**：`J` 自动扇身边最近的对手，扇空血条就连人带车扇飞（慢镜头 + 连击播报：双杀、三连扇、鹈鹕之怒）。对手头上冒 `!` 就是要扇你了。
+* **喉囊**：路上捡鱼存进喉囊（喉囊会肉眼可见地鼓起来）。`K` 吐鱼砸前面的对手（打中会晕），`Space` 咕嘟吞下开氮气（加速时撞人直接撞飞）。吐还是吞，自己权衡。
+* **7 个对手**：大嘴阿炳、喉囊女王·莎莎、咸鱼哥、老渔夫（会吐鱼）、快递鹈小黄、网红鹈 Mimi、公路之王铁喙。各有速度、凶狠程度和台词；强的会追上来贴身缠斗，被你扇飞过的会记仇，下一局专门来找你。
+* **5 条赛道**：椰林海滨大道、夕阳渔港、跨海大桥（两侧护栏）、灯塔山道·夜（大起伏）、台风之夜·决赛（暴雨、闪电、侧风）。前三名解锁下一条，每条 3 颗星挑战。
+* **成长**：赢小鱼干升级引擎 / 翅膀 / 喉囊 / 羽毛；台风决赛夺冠开启新赛季，对手更强、奖励更多。
+* **手感**：完美起步、打击停顿、屏幕震动、羽毛粒子、WebAudio 合成音效与冲浪摇滚小曲；手机上自动油门 + 触屏按钮。
+
+---
+
 ## 🧩 仓库架构与扩展指南
 
 本项目采用 **「零构建单文件 + 子目录即插即用」** 架构，所有项目托管在同一个 GitHub Pages 仓库中，共享 `game.dada.you` 域名：
@@ -106,6 +120,9 @@ Game/
 ├── cosmic-shanhai/
 │   ├── index.html           # 《星海山海》五行星轨塔防
 │   └── shanhai-sprites.js   # 山海经像素精灵库（游戏与大厅共用）
+├── pelican-rumble/
+│   ├── index.html           # 《鹈鹕狂飙》伪 3D 机车格斗竞速
+│   └── pelican-sprites.js   # 鹈鹕骑手像素精灵库（游戏与大厅共用）
 ├── leaderboard-api/         # 全网排行榜后端（Cloudflare Workers + D1）
 │   ├── src/index.js         # GET/POST /scores：花名过滤、分数合理性校验、IP 哈希限流
 │   ├── migrations/          # D1 表结构

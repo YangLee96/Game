@@ -732,6 +732,7 @@
 
 <script src="./byte-fighter/enemy-sprites.js?v=3" charset="utf-8"></script>
 <script src="./cosmic-shanhai/shanhai-sprites.js?v=1" charset="utf-8"></script>
+<script src="./pelican-rumble/pelican-sprites.js?v=1" charset="utf-8"></script>
 <script>
 (() => {
   'use strict';
@@ -773,6 +774,33 @@
       stats: [['策略', 9], ['爽快', 7], ['难度', 6], ['动作', 3]],
       controls: [['1-6', '建塔'], ['按住', '灵力弹'], ['Q', '天火陨星'], ['W', '补天结界'], ['Space', '暂停']],
       progressKey: 'csh_progress_v2'
+    },
+    {
+      id: 'pelican-rumble',
+      title: '鹈鹕狂飙',
+      en: 'PELICAN RUMBLE · 海岸机车大乱斗',
+      path: './pelican-rumble/',
+      no: 'CART-03',
+      accent: '#ffc53d', accent2: '#ff4d6d',
+      cart: '#8a4b12', label: 'linear-gradient(160deg, #ffd34d 0%, #ff9f1c 50%, #22b8ff 100%)',
+      tags: ['伪 3D 竞速', '机车格斗', '鹈鹕', '5 条赛道'],
+      desc: '8 只鹈鹕骑机车沿海岸飙车，边飙边扇翅膀。路上捡的鱼存进喉囊：吐出去砸人，或者咕嘟吞下去开氮气。被你扇飞的家伙，下一局会回来找你算账。',
+      stats: [['爽快', 10], ['速度', 9], ['动作', 8], ['策略', 4]],
+      controls: [['↑↓←→', '驾驶'], ['J', '扇翅膀'], ['K', '吐鱼'], ['Space', '吞鱼加速'], ['P', '暂停']],
+      readProgress() {
+        const tracks = ['椰林海滨大道', '夕阳渔港', '跨海大桥', '灯塔山道·夜', '台风之夜·决赛'];
+        try {
+          const s = JSON.parse(localStorage.getItem('pr_save_v1') || 'null');
+          if (s) {
+            const rows = Object.keys(s.bestScores || {})
+              .map(k => ({ name: tracks[k] || `赛道 ${Number(k) + 1}`, score: Number(s.bestScores[k]) || 0, grade: s.best && s.best[k] ? `第${s.best[k].place}名` : '' }))
+              .filter(r => r.score > 0)
+              .sort((a, b) => b.score - a.score);
+            return { rows, note: `已解锁 ${s.unlocked || 1}/5 赛道 · 第 ${s.season || 1} 赛季 · 扇飞 ${s.kos || 0} 只` };
+          }
+        } catch (_e) {}
+        return { rows: [], note: '还没上路 · 海岸公路等你来扇' };
+      }
     }
   ];
 
@@ -831,6 +859,7 @@
 
   // ==================== 本机战绩 ====================
   function readScores(g) {
+    if (g.readProgress) return g.readProgress();
     if (g.progressKey) {
       try {
         const prog = JSON.parse(localStorage.getItem(g.progressKey) || 'null');
@@ -976,7 +1005,14 @@
     document.querySelectorAll('canvas[data-art]').forEach(c => {
       const g = c.getContext('2d');
       g.imageSmoothingEnabled = false;
-      if (c.dataset.art === 'byte-fighter' && window.HBBSprites) {
+      if (c.dataset.art === 'pelican-rumble' && window.PRSprites) {
+        // 海平面 + 公路 + 扇翅膀的鹈鹕
+        g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 30, 72, 2);
+        g.fillStyle = 'rgba(15,23,42,0.35)';
+        g.beginPath(); g.moveTo(30, 32); g.lineTo(42, 32); g.lineTo(66, 64); g.lineTo(6, 64); g.closePath(); g.fill();
+        g.drawImage(PRSprites.get(PRSprites.PLAYER).sr, 10, 6, 52, 59);
+        g.fillStyle = '#8ecae6'; g.fillRect(56, 12, 9, 4); g.fillRect(64, 11, 3, 6);
+      } else if (c.dataset.art === 'byte-fighter' && window.HBBSprites) {
         // 楼宇剪影 + 打印机和实习生
         g.fillStyle = 'rgba(15,23,42,0.45)';
         [[0, 18, 12, 46], [14, 10, 10, 54], [26, 22, 12, 42], [52, 14, 12, 50], [64, 24, 10, 40]].forEach(r => g.fillRect(...r));
@@ -1258,11 +1294,66 @@
     ctx.fillStyle = '#ffd23f'; ctx.fillText('木克土 ×2 · 💠7/7', 92, 32);
   }
 
+  // ==================== 实机预览：鹈鹕狂飙 ====================
+  function drawPelicanScene(t) {
+    const S = window.PRSprites, hy = 150;
+    const sky = ctx.createLinearGradient(0, 0, 0, hy);
+    sky.addColorStop(0, '#2f8fff'); sky.addColorStop(1, '#bfe9ff');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, PW, hy);
+    ctx.fillStyle = 'rgba(255,246,201,0.35)'; ctx.beginPath(); ctx.arc(480, 64, 46, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff6c9'; ctx.beginPath(); ctx.arc(480, 64, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2f7f5f';
+    ctx.beginPath(); ctx.moveTo(0, hy - 14);
+    for (let x = 0; x <= PW; x += 20) ctx.lineTo(x, hy - 22 - Math.sin(x * 0.012 + 1) * 14 - Math.sin(x * 0.04) * 5);
+    ctx.lineTo(PW, hy - 14); ctx.fill();
+    px(0, hy - 14, PW, 14, '#1b8fd2');
+    const sway = Math.sin(t * 0.7) * 40;
+    for (let y = hy; y < PH; y += 2) {
+      const d = (y - hy) / (PH - hy);
+      const half = 24 + d * 330, cx = PW / 2 + sway * (1 - d) * (1 - d);
+      const band = Math.floor(1 / (d + 0.04) * 1.2 + t * 14) % 2;
+      px(0, y, PW, 2, band ? '#f1dca7' : '#e9d295');
+      px(cx - half * 1.12, y, half * 0.12, 2, band ? '#ffffff' : '#ff4d4d');
+      px(cx + half, y, half * 0.12, 2, band ? '#ffffff' : '#ff4d4d');
+      px(cx - half, y, half * 2, 2, band ? '#6b6e78' : '#666973');
+      if (band) { px(cx - half / 3 - 1, y, 2 + 4 * d, 2, '#fff'); px(cx + half / 3 - 1, y, 2 + 4 * d, 2, '#fff'); }
+    }
+    // 玩家扇左边的阿炳，右边的铁喙蓄力还手
+    const ph = t % 2.6;
+    const riders = [
+      { def: S.RIVALS[6], x: 0.62, d: 0.55, pose: ph > 1.7 && ph < 2.0 ? 'sl' : 'n', warn: ph > 1.35 && ph < 1.7 },
+      { def: S.RIVALS[0], x: -0.6, d: 0.66, pose: 'l', hit: ph > 0.62 && ph < 1.0 },
+      { def: S.PLAYER, x: 0, d: 0.9, pose: ph > 0.5 && ph < 0.78 ? 'sl' : 'n' }
+    ];
+    riders.forEach((r, i) => {
+      const y = hy + r.d * (PH - hy) + Math.sin(t * 18 + i) * 1.5;
+      const k = 0.8 + r.d * 2.6, w = 56 * k, h = 64 * k;
+      const cx = PW / 2 + sway * (1 - r.d) * (1 - r.d) + r.x * (24 + r.d * 330) + (r.hit ? Math.sin(t * 60) * 4 : 0);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(cx, y, w * 0.32, w * 0.06, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(S.get(r.def)[r.pose], Math.round(cx - w / 2), Math.round(y - h), Math.round(w), Math.round(h));
+      ctx.font = '900 22px monospace'; ctx.textAlign = 'center';
+      if (r.hit) {
+        ctx.fillStyle = '#fff';
+        for (let f = 0; f < 6; f++) ctx.fillRect(cx + Math.cos(f * 1.7 + t * 3) * (ph - 0.62) * 140, y - h * 0.7 + Math.sin(f * 2.3) * (ph - 0.62) * 90 - 10, 6, 3);
+        ctx.lineWidth = 5; ctx.strokeStyle = '#111'; ctx.strokeText('啪！', cx, y - h - 6); ctx.fillStyle = '#ffe08a'; ctx.fillText('啪！', cx, y - h - 6);
+      }
+      if (r.warn) { ctx.fillStyle = '#ff3b3b'; ctx.fillText('!', cx - w * 0.3, y - h - 4); }
+    });
+    ctx.font = '900 34px monospace'; ctx.textAlign = 'left';
+    ctx.lineWidth = 5; ctx.strokeStyle = '#05040f'; ctx.strokeText('1/8', 16, 44); ctx.fillStyle = '#ffd34d'; ctx.fillText('1/8', 16, 44);
+    ctx.font = '900 26px monospace'; ctx.textAlign = 'right';
+    const kmh = String(200 + Math.round(Math.sin(t * 2) * 12));
+    ctx.strokeText(kmh + ' km/h', PW - 16, PH - 16); ctx.fillStyle = '#fff'; ctx.fillText(kmh + ' km/h', PW - 16, PH - 16);
+  }
+
   // 切换卡带时的电视雪花过场
   let switchNoise = 0, lastActive = -1;
   function drawPreview(t) {
     if (active !== lastActive) { switchNoise = lastActive === -1 ? 0 : 0.28; lastActive = active; }
-    if (GAMES[active].id === 'cosmic-shanhai') drawCosmicScene(t); else drawByteScene(t);
+    const gid = GAMES[active].id;
+    if (gid === 'cosmic-shanhai') drawCosmicScene(t);
+    else if (gid === 'pelican-rumble' && window.PRSprites) drawPelicanScene(t);
+    else drawByteScene(t);
     if (switchNoise > 0) {
       const img = ctx.createImageData(160, 100);
       for (let i = 0; i < img.data.length; i += 4) {
@@ -1319,6 +1410,19 @@
       title: '热血字节 · 大厦十层通缉令', sub: 'BOSS ROSTER · 每层一位大老板，打赢才能坐电梯上楼', aria: '热血字节 Boss 名录',
       cards: BOSSES.map(b => ({ ...b, label: `${b.f}F`, stars: b.locked ? 5 : Math.min(5, Math.ceil(b.f / 2)) }))
     },
+    'pelican-rumble': {
+      pelican: true,
+      title: '鹈鹕狂飙 · 海岸七大刺头', sub: 'RIVAL ROSTER · 被你扇下车的家伙会记仇，下一局专门来找你', aria: '鹈鹕狂飙对手名录',
+      cards: [
+        { label: 'R1', tag: '刺头', name: '大嘴阿炳', c: '#e63946', q: '这条路我说了算！', d: '红头巾、大嗓门，最爱贴着你并排骑，一言不合就扇。', m: '贴身缠斗 · 出手最勤', stars: 3 },
+        { label: 'R2', tag: '速度型', name: '喉囊女王·莎莎', c: '#ff5fa2', q: '跟紧点，别吃我尾气～', d: '粉色墨镜从不摘，喉囊装得比谁都多。骑得快，不爱动手。', m: '高速领跑', stars: 3 },
+        { label: 'R3', tag: '肉盾', name: '咸鱼哥', c: '#8d99ae', q: '躺平也能赢……吧？', d: '能躺就躺，但皮糙肉厚，要扇好几下才肯下车。', m: '血厚 · 很少还手', stars: 2 },
+        { label: 'R4', tag: '远程', name: '老渔夫', c: '#f4a261', q: '年轻人，看我一口吐准。', d: '草帽老鹈，沿路捡鱼，瞄准你的后脑勺一口吐过来。', m: '吐鱼狙击 · 打中会晕', stars: 3 },
+        { label: 'R5', tag: '最快', name: '快递鹈小黄', c: '#ffd60a', q: '送件中，请让道！', d: '后座绑着包裹，赶时间的快递员是全场最快的，但一碰就倒。', m: '极速 · 血最少', stars: 2 },
+        { label: 'R6', tag: '直播中', name: '网红鹈 Mimi', c: '#9b5de5', q: '家人们！直播飙车！', d: '举着自拍杆边飙边直播，被扇下车的片段会第一时间剪掉。', m: '边骑边直播', stars: 2 },
+        { label: 'R7', tag: '公路之王', name: '铁喙', c: '#64748b', q: '公路之王，只有一个。', d: '黑夹克、一句废话没有，全场最快最凶也最抗揍。台风决赛夜的终极对手。', m: '最快 · 最凶 · 最肉', stars: 5 }
+      ]
+    },
     'cosmic-shanhai': {
       cosmic: true, dev: true,
       title: '星海山海 · 五大星域镇守异兽', sub: 'BOSS ROSTER · 每个星域最后一波，异兽撕裂虫洞降临', aria: '星海山海 Boss 名录',
@@ -1367,6 +1471,20 @@
   function drawRoster(t, force) {
     if (!rosterVisible && !force) return;
     const cosmic = rosterId === 'cosmic-shanhai';
+    if (rosterId === 'pelican-rumble') {
+      if (!window.PRSprites) return;
+      document.querySelectorAll('.boss-card').forEach(card => {
+        const c = card.querySelector('canvas'), g = c.getContext('2d');
+        g.imageSmoothingEnabled = false;
+        g.clearRect(0, 0, c.width, c.height);
+        const i = Number(card.dataset.i), hot = card.dataset.hot === '1';
+        const pose = hot ? (Math.floor(t * 5) % 2 ? 'sl' : 'sr') : (Math.floor(t * 0.8 + i) % 3 === 0 ? 'l' : 'n');
+        const bob = Math.round(Math.sin(t * 14 + i) * (hot ? 2 : 1));
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(48, 89, 24, 3, 0, 0, Math.PI * 2); g.fill();
+        g.drawImage(PRSprites.get(PRSprites.RIVALS[i])[pose], 10, 2 + bob, 76, 87);
+      });
+      return;
+    }
     if (!cosmic && !window.HBBSprites) return;
     document.querySelectorAll('.boss-card').forEach(card => {
       const c = card.querySelector('canvas');

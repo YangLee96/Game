@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>鹈鹕狂飙 · PELICAN RUMBLE</title>
+<meta name="description" content="鹈鹕骑机车，边飙边扇翅膀！捡鱼塞进喉囊，吐出去砸人或者吞下去加速。">
+<meta name="theme-color" content="#0b0a1f">
+<style>
+  :root {
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --cn: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    --ink: #0b0a1f;
+    --gold: #ffc53d;
+    --hot: #ff4d6d;
+    --sea: #22b8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: #05040f; color: #fff; overflow: hidden;
+    font-family: var(--cn); user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #game {
+    width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16));
+    display: block; background: #000; image-rendering: pixelated;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  kbd {
+    display: inline-block; min-width: 1.7em; padding: 1px 6px; margin-right: 4px; border-radius: 4px;
+    background: #1c1a3a; border: 1px solid #3b3870; border-bottom-width: 3px; color: #ffe08a;
+    font: 900 12px var(--mono); text-align: center;
+  }
+
+  /* ========== 菜单层 ========== */
+  .screen {
+    position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
+    padding: 18px; background: radial-gradient(ellipse at center, rgba(11,10,31,.35), rgba(5,4,15,.85));
+  }
+  .screen.on { display: flex; }
+  .panel {
+    width: min(1060px, 100%); max-height: 100%; overflow: auto; padding: 22px 26px 24px;
+    background: rgba(14, 12, 38, .92); border: 3px solid #2d2a5e; border-radius: 14px;
+    box-shadow: 0 0 0 3px #05040f, 0 18px 60px rgba(0,0,0,.6);
+  }
+  .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .back {
+    color: #a7a3d9; text-decoration: none; font: 900 12px var(--mono); letter-spacing: .08em;
+    border: 1px solid #2d2a5e; padding: 6px 10px; border-radius: 6px;
+  }
+  .back:hover { color: #fff; border-color: #5b57a6; }
+  .logo { flex: 1; min-width: 240px; }
+  .logo b {
+    display: block; font-size: clamp(34px, 5.4vw, 58px); line-height: 1; letter-spacing: .04em;
+    color: var(--gold); text-shadow: 4px 4px 0 #c2410c, 8px 8px 0 #05040f; font-weight: 900;
+  }
+  .logo span { display: block; margin-top: 8px; font: 900 12px var(--mono); letter-spacing: .32em; color: #7dd3fc; }
+  .coins {
+    font: 900 20px var(--mono); color: var(--gold); background: #1c1a3a; border: 2px solid #3b3870;
+    padding: 8px 14px; border-radius: 10px; white-space: nowrap;
+  }
+  .coins small { font: 700 12px var(--cn); color: #c9c5f0; margin-left: 4px; }
+  .season { margin: 14px 0 8px; font: 900 12px var(--mono); letter-spacing: .2em; color: #a7a3d9; }
+  .season b { color: var(--hot); }
+
+  .tracks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .trk {
+    position: relative; text-align: left; padding: 12px 12px 10px; min-height: 128px; border-radius: 10px;
+    border: 2px solid #2d2a5e; background: #15133a; color: #fff; transition: transform .12s, border-color .12s;
+    overflow: hidden;
+  }
+  .trk::before { content: ""; position: absolute; inset: 0; background: var(--bg); opacity: .55; }
+  .trk > * { position: relative; }
+  .trk:hover:not(.locked) { transform: translateY(-3px); border-color: #6d68c9; }
+  .trk.sel { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 22px rgba(255,197,61,.35); }
+  .trk .no { font: 900 11px var(--mono); letter-spacing: .14em; color: rgba(255,255,255,.75); }
+  .trk .nm { display: block; margin-top: 6px; font-size: 17px; font-weight: 900; text-shadow: 2px 2px 0 rgba(0,0,0,.5); }
+  .trk .en { display: block; font: 900 10px var(--mono); letter-spacing: .12em; color: rgba(255,255,255,.7); }
+  .trk .st { display: block; margin-top: 10px; font-size: 16px; letter-spacing: 2px; color: rgba(255,255,255,.28); }
+  .trk .st i { font-style: normal; }
+  .trk .st i.on { color: var(--gold); text-shadow: 0 0 8px rgba(255,197,61,.7); }
+  .trk .bp { display: block; margin-top: 2px; font: 700 11px var(--cn); color: rgba(255,255,255,.8); }
+  .trk.locked { cursor: not-allowed; filter: grayscale(.85) brightness(.6); }
+  .trk.locked .lk {
+    position: absolute; inset: auto 8px 8px 8px; font: 700 11px var(--cn); color: #ffd1d1;
+  }
+
+  .row2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin-top: 16px; }
+  .box { background: #110f30; border: 2px solid #24215a; border-radius: 10px; padding: 12px 14px; }
+  .box h3 { margin: 0 0 10px; font: 900 12px var(--mono); letter-spacing: .22em; color: #7dd3fc; }
+  .upg { display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 4px 10px; padding: 7px 0; border-top: 1px dashed #24215a; }
+  .upg:first-of-type { border-top: 0; }
+  .upg .ic { grid-row: span 2; font-size: 28px; text-align: center; }
+  .upg .nm { font-weight: 900; font-size: 15px; }
+  .upg .nm small { font-weight: 400; color: #a7a3d9; margin-left: 6px; font-size: 12px; }
+  .upg .pips { display: flex; gap: 3px; }
+  .upg .pips i { width: 18px; height: 8px; border-radius: 2px; background: #2a2760; }
+  .upg .pips i.on { background: linear-gradient(#ffe08a, #f59e0b); }
+  .upg button {
+    grid-row: span 2; padding: 8px 12px; border-radius: 8px; border: 2px solid #f59e0b; background: #3a2a07;
+    color: #ffe08a; font: 900 13px var(--mono); white-space: nowrap;
+  }
+  .upg button:disabled { opacity: .4; cursor: not-allowed; border-color: #555; background: #222; color: #aaa; }
+  .howto { display: grid; gap: 7px; font-size: 13px; color: #d4d1f5; }
+  .howto p { margin: 0; }
+  .howto .tip { margin-top: 4px; color: #ffe08a; font-size: 12px; line-height: 1.6; }
+
+  .go {
+    display: block; width: 100%; margin-top: 16px; padding: 14px; border: 0; border-radius: 12px;
+    background: linear-gradient(180deg, #ffd34d, #ff9f1c); color: #3b1d00; font-size: 24px; font-weight: 900;
+    letter-spacing: .12em; box-shadow: 0 5px 0 #b45309, 0 0 30px rgba(255,159,28,.35);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  .go:active { transform: translateY(3px); box-shadow: 0 2px 0 #b45309; }
+  @media (max-height: 560px) { .go { position: sticky; bottom: 0; } .panel { padding-bottom: 8px; } }
+  .go small { display: block; font: 900 11px var(--mono); letter-spacing: .3em; opacity: .7; margin-top: 2px; }
+  @keyframes pulse { 50% { filter: brightness(1.12); } }
+
+  /* 结算 */
+  .res h2 { margin: 0; font-size: clamp(30px, 5vw, 52px); font-weight: 900; color: var(--gold); text-shadow: 4px 4px 0 #c2410c; }
+  .res .sub { margin: 6px 0 14px; color: #c9c5f0; }
+  .res table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .res td { padding: 6px 8px; border-top: 1px solid #24215a; }
+  .res tr.me td { background: rgba(255,197,61,.14); color: #ffe08a; font-weight: 900; }
+  .res td.pl { font: 900 16px var(--mono); width: 48px; }
+  .res td.r { text-align: right; font-family: var(--mono); }
+  .rw { display: grid; gap: 6px; }
+  .rw div { display: flex; justify-content: space-between; font-size: 14px; color: #d4d1f5; }
+  .rw div b { font-family: var(--mono); color: var(--gold); }
+  .rw .sum { border-top: 2px solid #3b3870; padding-top: 8px; font-size: 18px; color: #fff; font-weight: 900; }
+  .rw .new { color: #7dffb1; font-weight: 900; }
+  .btns { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .btns button {
+    flex: 1; min-width: 150px; padding: 12px; border-radius: 10px; border: 2px solid #3b3870; background: #1c1a3a;
+    color: #fff; font-size: 16px; font-weight: 900;
+  }
+  .btns button.pri { background: linear-gradient(180deg, #ffd34d, #ff9f1c); color: #3b1d00; border-color: #b45309; }
+
+  /* 触屏按钮 */
+  #touch { position: fixed; inset: 0; z-index: 5; pointer-events: none; display: none; }
+  #touch.on { display: block; }
+  #touch .tb {
+    position: absolute; pointer-events: auto; width: 74px; height: 74px; border-radius: 50%;
+    background: rgba(20,18,50,.55); border: 3px solid rgba(255,255,255,.35); color: #fff;
+    font-size: 22px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+  }
+  #touch .tb.down { background: rgba(255,197,61,.55); }
+  #touch .tb small { position: absolute; bottom: -18px; font-size: 11px; color: rgba(255,255,255,.75); white-space: nowrap; }
+  .t-left { left: 18px; bottom: 26px; } .t-right { left: 106px; bottom: 26px; }
+  .t-brake { left: 62px; bottom: 116px; width: 56px !important; height: 56px !important; font-size: 15px !important; }
+  .t-slap { right: 18px; bottom: 26px; width: 88px !important; height: 88px !important; }
+  .t-spit { right: 120px; bottom: 22px; } .t-gulp { right: 60px; bottom: 128px; }
+  #pauseBtn {
+    position: fixed; top: 10px; right: 10px; z-index: 6; display: none; width: 40px; height: 40px; border-radius: 8px;
+    border: 2px solid rgba(255,255,255,.3); background: rgba(20,18,50,.6); color: #fff; font-weight: 900;
+  }
+  #pauseBtn.on { display: block; }
+
+  @media (max-width: 860px) {
+    .tracks { grid-template-columns: repeat(3, 1fr); }
+    .row2 { grid-template-columns: 1fr; }
+    .panel { padding: 16px; }
+  }
+  @media (max-width: 520px) { .tracks { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game" width="960" height="540" aria-label="鹈鹕狂飙游戏画面"></canvas></div>
+
+<!-- 车库 / 选赛道 -->
+<div class="screen on" id="garage">
+  <div class="panel">
+    <div class="top">
+      <a class="back" href="../">◀ 返回游戏厅</a>
+      <div class="logo"><b>鹈鹕狂飙</b><span>PELICAN RUMBLE · 海岸机车大乱斗</span></div>
+      <div class="coins">🐟 <span id="coins">0</span><small>小鱼干</small></div>
+    </div>
+    <div class="season" id="season"></div>
+    <div class="tracks" id="tracks"></div>
+    <div class="row2">
+      <div class="box">
+        <h3>GARAGE · 改装车库</h3>
+        <div id="shop"></div>
+      </div>
+      <div class="box">
+        <h3>HOW TO RUMBLE · 操作</h3>
+        <div class="howto">
+          <p><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 油门 / 刹车 / 转向</p>
+          <p><kbd>J</kbd>/<kbd>Z</kbd> 扇翅膀：自动扇身边最近的对手</p>
+          <p><kbd>K</kbd>/<kbd>X</kbd> 吐鱼：把喉囊里的鱼吐出去砸前面的人</p>
+          <p><kbd>Space</kbd> 吞鱼：咕嘟一口，氮气加速，加速时撞人直接撞飞</p>
+          <p><kbd>P</kbd> 暂停　<kbd>M</kbd> 静音</p>
+          <p class="tip">💡 发车倒数到「嘎！」的瞬间按住油门 = 完美起步<br>💡 对手头上冒「！」就是要扇你了，赶紧闪开或者先下手<br>💡 被你扇下车的家伙会记仇，下一局专门来找你</p>
+        </div>
+      </div>
+    </div>
+    <button class="go" id="goBtn">开 飙 ！<small>PRESS ENTER</small></button>
+  </div>
+</div>
+
+<!-- 结算 -->
+<div class="screen" id="results">
+  <div class="panel res">
+    <h2 id="resTitle">第 1 名！</h2>
+    <div class="sub" id="resSub"></div>
+    <div class="row2">
+      <div class="box"><h3>FINAL STANDINGS · 名次</h3><table id="resTable"></table></div>
+      <div class="box"><h3>REWARDS · 奖励</h3><div class="rw" id="resRw"></div></div>
+    </div>
+    <div class="btns">
+      <button id="againBtn">↻ 再来一局 <kbd>R</kbd></button>
+      <button id="nextBtn" class="pri">下一赛道 ▶ <kbd>Enter</kbd></button>
+      <button id="garageBtn">🔧 回车库 <kbd>G</kbd></button>
+    </div>
+  </div>
+</div>
+
+<!-- 暂停 -->
+<div class="screen" id="pause">
+  <div class="panel res" style="max-width:420px;text-align:center">
+    <h2>暂停中</h2>
+    <div class="sub">鹈鹕们在路边喝口水</div>
+    <div class="btns" style="flex-direction:column">
+      <button class="pri" id="resumeBtn">继续 <kbd>P</kbd></button>
+      <button id="restartBtn">重新开始本局</button>
+      <button id="quitBtn">退出到车库</button>
+    </div>
+  </div>
+</div>
+
+<div id="touch">
+  <div class="tb t-left" data-k="left">◀</div>
+  <div class="tb t-right" data-k="right">▶</div>
+  <div class="tb t-brake" data-k="brake">刹<small>刹车</small></div>
+  <div class="tb t-slap" data-k="slap">扇<small>扇翅膀</small></div>
+  <div class="tb t-spit" data-k="spit">吐<small>吐鱼</small></div>
+  <div class="tb t-gulp" data-k="gulp">吞<small>吞鱼加速</small></div>
+</div>
+<button id="pauseBtn" aria-label="暂停">II</button>
+
+<script src="pelican-sprites.js?v=1" charset="utf-8"></script>
+<script>
+'use strict';
+// =====================================================================
+//  鹈鹕狂飙 PELICAN RUMBLE —— 伪 3D 机车格斗竞速
+// =====================================================================
+const cvs = document.getElementById('game');
+const ctx = cvs.getContext('2d');
+const W = 960, H = 540;
+ctx.imageSmoothingEnabled = false;
+const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+const CN = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif';
+
+// ---------- 工具 ----------
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+const easeIn = (a, b, p) => a + (b - a) * p * p;
+const easeInOut = (a, b, p) => a + (b - a) * (-Math.cos(p * Math.PI) / 2 + 0.5);
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mixRgb(a, b, t) { return `rgb(${(a[0] + (b[0] - a[0]) * t) | 0},${(a[1] + (b[1] - a[1]) * t) | 0},${(a[2] + (b[2] - a[2]) * t) | 0})`; }
+function shade(hex, k) {
+  const c = hexRgb(hex);
+  const f = (v) => clamp(Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k), 0, 255);
+  return `rgb(${f(c[0])},${f(c[1])},${f(c[2])})`;
+}
+
+// ---------- 像素画工具 ----------
+function mk(w, h, fn, smooth) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  fn(g);
+  c.smooth = !!smooth;
+  return c;
+}
+function R(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+function E(g, cx, cy, rx, ry, c) {
+  g.fillStyle = c;
+  for (let y = -ry; y <= ry; y++) {
+    const k = Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry)));
+    const hw = Math.round(rx * k);
+    g.fillRect(Math.round(cx - hw), Math.round(cy + y), hw * 2 + 1, 1);
+  }
+}
+
+// 角色和骑手像素画在 pelican-sprites.js（与游戏厅大厅共用）
+const PLAYER_DEF = PRSprites.PLAYER, RIVALS = PRSprites.RIVALS, spritesFor = PRSprites.get;
+
+
+// =====================================================================
+//  道具 / 路边物件精灵
+// =====================================================================
+const SPR = {};
+function buildSprites() {
+  SPR.fish = mk(26, 12, (g) => {
+    E(g, 11, 6, 9, 4, '#8ecae6'); E(g, 11, 7, 8, 2, '#d6f0ff');
+    R(g, 19, 2, 2, 8, '#5fa8d3'); R(g, 21, 1, 3, 3, '#5fa8d3'); R(g, 21, 8, 3, 3, '#5fa8d3');
+    R(g, 5, 4, 2, 2, '#0b2545'); R(g, 9, 3, 6, 1, '#5fa8d3');
+  });
+  SPR.gold = mk(30, 16, (g) => {
+    E(g, 13, 8, 11, 5, '#ffcf33'); E(g, 13, 9, 9, 2, '#fff2a8');
+    R(g, 23, 3, 2, 10, '#f59e0b'); R(g, 25, 1, 4, 4, '#f59e0b'); R(g, 25, 11, 4, 4, '#f59e0b');
+    R(g, 6, 6, 2, 2, '#5a3a00'); R(g, 12, 2, 2, 2, '#fff'); R(g, 3, 0, 2, 2, '#fff');
+  });
+  SPR.oil = mk(60, 16, (g) => {
+    E(g, 30, 8, 28, 7, '#141018'); E(g, 24, 7, 12, 3, '#3b2a5c'); E(g, 36, 9, 9, 2, '#2a4d5c');
+    R(g, 18, 6, 8, 1, '#7c5cff'); R(g, 34, 9, 6, 1, '#39d0c9');
+  });
+  SPR.truck = mk(96, 92, (g) => {
+    R(g, 6, 0, 84, 70, '#f1faee'); R(g, 6, 0, 84, 4, '#cfd8dc'); R(g, 6, 66, 84, 4, '#b0bec5');
+    R(g, 6, 22, 84, 12, '#1d71b8');
+    E(g, 44, 50, 16, 7, '#f4a261'); R(g, 60, 44, 4, 12, '#f4a261'); R(g, 64, 42, 4, 6, '#f4a261'); R(g, 64, 52, 4, 6, '#f4a261');
+    R(g, 34, 48, 3, 3, '#222');
+    R(g, 47, 1, 2, 69, '#cfd8dc');
+    R(g, 0, 70, 96, 8, '#3a3a3a'); R(g, 8, 78, 18, 14, '#111'); R(g, 70, 78, 18, 14, '#111');
+    R(g, 6, 70, 10, 5, '#ff3046'); R(g, 80, 70, 10, 5, '#ff3046');
+    R(g, 40, 72, 16, 5, '#f7f7f7');
+    g.fillStyle = '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText('鲜鱼直送', 48, 31);
+  });
+  SPR.trike = mk(60, 70, (g) => {
+    R(g, 29, 6, 2, 26, '#ddd');
+    for (let i = 0; i < 10; i++) R(g, 8 + i * 4.4, 2 + Math.abs(i - 4.5) * 0.6, 5, 8 - Math.abs(i - 4.5) * 0.6, i % 2 ? '#fff' : '#ff6b9a');
+    R(g, 8, 30, 44, 26, '#ffd6e8'); R(g, 8, 30, 44, 4, '#ff6b9a'); R(g, 8, 52, 44, 4, '#e75480');
+    E(g, 30, 42, 6, 6, '#fff4cf'); R(g, 28, 46, 4, 8, '#d9a066');
+    R(g, 6, 56, 10, 14, '#111'); R(g, 44, 56, 10, 14, '#111'); R(g, 24, 58, 12, 3, '#ff3046');
+  });
+  SPR.palm = mk(64, 110, (g) => {
+    for (let y = 24; y < 110; y++) {
+      const x = 30 + Math.round(Math.sin(y * 0.045) * 4);
+      R(g, x, y, 6, 1, (y % 7) < 3 ? '#8d5a2b' : '#7a4b22');
+    }
+    const frond = (dx, dy, len, c) => {
+      for (let i = 0; i <= len; i++) {
+        const t = i / len;
+        const x = 33 + dx * t * 30, y = 24 + dy * t * 18 + t * t * 14;
+        R(g, x - 2, y - 1, 5, 3, c);
+        if (i % 3 === 0) R(g, x - 1, y + 2, 2, 3, c);
+      }
+    };
+    frond(-1, -0.2, 12, '#1f7a3a'); frond(1, -0.2, 12, '#1f7a3a');
+    frond(-0.8, -0.9, 10, '#2d9a47'); frond(0.8, -0.9, 10, '#2d9a47');
+    frond(-1, 0.4, 11, '#2d9a47'); frond(1, 0.4, 11, '#2d9a47'); frond(0.1, -1.2, 8, '#38b35a');
+    E(g, 31, 27, 3, 3, '#5a3b1a'); E(g, 36, 28, 3, 3, '#6b4723');
+  });
+  SPR.umbrella = mk(48, 46, (g) => {
+    R(g, 23, 12, 2, 34, '#e6e6e6');
+    for (let y = 0; y < 13; y++) {
+      const w = 6 + y * 3.2;
+      for (let s = 0; s < 6; s++) R(g, 24 - w / 2 + s * w / 6, y + 2, w / 6 + 1, 1, s % 2 ? '#ffffff' : '#ff4d4d');
+    }
+  });
+  SPR.board = mk(18, 52, (g) => { E(g, 9, 26, 7, 25, '#4cc9f0'); R(g, 8, 2, 2, 48, '#f72585'); E(g, 9, 26, 3, 6, '#fff'); });
+  SPR.buoy = mk(24, 48, (g) => {
+    R(g, 10, 12, 4, 36, '#e8e8e8');
+    for (let a = 0; a < 64; a++) {
+      const t = a / 64 * Math.PI * 2;
+      for (let r = 6; r <= 10; r++) R(g, 12 + Math.cos(t) * r, 12 + Math.sin(t) * r, 1.5, 1.5, (a >> 3) % 2 ? '#ffffff' : '#ff3b3b');
+    }
+  });
+  SPR.stall = mk(80, 64, (g) => {
+    R(g, 8, 18, 3, 40, '#6b4226'); R(g, 69, 18, 3, 40, '#6b4226');
+    for (let i = 0; i < 10; i++) { R(g, i * 8, 14, 8, 10, i % 2 ? '#fff' : '#e63946'); E(g, i * 8 + 4, 24, 4, 2, i % 2 ? '#fff' : '#e63946'); }
+    R(g, 4, 40, 72, 20, '#8d5a2b'); R(g, 4, 40, 72, 3, '#a96f3c');
+    for (let i = 0; i < 6; i++) { E(g, 14 + i * 10, 38, 5, 2, '#8ecae6'); R(g, 18 + i * 10, 36, 2, 4, '#5fa8d3'); }
+    R(g, 26, 0, 28, 14, '#ffd166'); R(g, 26, 0, 28, 2, '#f4a261');
+    g.fillStyle = '#7c2d12'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('海鲜', 40, 11);
+  });
+  SPR.crate = mk(36, 36, (g) => {
+    const box = (x, y) => { R(g, x, y, 16, 16, '#c08a4a'); R(g, x, y, 16, 2, '#d9a566'); R(g, x + 1, y + 7, 14, 2, '#8b5e2b'); R(g, x + 7, y + 1, 2, 14, '#8b5e2b'); };
+    box(1, 19); box(19, 19); box(10, 3);
+  });
+  SPR.lamp = mk(28, 100, (g) => {
+    R(g, 12, 10, 3, 90, '#3d4450'); R(g, 6, 96, 15, 4, '#2c313a');
+    R(g, 12, 8, 14, 3, '#3d4450'); R(g, 20, 10, 8, 5, '#2c313a'); R(g, 21, 15, 6, 2, '#fff3b0');
+  });
+  SPR.boat = mk(96, 56, (g) => {
+    R(g, 46, 0, 3, 34, '#6b4226'); R(g, 49, 4, 26, 2, '#ddd');
+    for (let y = 4; y < 30; y++) R(g, 49, y, (y - 4) * 0.9, 1, '#fefae0');
+    for (let y = 34; y < 50; y++) { const inset = (y - 34) * 1.4; R(g, 6 + inset, y, 84 - inset * 2, 1, y < 38 ? '#e63946' : '#1d3557'); }
+    R(g, 10, 36, 76, 2, '#f1faee');
+  });
+  SPR.pillar = mk(48, 210, (g) => {
+    R(g, 6, 10, 10, 200, '#b8c0cc'); R(g, 32, 10, 10, 200, '#b8c0cc');
+    R(g, 6, 10, 3, 200, '#dfe5ec'); R(g, 32, 10, 3, 200, '#dfe5ec');
+    R(g, 6, 40, 36, 8, '#9aa3b0'); R(g, 6, 120, 36, 8, '#9aa3b0'); R(g, 4, 0, 40, 12, '#c2410c');
+    R(g, 22, 2, 4, 4, '#ff3b3b');
+  });
+  SPR.rail = mk(40, 18, (g) => { R(g, 0, 2, 40, 4, '#d0d6de'); R(g, 0, 9, 40, 3, '#aab3bf'); R(g, 2, 0, 4, 18, '#8a94a3'); R(g, 34, 0, 4, 18, '#8a94a3'); });
+  SPR.pine = mk(44, 90, (g) => {
+    R(g, 20, 70, 5, 20, '#4a2f1b');
+    for (let l = 0; l < 4; l++) {
+      for (let y = 0; y < 22; y++) { const w = 4 + y * (1.1 + l * 0.15); R(g, 22 - w / 2, l * 16 + y, w, 1, l % 2 ? '#1f5c3a' : '#256b43'); }
+    }
+  });
+  SPR.rock = mk(48, 30, (g) => { E(g, 24, 18, 22, 12, '#6b7280'); E(g, 20, 14, 12, 7, '#8b93a1'); E(g, 30, 22, 10, 5, '#4b5260'); });
+  SPR.lighthouse = mk(48, 150, (g) => {
+    for (let y = 30; y < 150; y++) { const w = 14 + (y - 30) * 0.12; R(g, 24 - w / 2, y, w, 1, ((y - 30) / 20 | 0) % 2 ? '#f1faee' : '#e63946'); }
+    R(g, 14, 18, 20, 14, '#fff7c2'); R(g, 12, 16, 24, 3, '#222'); R(g, 14, 30, 20, 2, '#222');
+    E(g, 24, 12, 11, 6, '#222'); R(g, 23, 2, 2, 6, '#222');
+  });
+  SPR.warnL = mk(36, 46, (g) => {
+    R(g, 16, 30, 4, 16, '#555'); R(g, 0, 0, 36, 30, '#ffd60a'); R(g, 0, 0, 36, 2, '#222'); R(g, 0, 28, 36, 2, '#222');
+    for (let i = 0; i < 2; i++) for (let y = 0; y < 10; y++) { R(g, 20 + i * 10 - y, 5 + y, 4, 1, '#111'); R(g, 20 + i * 10 - 9 + y, 15 + y, 4, 1, '#111'); }
+  });
+  SPR.warnR = mk(36, 46, (g) => { g.translate(36, 0); g.scale(-1, 1); g.drawImage(SPR.warnL, 0, 0); });
+  SPR.house = mk(80, 70, (g) => {
+    R(g, 8, 30, 64, 40, '#f6e7cb'); R(g, 8, 66, 64, 4, '#d6c3a0');
+    for (let y = 0; y < 30; y++) R(g, 40 - y * 1.3 - 4, y + 2, y * 2.6 + 8, 1, '#2a9d8f');
+    R(g, 18, 40, 12, 12, '#8ecae6'); R(g, 50, 40, 12, 12, '#8ecae6'); R(g, 35, 48, 10, 22, '#9c6644');
+  });
+  SPR.gate = mk(320, 120, (g) => {
+    R(g, 0, 0, 14, 120, '#e8e8e8'); R(g, 306, 0, 14, 120, '#e8e8e8');
+    R(g, 0, 0, 320, 46, '#111');
+    for (let x = 0; x < 320; x += 10) for (let y = 0; y < 46; y += 10) if (((x + y) / 10) % 2 === 0) R(g, x, y, 10, 10, '#fff');
+    R(g, 60, 6, 200, 34, '#ffc53d'); R(g, 60, 6, 200, 3, '#ffe08a');
+  }, true);
+  SPR.gateStart = mk(320, 120, (g) => { g.drawImage(SPR.gate, 0, 0); g.fillStyle = '#3b1d00'; g.font = '900 26px ' + CN; g.textAlign = 'center'; g.fillText('起 点 · START', 160, 33); }, true);
+  SPR.gateFinish = mk(320, 120, (g) => { g.drawImage(SPR.gate, 0, 0); g.fillStyle = '#3b1d00'; g.font = '900 26px ' + CN; g.textAlign = 'center'; g.fillText('终 点 · FINISH', 160, 33); }, true);
+  SPR.boards = BILLBOARDS.map((txt, i) => mk(260, 170, (g) => {
+    R(g, 30, 110, 10, 60, '#444'); R(g, 220, 110, 10, 60, '#444');
+    const cols = ['#ff4d6d', '#22b8ff', '#ffc53d', '#7dffb1', '#c77dff'];
+    R(g, 0, 0, 260, 116, '#111'); R(g, 6, 6, 248, 104, cols[i % cols.length]);
+    g.fillStyle = '#111'; g.font = '900 30px ' + CN; g.textAlign = 'center';
+    const [a, b] = txt.split('|');
+    g.fillText(a, 130, b ? 50 : 70); if (b) g.fillText(b, 130, 92);
+  }, true));
+}
+const BILLBOARDS = ['吞得下|才是硬道理', '前方鱼摊|请勿抢食', '禁止|边骑边吞', '本路段|海鸥执法', '喉囊有限|吐鱼请瞄准',
+  '翅膀不是|用来扇人的', '鹈鹕狂飙|年度大赛', '慢点骑|鱼不会跑', '前方弯道|别飞出去'];
+
+// =====================================================================
+//  赛道
+// =====================================================================
+const TRACKS = [
+  { name: '椰林海滨大道', en: 'PALM COAST', len: 3400, curvy: 0.8, hilly: 0.25, ai: 0.93,
+    sky: ['#2f8fff', '#bfe9ff'], sea: '#1b8fd2', far: '#5aa9c9', near: '#2f7f5f',
+    ground: ['#f1dca7', '#e9d295'], road: ['#6b6e78', '#666973'], rumble: ['#ffffff', '#ff4d4d'], lane: '#ffffff',
+    fog: '#cdeeff', fogD: 1.4, props: ['palm', 'palm', 'umbrella', 'board', 'buoy', 'stall', 'house'], traffic: 0.6, sun: '#fff6c9',
+    cardBg: 'linear-gradient(160deg,#38bdf8,#0ea5e9 50%,#f1dca7)' },
+  { name: '夕阳渔港', en: 'SUNSET HARBOR', len: 3900, curvy: 1, hilly: 0.35, ai: 0.95,
+    sky: ['#ff5e62', '#ffd27f'], sea: '#f08a5d', far: '#8c3b4a', near: '#5a2335',
+    ground: ['#a97142', '#9c663a'], road: ['#4f4a55', '#4a4550'], rumble: ['#ffe066', '#333333'], lane: '#ffe9a8',
+    fog: '#ffbf86', fogD: 1.8, props: ['crate', 'stall', 'lamp', 'boat', 'crate', 'house'], traffic: 0.8, sun: '#fff1b8',
+    cardBg: 'linear-gradient(160deg,#ff5e62,#ff9966 50%,#a97142)' },
+  { name: '跨海大桥', en: 'SEA BRIDGE', len: 4300, curvy: 0.7, hilly: 0.45, ai: 0.97, walls: true,
+    sky: ['#58b4ff', '#e6f6ff'], sea: '#1c79b5', far: '#7aa6c4', near: '#4f7fa3',
+    ground: ['#1c79b5', '#1a70a8'], road: ['#5d6168', '#585c63'], rumble: ['#e8e8e8', '#b5bbc2'], lane: '#ffffff',
+    fog: '#dff2ff', fogD: 1.2, props: [], traffic: 1.1, sun: '#ffffff',
+    cardBg: 'linear-gradient(160deg,#58b4ff,#1c79b5 60%,#b5bbc2)' },
+  { name: '灯塔山道·夜', en: 'LIGHTHOUSE NIGHT', len: 4700, curvy: 1.15, hilly: 1, ai: 1.0, night: true,
+    sky: ['#070b26', '#25285e'], sea: '#101845', far: '#1b1f4a', near: '#0d1230',
+    ground: ['#1f3b2c', '#1b3527'], road: ['#3a3c46', '#363841'], rumble: ['#dddddd', '#c0392b'], lane: '#dddddd',
+    fog: '#0a0e2c', fogD: 3.2, props: ['pine', 'pine', 'pine', 'rock', 'lamp'], traffic: 0.7, moon: true,
+    cardBg: 'linear-gradient(160deg,#25285e,#070b26 60%,#c0392b)' },
+  { name: '台风之夜·决赛', en: 'TYPHOON FINAL', len: 5200, curvy: 1.2, hilly: 0.7, ai: 1.03, night: true, rain: true, wind: true,
+    sky: ['#141922', '#3a4354'], sea: '#1e2a38', far: '#26303f', near: '#141a24',
+    ground: ['#2b3838', '#273333'], road: ['#2f3238', '#2c2f35'], rumble: ['#f1c40f', '#222222'], lane: '#cfd4da',
+    fog: '#262d3a', fogD: 3.4, props: ['palm', 'rock', 'lamp', 'crate', 'house'], traffic: 0.9,
+    cardBg: 'linear-gradient(160deg,#3a4354,#141922 60%,#f1c40f)' }
+];
+const PROP_INFO = {
+  palm: { w: 900, solid: 0.12 }, umbrella: { w: 520 }, board: { w: 220, solid: 0.1 }, buoy: { w: 280, solid: 0.1 },
+  stall: { w: 1100, solid: 0.6 }, crate: { w: 500, solid: 0.35 }, lamp: { w: 260, solid: 0.08 }, boat: { w: 1400 },
+  pine: { w: 760, solid: 0.15 }, rock: { w: 620, solid: 0.4 }, lighthouse: { w: 1300 }, house: { w: 1300, solid: 0.8 },
+  pillar: { w: 640 }, rail: { w: 320 }, warnL: { w: 360, solid: 0.12 }, warnR: { w: 360, solid: 0.12 }
+};
+
+// ---------- 伪 3D 常量 ----------
+const SEG = 200, ROAD_W = 1400, CAM_H = 1000, DRAW = 220, RUMBLE = 3;
+const camDepth = 1 / Math.tan(50 * Math.PI / 180);
+const playerZ = CAM_H * camDepth * 1.35;
+const BASE_MAX = SEG * 60;
+const CENTRI = 0.22;
+const RIDER_W = 470;
+
+// =====================================================================
+//  存档
+// =====================================================================
+const SAVE_KEY = 'pr_save_v1';
+const UPGRADES = [
+  { id: 'engine', ic: '🔥', name: '引擎', desc: '极速 +7%', cost: [80, 160, 280, 450, 700] },
+  { id: 'wing', ic: '🪽', name: '翅膀', desc: '扇击伤害 +20%', cost: [60, 130, 230, 380, 600] },
+  { id: 'pouch', ic: '🐟', name: '喉囊', desc: '多装 1 条鱼', cost: [70, 150, 260, 420, 650] },
+  { id: 'armor', ic: '🪶', name: '羽毛', desc: '体力 +20', cost: [60, 130, 230, 380, 600] }
+];
+function loadSave() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (_e) { s = null; }
+  const d = { coins: 0, upg: { engine: 0, wing: 0, pouch: 0, armor: 0 }, unlocked: 1, stars: {}, best: {}, bestScores: {},
+    season: 1, grudge: {}, races: 0, wins: 0, kos: 0, sel: 0 };
+  if (!s || typeof s !== 'object') return d;
+  return Object.assign(d, s, { upg: Object.assign(d.upg, s.upg || {}) });
+}
+let SAVE = loadSave();
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (_e) {} }
+
+// =====================================================================
+//  音效（WebAudio 合成）
+// =====================================================================
+const AU = {
+  ctx: null, on: localStorage.getItem('pr_sound') !== 'off', master: null, eng: null, musicT: 0, step: 0, music: false,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const c = this.ctx = new AC();
+    this.master = c.createGain(); this.master.gain.value = this.on ? 0.55 : 0; this.master.connect(c.destination);
+    const o1 = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+    o1.type = 'sawtooth'; o2.type = 'square'; o2.detune.value = 9;
+    f.type = 'lowpass'; f.frequency.value = 600; g.gain.value = 0;
+    o1.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+    o1.start(); o2.start();
+    this.eng = { o1, o2, f, g };
+    const len = c.sampleRate * 1.2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.noiseBuf = buf;
+  },
+  toggle() {
+    this.on = !this.on;
+    localStorage.setItem('pr_sound', this.on ? 'on' : 'off');
+    if (this.master) this.master.gain.value = this.on ? 0.55 : 0;
+  },
+  engine(sp, active, nitro) {
+    if (!this.eng) return;
+    const t = this.ctx.currentTime;
+    const f = 38 + sp * 120 + (nitro ? 30 : 0);
+    this.eng.o1.frequency.setTargetAtTime(f, t, 0.05);
+    this.eng.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
+    this.eng.f.frequency.setTargetAtTime(300 + sp * 900 + (nitro ? 800 : 0), t, 0.08);
+    this.eng.g.gain.setTargetAtTime(active ? 0.05 + sp * 0.04 : 0, t, 0.1);
+  },
+  tone(freq, dur, type = 'square', vol = 0.1, when = 0, to = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + when;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur, vol, freq, type = 'lowpass', when = 0, to = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + when;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noiseBuf; f.type = type; f.frequency.setValueAtTime(freq, t);
+    if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.02);
+  },
+  slap() { this.noise(0.09, 0.5, 2500, 'highpass'); this.tone(150, 0.12, 'square', 0.12, 0, 60); },
+  whiff() { this.noise(0.12, 0.15, 1200, 'bandpass', 0, 3000); },
+  honk(pitch = 1) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(560 * pitch, t); o.frequency.exponentialRampToValueAtTime(260 * pitch, t + 0.28);
+    lfo.frequency.value = 34; lg.gain.value = 40; lfo.connect(lg); lg.connect(o.frequency);
+    g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(g); g.connect(this.master); o.start(t); lfo.start(t); o.stop(t + 0.32); lfo.stop(t + 0.32);
+  },
+  pick() { this.tone(988, 0.06, 'square', 0.07); this.tone(1480, 0.09, 'square', 0.07, 0.06); },
+  gold() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.12, 'square', 0.07, i * 0.06)); },
+  spit() { this.noise(0.15, 0.3, 900, 'bandpass', 0, 400); this.tone(300, 0.1, 'triangle', 0.1, 0, 120); },
+  splat() { this.noise(0.18, 0.35, 700, 'lowpass'); this.tone(90, 0.15, 'sine', 0.2, 0, 50); },
+  gulp() { this.tone(200, 0.12, 'sine', 0.25, 0, 90); this.noise(0.6, 0.25, 400, 'bandpass', 0.05, 4000); },
+  crash() { this.noise(0.7, 0.6, 1400, 'lowpass', 0, 120); this.tone(110, 0.5, 'sawtooth', 0.14, 0, 40); },
+  ko() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.1, 'square', 0.07, i * 0.05)); },
+  beep(hi) { this.tone(hi ? 880 : 440, hi ? 0.5 : 0.18, 'square', 0.12); },
+  scrape() { this.noise(0.12, 0.12, 3000, 'highpass'); },
+  thunder() { this.noise(1.6, 0.5, 300, 'lowpass', 0, 60); },
+  // 冲浪摇滚风小旋律
+  tickMusic() {
+    if (!this.ctx || !this.music) return;
+    const c = this.ctx, spb = 60 / 152 / 2;
+    if (this.musicT < c.currentTime) this.musicT = c.currentTime + 0.05;
+    const bass = [45, 45, 57, 45, 43, 43, 55, 43, 41, 41, 53, 41, 40, 40, 52, 44];
+    const lead = [69, 0, 72, 74, 76, 0, 74, 72, 67, 0, 71, 72, 74, 0, 72, 71, 65, 0, 69, 72, 74, 76, 74, 72, 64, 0, 68, 71, 76, 0, 0, 0];
+    const mf = (n) => 440 * Math.pow(2, (n - 69) / 12);
+    while (this.musicT < c.currentTime + 0.25) {
+      const s = this.step, t = this.musicT - c.currentTime;
+      const bn = bass[(s >> 1) % 16];
+      if (s % 2 === 0) this.tone(mf(bn), spb * 1.6, 'triangle', 0.09, t);
+      const ln = lead[s % 32];
+      if (ln && (s >> 5) % 2 === 1) this.tone(mf(ln), spb * 0.9, 'square', 0.025, t);
+      if (s % 4 === 0) this.noise(0.05, 0.12, 200, 'lowpass', t);
+      if (s % 4 === 2) this.noise(0.04, 0.06, 6000, 'highpass', t);
+      this.musicT += spb; this.step++;
+    }
+  }
+};
+
+// =====================================================================
+//  游戏状态
+// =====================================================================
+const G = {
+  mode: 'attract', ti: 0, T: TRACKS[0], segs: [], finishZ: 0, riders: [], player: null,
+  traffic: [], shots: [], parts: [], texts: [], ticker: [], time: 0, count: 0, slowmo: 0, hitstop: 0,
+  shake: 0, bgX: 0, combo: 0, comboT: 0, flash: 0, wind: 0, windT: 0, endT: 0, aiMul: 1, frame: 0,
+  bubbles: [], lastBeep: 4, perfect: false, rainDrops: [], startHeld: false, demoT: 0
+};
+const PL = { slap: 22, cap: 3 };
+
+const segAt = (z) => G.segs[clamp(Math.floor(z / SEG), 0, G.segs.length - 1)];
+
+function buildTrack(ti, forAttract) {
+  const T = G.T = TRACKS[ti];
+  G.ti = ti;
+  const R2 = rng(1234 + ti * 977);
+  const segs = G.segs = [];
+  const lastY = () => segs.length ? segs[segs.length - 1].p2.world.y : 0;
+  const add = (curve, y) => {
+    const n = segs.length;
+    segs.push({
+      index: n, curve, props: [], items: [], ents: [], clip: 0, vis: -1, color: Math.floor(n / RUMBLE) % 2,
+      p1: { world: { y: lastY(), z: n * SEG }, camera: {}, screen: {} },
+      p2: { world: { y, z: (n + 1) * SEG }, camera: {}, screen: {} }
+    });
+  };
+  const road = (enter, hold, leave, curve, dy) => {
+    const sy = lastY(), ey = sy + dy * SEG, tot = enter + hold + leave;
+    for (let i = 0; i < enter; i++) add(easeIn(0, curve, i / enter), easeInOut(sy, ey, i / tot));
+    for (let i = 0; i < hold; i++) add(curve, easeInOut(sy, ey, (enter + i) / tot));
+    for (let i = 0; i < leave; i++) add(easeInOut(curve, 0, i / leave), easeInOut(sy, ey, (enter + hold + i) / tot));
+  };
+  const curves = [];
+  road(0, 50, 0, 0, 0);
+  while (segs.length < T.len - 120) {
+    const L = 40 + ((R2() * 110) | 0);
+    const r = R2();
+    let curve = 0;
+    if (r < 0.72) curve = (R2() < 0.5 ? -1 : 1) * [2, 3, 4, 5.5][(R2() * 4) | 0] * T.curvy;
+    const dy = (R2() - 0.5) * 70 * T.hilly;
+    if (Math.abs(curve) > 3) curves.push({ at: segs.length, dir: Math.sign(curve) });
+    road(Math.max(8, L / 4 | 0), Math.max(10, L / 2 | 0), Math.max(8, L / 4 | 0), curve, dy);
+  }
+  road(20, 60, 20, 0, -lastY() / SEG);
+  G.finishZ = (segs.length - 20) * SEG;
+  road(0, DRAW + 60, 0, 0, 0);
+  const n = segs.length;
+
+  // 路边物件
+  const prop = (i, type, x) => { if (segs[i]) segs[i].props.push({ type, x, img: SPR[type], w: PROP_INFO[type].w, solid: PROP_INFO[type].solid || 0 }); };
+  for (let i = 30; i < n; i++) {
+    if (T.walls) {
+      if (i % 2 === 0) { prop(i, 'rail', -1.2); prop(i, 'rail', 1.2); }
+      if (i % 60 === 0) { prop(i, 'pillar', -1.45); prop(i, 'pillar', 1.45); }
+      if (i % 9 === 0 && R2() < 0.5) prop(i, 'boat', (R2() < 0.5 ? -1 : 1) * (3 + R2() * 4));
+      continue;
+    }
+    if (R2() < 0.32) {
+      const side = R2() < 0.5 ? -1 : 1;
+      const type = T.props[(R2() * T.props.length) | 0];
+      const x = side * (1.35 + R2() * (type === 'lighthouse' || type === 'boat' ? 5 : 1.6));
+      prop(i, type, x);
+    }
+    if (T.night && T.props.includes('lamp') && i % 24 === 0) prop(i, 'lamp', 1.25);
+    if (T.moon && i % 420 === 200) prop(i, 'lighthouse', (R2() < 0.5 ? -1 : 1) * (3.5 + R2() * 2));
+  }
+  for (let i = 120; i < n - DRAW; i += 160 + ((R2() * 120) | 0)) {
+    const b = { type: 'board', x: (R2() < 0.5 ? -1 : 1) * 1.7, img: SPR.boards[(R2() * SPR.boards.length) | 0], w: 1500, solid: 0.5 };
+    segs[i].props.push(b);
+  }
+  if (!T.walls) {
+    for (const c of curves) {
+      for (let k = 0; k < 4; k++) prop(c.at + k * 4, c.dir > 0 ? 'warnR' : 'warnL', c.dir > 0 ? 1.3 : -1.3);
+    }
+  }
+  segs[22].props.push({ type: 'gate', x: 0, img: SPR.gateStart, w: ROAD_W * 2.3, solid: 0 });
+  segs[Math.floor(G.finishZ / SEG)].props.push({ type: 'gate', x: 0, img: SPR.gateFinish, w: ROAD_W * 2.3, solid: 0 });
+
+  // 鱼、金鱼、油污
+  const item = (i, type, x) => { if (segs[i]) segs[i].items.push({ type, x, z: i * SEG + SEG / 2, taken: false }); };
+  for (let i = 60; i < G.finishZ / SEG - 20; i += 110 + ((R2() * 90) | 0)) {
+    const x0 = R2() * 1.4 - 0.7, dx = (R2() - 0.5) * 0.12, cnt = 2 + ((R2() * 3) | 0);
+    for (let k = 0; k < cnt; k++) item(i + k * 3, 'fish', clamp(x0 + dx * k, -0.85, 0.85));
+  }
+  const golds = 2 + (ti > 2 ? 1 : 0);
+  for (let k = 0; k < golds; k++) item((G.finishZ / SEG * (0.25 + 0.6 * k / golds) + R2() * 100) | 0, 'gold', R2() * 1.4 - 0.7);
+  for (let i = 200; i < G.finishZ / SEG - 30; i += 140 + ((R2() * 180) | 0)) item(i, 'oil', R2() * 1.4 - 0.7);
+
+  // 车流
+  G.traffic = [];
+  const tc = Math.round(T.len / 260 * T.traffic);
+  for (let k = 0; k < tc; k++) {
+    const truck = R2() < 0.5;
+    G.traffic.push({
+      type: truck ? 'truck' : 'trike', z: (260 + R2() * (G.finishZ / SEG - 300)) * SEG,
+      x: [-0.55, 0, 0.55][(R2() * 3) | 0], speed: BASE_MAX * (truck ? 0.3 + R2() * 0.15 : 0.22 + R2() * 0.12),
+      w: truck ? 0.6 : 0.34, ww: truck ? 760 : 470
+    });
+  }
+  // 背景层
+  G.far = makeLayer(T.far, 1, R2, 130, T.walls ? 'city' : 'island');
+  G.near = makeLayer(T.near, 2, R2, 80, T.walls ? 'island' : T.night ? 'pines' : 'hills');
+  G.stars = T.night ? Array.from({ length: 90 }, () => [Math.random() * W, Math.random() * H * 0.45, Math.random()]) : null;
+}
+
+function makeLayer(color, k, R2, height, kind) {
+  return mk(1920, 200, (g) => {
+    g.fillStyle = color;
+    if (kind === 'city') {
+      for (let x = 0; x < 1920;) {
+        const w = 20 + R2() * 50, h = 20 + R2() * 90;
+        R(g, x, 200 - h, w, h, color);
+        for (let wy = 200 - h + 6; wy < 196; wy += 10) for (let wx = x + 4; wx < x + w - 4; wx += 8) if (R2() < 0.3) R(g, wx, wy, 3, 4, shade(color, 0.35));
+        x += w + R2() * 10;
+      }
+      return;
+    }
+    g.beginPath(); g.moveTo(0, 200);
+    let y = 200 - height * 0.4;
+    for (let x = 0; x <= 1920; x += 16) {
+      const tx = x / 1920 * Math.PI * 2;
+      const base = kind === 'island' ? Math.max(0, Math.sin(tx * 3 + 1) * 0.7 + Math.sin(tx * 7) * 0.3) : 0.5 + Math.sin(tx * 2) * 0.25 + Math.sin(tx * 5 + 2) * 0.15;
+      y = 200 - base * height - (kind === 'pines' ? ((x / 16) % 2) * 12 : 0);
+      g.lineTo(x, y);
+    }
+    g.lineTo(1920, 200); g.closePath(); g.fill();
+    if (kind === 'hills') for (let i = 0; i < 26; i++) { const x = R2() * 1920; R(g, x, 120 + R2() * 40, 4, 30, shade(color, -0.2)); E(g, x + 2, 120 + R2() * 30, 10, 5, shade(color, 0.1)); }
+  });
+}
+
+function makeRider(def, isPlayer) {
+  return {
+    def, name: def.name, isPlayer, z: 0, prevZ: 0, x: 0, speed: 0, maxSpeed: BASE_MAX, accel: BASE_MAX / 4.2,
+    hp: def.hp, maxHp: def.hp, dmg: 12, state: 'ride', crashT: 0, fly: null, stun: 0, wobble: 0, nitro: 0, inv: 0,
+    atk: 0, atkSide: 1, atkHit: true, atkCd: 1.5, windup: 0, steer: 0, targetX: 0, thinkT: 0, pouch: 0, cap: 3,
+    kos: 0, finished: false, finishTime: 0, place: 0, spr: spritesFor(def), scr: null, foe: null, ramCd: 0
+  };
+}
+
+function setupRace(ti, attract) {
+  buildTrack(ti, attract);
+  G.riders = []; G.shots = []; G.parts = []; G.texts = []; G.ticker = []; G.bubbles = [];
+  G.time = 0; G.combo = 0; G.comboT = 0; G.slowmo = 0; G.hitstop = 0; G.shake = 0; G.flash = 0; G.endT = 0;
+  G.perfect = false; G.lastBeep = 4; G.wind = 0; G.windT = 3;
+  G.stats = { crashes: 0, near: 0, total: 0, landed: 0, taken: 0 };
+  const season = SAVE.season || 1;
+  G.aiMul = G.T.ai * (1 + 0.045 * (season - 1));
+  const P = G.player = makeRider(PLAYER_DEF, true);
+  const u = SAVE.upg;
+  P.maxSpeed = BASE_MAX * (1 + 0.07 * u.engine);
+  P.accel = P.maxSpeed / 4.2;
+  P.maxHp = P.hp = 100 + 20 * u.armor;
+  PL.slap = 26 * (1 + 0.2 * u.wing);
+  P.cap = PL.cap = 3 + u.pouch;
+  if (attract) { P.maxSpeed = BASE_MAX * 1.02; P.cap = 3; }
+  G.riders.push(P);
+  RIVALS.forEach((d) => {
+    const r = makeRider(d, false);
+    r.maxHp = r.hp = Math.round(d.hp * (1 + 0.12 * ti) * (1 + 0.1 * (season - 1)));
+    r.dmg = Math.round((10 + d.aggro * 7) * (1 + 0.08 * ti));
+    r.maxSpeed = BASE_MAX * 1.5;
+    r.accel = BASE_MAX / 4.5;
+    r.cap = 3; r.pouch = d.spitter ? 2 : 0;
+    r.grudge = SAVE.grudge[d.name] || 0;
+    G.riders.push(r);
+  });
+  // 发车格：玩家在最后一排
+  const order = G.riders.slice(1).sort(() => Math.random() - 0.5);
+  order.unshift(P);
+  order.forEach((r, i) => { const row = (i / 2) | 0; r.z = (10 + row * 3) * SEG; r.x = i % 2 ? 0.42 : -0.42; r.prevZ = r.z; });
+  if (!attract) { P.x = -0.42; }
+  updatePlaces();
+}
+
+// =====================================================================
+//  输入
+// =====================================================================
+const keys = {};
+const press = {};
+const KEYMAP = {
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  KeyJ: 'slap', KeyZ: 'slap', KeyK: 'spit', KeyX: 'spit', Space: 'gulp', KeyL: 'gulp', ShiftLeft: 'gulp', ShiftRight: 'gulp'
+};
+addEventListener('keydown', (e) => {
+  AU.init();
+  const k = KEYMAP[e.code];
+  if (k) { if (!keys[k]) press[k] = true; keys[k] = true; if (G.mode === 'race' || G.mode === 'intro') e.preventDefault(); }
+  if (e.code === 'KeyM') AU.toggle();
+  if ((e.code === 'KeyP' || e.code === 'Escape') && (G.mode === 'race' || G.mode === 'intro' || G.mode === 'paused')) togglePause();
+  if (G.mode === 'garage' || G.mode === 'attract') { if (e.code === 'Enter') { e.preventDefault(); startRace(SAVE.sel || 0); } }
+  if (G.mode === 'results') {
+    if (e.code === 'KeyR') startRace(G.ti);
+    if (e.code === 'Enter') { e.preventDefault(); document.getElementById('nextBtn').click(); }
+    if (e.code === 'KeyG') showGarage();
+  }
+});
+addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
+const isTouch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+document.querySelectorAll('#touch .tb').forEach((b) => {
+  const k = b.dataset.k;
+  const down = (e) => { e.preventDefault(); AU.init(); if (!keys[k]) press[k] = true; keys[k] = true; b.classList.add('down'); };
+  const up = (e) => { e.preventDefault(); keys[k] = false; b.classList.remove('down'); };
+  b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up);
+  b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+});
+function consume(k) { const v = press[k]; press[k] = false; return v; }
+
+// =====================================================================
+//  特效
+// =====================================================================
+function txt(x, y, s, color = '#fff', size = 28, life = 0.9, big = false) { G.texts.push({ x, y, s, color, size, life, max: life, big }); }
+function ticker(s) { G.ticker.unshift({ s, t: 4.5 }); if (G.ticker.length > 4) G.ticker.pop(); }
+function bubble(r, s, t = 2.6) { G.bubbles = G.bubbles.filter((b) => b.r !== r); G.bubbles.push({ r, s, t }); }
+function feathers(x, y, n, color = '#ffffff') {
+  for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: rand(-260, 260), vy: rand(-320, -60), g: 260, life: rand(0.6, 1.3), size: rand(3, 6), color, rot: rand(0, 6), vr: rand(-8, 8), kind: 'feather' });
+}
+function splats(x, y, n, color = '#f4a261') {
+  for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: rand(-300, 300), vy: rand(-280, 40), g: 900, life: rand(0.3, 0.7), size: rand(3, 7), color, rot: 0, vr: 0, kind: 'drop' });
+}
+function scrOf(r) { return r.scr || { x: W / 2, y: H * 0.8, w: 120, h: 140 }; }
+function near(r) { return r.isPlayer || (r.scr && G.rf - r.scr.vis <= 2); }
+
+// =====================================================================
+//  战斗
+// =====================================================================
+function startAttack(r, side) {
+  if (r.atk > 0 || r.state !== 'ride') return;
+  r.atk = 0.26; r.atkSide = side; r.atkHit = false;
+  r.atkCd = r.isPlayer ? 0.38 : r.atkCd;
+  if (r.isPlayer) AU.whiff();
+}
+function slapTargets(r) {
+  let best = null, bd = 1e9;
+  for (const o of G.riders) {
+    if (o === r || o.state !== 'ride' || o.inv > 0 || o.finished) continue;
+    const dz = Math.abs(o.z - r.z), dx = (o.x - r.x) * r.atkSide;
+    if (dz < 300 && dx > 0.03 && dx < 0.6) { const d = dz / 300 + dx; if (d < bd) { bd = d; best = o; } }
+  }
+  return best;
+}
+function resolveSlap(r) {
+  const o = slapTargets(r);
+  if (!o) return;
+  hurt(o, r.isPlayer ? PL.slap : r.dmg, r, r.atkSide, 'slap');
+}
+function hurt(o, dmg, by, side, kind) {
+  if (o.state !== 'ride' || o.inv > 0) return;
+  o.hp -= dmg; o.x += side * 0.13; o.wobble = 0.4; o.speed *= 0.93;
+  if (G.stats) { if (by && by.isPlayer) G.stats.landed++; if (o.isPlayer) G.stats.taken++; }
+  const involved = o.isPlayer || (by && by.isPlayer);
+  const s = scrOf(o);
+  if (near(o)) feathers(s.x, s.y - s.h * 0.6, kind === 'ram' ? 14 : 8, o.def.jacket ? '#333' : '#ffffff');
+  if (involved) {
+    G.hitstop = kind === 'ram' ? 0.08 : 0.05;
+    G.shake = Math.max(G.shake, o.isPlayer ? 10 : 6);
+    AU.slap();
+    if (by && by.isPlayer) txt(s.x + rand(-20, 20), s.y - s.h * 0.9, kind === 'ram' ? '撞飞！' : kind === 'spit' ? '啪叽！' : pick(['啪！', '啪！', '啪啪！', '嘎！']), '#ffe08a', 34);
+    if (o.isPlayer) { AU.honk(1.1); txt(W / 2 + rand(-40, 40), H * 0.55, `-${Math.round(dmg)}`, '#ff6b6b', 30); }
+  } else if (near(o) && Math.random() < 0.5) AU.honk(0.8 + Math.random() * 0.4);
+  if (o.hp <= 0) knockOut(o, by, side);
+}
+function knockOut(o, by, side, why) {
+  o.state = 'crash'; o.hp = 0; o.atk = 0; o.windup = 0; o.nitro = 0;
+  if (G.stats && !o.isPlayer && !by) G.stats.aiCrash = (G.stats.aiCrash || 0) + 1;
+  o.crashT = o.isPlayer ? 2.3 : 3.2;
+  o.fly = { t: 0, x: 0, vx: side * 1.6, spin: side * 10, rot: 0, bx: 0, bvx: side * 0.7 };
+  const s = scrOf(o);
+  if (near(o)) feathers(s.x, s.y - s.h * 0.6, 22, o.def.jacket ? '#333' : '#ffffff');
+  if (by && by.isPlayer) {
+    const P = G.player;
+    P.kos++;
+    G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 7;
+    const names = ['', 'KO！', '双杀！', '三连扇！', '鹈鹕之怒！！', '海岸之王！！！'];
+    txt(W / 2, H * 0.36, names[Math.min(G.combo, 5)], G.combo > 1 ? '#ff4d6d' : '#ffe08a', G.combo > 1 ? 64 : 54, 1.4, true);
+    G.slowmo = 0.5; G.shake = 14; AU.ko(); AU.honk(0.7);
+    ticker(`你一翅膀把 ${o.name} 扇下了车！`);
+    o.koByPlayer = true;
+  } else if (o.isPlayer) {
+    if (G.stats) G.stats.crashes++;
+    txt(W / 2, H * 0.4, why === 'crash' ? '撞车啦——！' : '嘎——！！', '#ff6b6b', 58, 1.6, true);
+    G.shake = 18; AU.crash(); AU.honk(0.6);
+    ticker(by ? `${by.name} 把你扇下了车！` : '你连人带车飞了出去！');
+    G.combo = 0;
+  } else {
+    if (near(o)) AU.crash();
+    ticker(by ? `${by.name} 把 ${o.name} 扇飞了` : `${o.name} ${why === 'oil' ? '滑倒了' : '撞车了'}`);
+  }
+  if (!o.isPlayer && o.def.ko) bubble(o, pick(o.def.ko), 2.2);
+}
+function recover(r) {
+  r.state = 'ride';
+  r.hp = Math.round(r.maxHp * 0.65);
+  r.x = clamp(r.x + (r.fly ? r.fly.x : 0), -0.8, 0.8);
+  r.speed = 0; r.inv = 1.6; r.fly = null; r.stun = 0; r.wobble = 0;
+  if (r.isPlayer) txt(W / 2, H * 0.45, '重新上车！', '#7dffb1', 34);
+}
+function spit(r) {
+  if (r.pouch <= 0 || r.state !== 'ride') return false;
+  r.pouch--;
+  G.shots.push({ z: r.z + 120, x: r.x, speed: r.speed + BASE_MAX * 0.65, owner: r, life: 1.3 });
+  if (r.isPlayer || near(r)) AU.spit();
+  return true;
+}
+function gulp(r) {
+  if (r.pouch <= 0 || r.state !== 'ride' || r.nitro > 0.4) return;
+  r.pouch--; r.nitro = 1.6;
+  if (r.isPlayer) { AU.gulp(); txt(W / 2, H * 0.62, '咕嘟！加速！', '#7dd3fc', 36); G.shake = Math.max(G.shake, 4); }
+}
+
+// =====================================================================
+//  更新
+// =====================================================================
+function playerInput(P) {
+  if (G.mode !== 'race' || P.finished) return autoInput(P);
+  if (window.__bot) { const a = autoInput(P); if (P.atkCd <= 0 && Math.random() < (window.__botSlap || 0.08)) press.slap = true; if (P.pouch && Math.random() < 0.01) press[Math.random() < 0.5 ? 'spit' : 'gulp'] = true; keys.up = true; keys.left = a.steer < -0.3; keys.right = a.steer > 0.3; }
+  const st = (keys.left ? -1 : 0) + (keys.right ? 1 : 0);
+  const inp = { acc: keys.up || (isTouch && !keys.brake), brake: keys.down || keys.brake, steer: st };
+  if (consume('slap') && P.atkCd <= 0 && P.state === 'ride') {
+    // 自动找身边最近的对手
+    let side = st || (P.lastSide || 1), best = 1e9;
+    for (const o of G.riders) {
+      if (o === P || o.state !== 'ride') continue;
+      const dz = Math.abs(o.z - P.z), dx = o.x - P.x;
+      if (dz < 300 && Math.abs(dx) < 0.6 && Math.abs(dx) > 0.02) { const d = dz / 300 + Math.abs(dx); if (d < best) { best = d; side = Math.sign(dx); } }
+    }
+    startAttack(P, side);
+  }
+  if (consume('spit') && P.state === 'ride') { if (!spit(P)) { txt(W / 2, H * 0.62, '喉囊空空…', '#aaa', 24, 0.7); } }
+  if (consume('gulp') && P.state === 'ride') { if (P.pouch <= 0) txt(W / 2, H * 0.62, '没鱼可吞…', '#aaa', 24, 0.7); else gulp(P); }
+  if (st) P.lastSide = st;
+  return inp;
+}
+
+function findFoe(r) {
+  let best = null, bd = 1e9;
+  for (const o of G.riders) {
+    if (o === r || o.state !== 'ride' || o.finished) continue;
+    const dz = o.z - r.z;
+    if (dz < -350 || dz > 1100) continue;
+    let d = Math.abs(dz) / 400 + Math.abs(o.x - r.x);
+    if (o.isPlayer) d -= 0.6 + (r.grudge || 0) * 0.5;
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+function obstacleAhead(r) {
+  let best = null, bz = 1e9;
+  for (const t of G.traffic) {
+    const dz = t.z - r.z;
+    if (dz > -50 && dz < 4200 && Math.abs(t.x - r.x) < t.w / 2 + 0.22 && dz < bz) { bz = dz; best = t; }
+  }
+  return best;
+}
+function autoInput(r) {
+  const P = G.player;
+  r.thinkT -= 1 / 60;
+  if (r.thinkT <= 0) { r.thinkT = rand(1.2, 3); r.targetX = rand(-0.7, 0.7); }
+  let tx = r.targetX;
+  const foe = r.foe = findFoe(r);
+  const aggro = r.isPlayer ? 0.9 : r.def.aggro;
+  r.brawl = (r.brawl || 0) - 1 / 60; r.brawlCd = (r.brawlCd || 0) - 1 / 60;
+  const dP = r.z - P.z;
+  if (!r.isPlayer && G.mode === 'race' && P.state === 'ride' && !P.finished && r.brawl <= 0 && r.brawlCd <= 0 && Math.abs(dP) < 900 && Math.random() < (aggro + 0.2 + (r.grudge || 0) * 0.3) * 0.05) {
+    r.brawl = rand(3, 6) * (0.6 + aggro); r.brawlCd = rand(4, 9);
+    if (Math.random() < 0.35) bubble(r, r.grudge ? '找的就是你！' : pick(['看翅膀！', '让开让开！', '嘎嘎嘎！', '别想跑！']), 1.4);
+  }
+  const brawling = !r.isPlayer && r.brawl > 0 && P.state === 'ride' && G.mode === 'race';
+  if (r.brawl > 0 && !brawling) r.brawl = 0;
+  if (foe && (aggro > 0.35 || foe.isPlayer && r.grudge)) {
+    if (Math.abs(foe.z - r.z) < 900) tx = foe.x + (r.x < foe.x ? -0.3 : 0.3);
+  }
+  if (brawling) tx = P.x + (r.x < P.x ? -0.3 : 0.3);
+  const ob = obstacleAhead(r);
+  if (ob) {
+    // 往空间大的一侧绕：贴着路边那侧过不去就换另一侧
+    const gap = ob.w / 2 + 0.3;
+    let side = r.x < ob.x ? -1 : 1;
+    if (ob.x + side * gap > 0.85 || ob.x + side * gap < -0.85) side = -side;
+    tx = ob.x + side * gap;
+  }
+  tx = clamp(tx, -0.85, 0.85);
+  const seg = segAt(r.z);
+  const steer = clamp((tx - r.x) * 4 + (r.isPlayer ? seg.curve * 0.17 : 0), -1, 1);
+  let target;
+  if (r.isPlayer) target = r.maxSpeed;
+  else {
+    target = BASE_MAX * r.def.skill * G.aiMul;
+    const d = r.z - P.z;
+    if (G.mode === 'race') {
+      // 领先太多就等等你；落后时，越强的对手越能追上来缠斗
+      if (d > 3500) target *= d > 14000 ? 0.72 : d > 7000 ? 0.82 : 0.9;
+      else if (d < -250 && d > -90000) {
+        const skillN = clamp((r.def.skill - 0.84) / 0.16, 0, 1);
+        target = Math.max(target, Math.max(P.maxSpeed, P.speed * 0.97) * (0.97 + 0.13 * skillN + (r.grudge || 0) * 0.03 + (d > -5000 ? 0.07 * r.def.aggro : 0)) * (d < -8000 ? 1.12 : 1));
+      }
+    }
+    if (r.grudge && foe === P) target *= 1.04;
+    // 缠斗：贴着你并排骑
+    if (brawling) target = clamp(P.speed - dP * 1.5, P.maxSpeed * 0.4, P.maxSpeed * 1.3);
+  }
+  // 出手
+  if (foe && r.atkCd <= 0 && r.windup <= 0 && r.atk <= 0 && r.state === 'ride') {
+    const dz = Math.abs(foe.z - r.z), dx = foe.x - r.x;
+    const want = foe.isPlayer ? Math.max(brawling ? 0.45 : 0, aggro) * (1 + (r.grudge || 0) * 0.4) : aggro * 0.45;
+    if (dz < 260 && Math.abs(dx) < 0.55 && Math.abs(dx) > 0.04 && Math.random() < want * (brawling ? 0.2 : 0.06)) {
+      r.atkSide = Math.sign(dx);
+      if (r.isPlayer) { startAttack(r, r.atkSide); r.atkCd = 0.5; }
+      else { r.windup = 0.34; r.atkCd = rand(0.8, 1.7) / (0.5 + aggro); r.atkFoe = foe; if (foe.isPlayer && G.stats) G.stats.aiAtk = (G.stats.aiAtk || 0) + 1; }
+    }
+  }
+  if (r.def.spitter && r.pouch > 0 && foe && foe.z > r.z && foe.z - r.z < 2400 && Math.abs(foe.x - r.x) < 0.14 && Math.random() < 0.03) {
+    spit(r);
+    if (foe.isPlayer) bubble(r, '吃我一条咸鱼！', 1.5);
+  }
+  if (r.isPlayer && r.pouch > 0 && r.nitro <= 0 && Math.random() < 0.01) gulp(r);
+  // 来不及绕开就刹车
+  if (ob && ob.z - r.z < 1400 && Math.abs(ob.x - r.x) < ob.w / 2 + 0.12) target = Math.min(target, ob.speed * 0.9);
+  return { acc: r.speed < target, brake: r.speed > target * (brawling ? 1.05 : 1.2), steer };
+}
+
+function updRider(r, dt, inp) {
+  r.atkCd -= dt; r.inv -= dt; r.stun -= dt; r.nitro -= dt; r.ramCd -= dt;
+  r.wobble = Math.max(0, r.wobble - dt);
+  r.prevZ = r.z;
+  if (r.state === 'crash') {
+    r.crashT -= dt;
+    r.speed = Math.max(0, r.speed - BASE_MAX * 0.9 * dt);
+    r.z += r.speed * dt;
+    const f = r.fly;
+    f.t += dt; f.x += f.vx * dt; f.vx *= Math.pow(0.25, dt); f.rot += f.spin * dt * (f.t < 1.1 ? 1 : 0.15);
+    f.bx += f.bvx * dt; f.bvx *= Math.pow(0.2, dt);
+    if (r.crashT <= 0) recover(r);
+    return;
+  }
+  if (r.windup > 0) { r.windup -= dt; if (r.windup <= 0) startAttack(r, r.atkSide); }
+  if (r.atk > 0) { r.atk -= dt; if (!r.atkHit && r.atk < 0.15) { r.atkHit = true; resolveSlap(r); } }
+  const seg = segAt(r.z), sp = r.speed / r.maxSpeed;
+  const max = r.maxSpeed * (r.nitro > 0 ? 1.38 : 1) * (r.stun > 0 ? 0.55 : 1);
+  const st = r.stun > 0 ? Math.sin(G.time * 18) * 0.7 : inp.steer;
+  r.steer = lerp(r.steer, st, Math.min(1, dt * 12));
+  r.x += r.steer * dt * 2.6 * Math.min(1, sp * 1.3 + 0.15);
+  if (r.isPlayer) r.x -= dt * 2 * sp * sp * seg.curve * CENTRI * (isTouch ? 0.65 : 1);
+  if (r.wobble > 0) r.x += Math.sin(G.time * 38) * dt * 0.9 * r.wobble;
+  if (G.T.wind) r.x += G.wind * dt * sp;
+  if (inp.acc) r.speed += r.accel * dt * (r.nitro > 0 ? 2.4 : 1);
+  else if (inp.brake) r.speed -= r.maxSpeed * 1.3 * dt;
+  else r.speed -= r.maxSpeed / 5 * dt;
+  if (Math.abs(r.x) > 1.03 && !G.T.walls && r.speed > max * 0.4) r.speed -= r.maxSpeed * 0.85 * dt;
+  if (r.speed > max) r.speed = Math.max(max, r.speed - r.maxSpeed * 0.7 * dt);
+  r.speed = clamp(r.speed, 0, r.maxSpeed * 1.6);
+  if (G.T.walls && Math.abs(r.x) > 1.08) {
+    r.x = Math.sign(r.x) * 1.08; r.speed *= Math.pow(0.4, dt); r.hp -= 10 * dt;
+    if (r.isPlayer) { G.shake = Math.max(G.shake, 3); if (G.frame % 6 === 0) { AU.scrape(); const s = scrOf(r); splats(s.x + Math.sign(r.x) * s.w * 0.4, s.y - 8, 3, '#ffd166'); } }
+    if (r.hp <= 0) knockOut(r, null, -Math.sign(r.x), 'crash');
+  }
+  r.x = clamp(r.x, -2.6, 2.6);
+  r.z += r.speed * dt;
+}
+
+function collisions(dt) {
+  const rs = G.riders;
+  // 骑手之间碰撞 / 氮气撞人
+  for (let i = 0; i < rs.length; i++) {
+    const a = rs[i];
+    if (a.state !== 'ride') continue;
+    for (let j = i + 1; j < rs.length; j++) {
+      const b = rs[j];
+      if (b.state !== 'ride') continue;
+      const dz = b.z - a.z, dx = b.x - a.x;
+      if (Math.abs(dz) < 170 && Math.abs(dx) < 0.24) {
+        const push = (0.24 - Math.abs(dx)) * 0.5 * (dx >= 0 ? 1 : -1);
+        a.x -= push; b.x += push;
+        const back = dz > 0 ? a : b, front = dz > 0 ? b : a;
+        if (back.speed > front.speed) back.speed = lerp(back.speed, front.speed, 0.3);
+        const ram = (x, y) => { if (x.nitro > 0 && x.ramCd <= 0 && y.inv <= 0) { x.ramCd = 0.5; hurt(y, 40, x, Math.sign(y.x - x.x) || 1, 'ram'); } };
+        ram(a, b); ram(b, a);
+      }
+    }
+  }
+  // 车流和路边物件
+  for (const r of rs) {
+    if (r.state !== 'ride') continue;
+    for (const t of G.traffic) {
+      const dz = t.z - r.z;
+      if (dz > -40 && dz < 140 && Math.abs(t.x - r.x) < t.w / 2 + 0.1 && r.speed > t.speed) {
+        if (r.speed - t.speed > BASE_MAX * 0.3 && r.inv <= 0 && r.nitro <= 0) knockOut(r, null, Math.sign(r.x - t.x) || 1, 'crash');
+        else { r.speed = t.speed * 0.85; r.z = Math.min(r.z, t.z - 60); if (r.isPlayer) { G.shake = 6; AU.slap(); } }
+      }
+    }
+    if (Math.abs(r.x) > 1.05 && !G.T.walls) {
+      const seg = segAt(r.z);
+      for (const p of seg.props) {
+        if (!p.solid) continue;
+        const pw = p.w / ROAD_W;
+        if (Math.abs(r.x - p.x) < pw * p.solid + 0.08) {
+          if (r.speed > BASE_MAX * 0.3 && r.inv <= 0) knockOut(r, null, Math.sign(r.x - p.x) || 1, 'crash');
+          else { r.speed = 0; r.x += (r.x > p.x ? 0.05 : -0.05); }
+          break;
+        }
+      }
+    }
+    // 捡东西
+    const i0 = Math.floor(r.prevZ / SEG), i1 = Math.floor(r.z / SEG);
+    for (let i = i0; i <= i1; i++) {
+      const seg = G.segs[i];
+      if (!seg) continue;
+      for (const it of seg.items) {
+        if (it.taken || it.z <= r.prevZ - 40 || it.z > r.z + 40) continue;
+        const dx = Math.abs(it.x - r.x);
+        if (it.type === 'oil') {
+          if (dx < 0.22 && r.inv <= 0) {
+            r.stun = 0.8; r.wobble = 1; r.speed *= 0.8;
+            if (r.isPlayer) { txt(W / 2, H * 0.6, '滑——！', '#c77dff', 34); AU.scrape(); G.shake = 5; }
+          }
+          continue;
+        }
+        if (dx > 0.24) continue;
+        if (!r.isPlayer && !(r.def.spitter && it.type === 'fish')) continue;
+        it.taken = true;
+        if (it.type === 'gold') {
+          r.nitro = 3; SAVE_RUN.gold++;
+          txt(W / 2, H * 0.5, '金鱼！超级加速！+15', '#ffd34d', 40, 1.2, true); AU.gold(); G.shake = 6;
+        } else if (r.pouch < r.cap) {
+          r.pouch++;
+          if (r.isPlayer) { AU.pick(); const s = scrOf(r); txt(s.x + 40, s.y - s.h, '+🐟', '#bde0fe', 22, 0.6); }
+        } else if (r.isPlayer) { SAVE_RUN.extra += 2; AU.pick(); txt(W / 2 + 60, H * 0.7, '囊满了 +2', '#ffe08a', 20, 0.6); }
+      }
+    }
+  }
+}
+
+function updShots(dt) {
+  for (const s of G.shots) {
+    s.z += s.speed * dt; s.life -= dt;
+    for (const o of G.riders) {
+      if (o === s.owner || o.state !== 'ride' || o.inv > 0) continue;
+      if (Math.abs(o.z - s.z) < 170 && Math.abs(o.x - s.x) < 0.22) {
+        o.stun = 1.2;
+        const sc = scrOf(o);
+        if (near(o)) splats(sc.x, sc.y - sc.h * 0.7, 10);
+        if (s.owner.isPlayer || o.isPlayer) AU.splat();
+        hurt(o, 22, s.owner, Math.sign(o.x - s.x) || 1, 'spit');
+        if (o.isPlayer) txt(W / 2, H * 0.5, '被咸鱼糊脸！', '#ffb4a2', 32);
+        s.life = 0; break;
+      }
+    }
+    for (const t of G.traffic) if (s.life > 0 && Math.abs(t.z - s.z) < 120 && Math.abs(t.x - s.x) < t.w / 2) { s.life = 0; }
+  }
+  G.shots = G.shots.filter((s) => s.life > 0);
+}
+
+function updatePlaces() {
+  const arr = G.riders.slice().sort((a, b) => {
+    if (a.finished && b.finished) return a.finishTime - b.finishTime;
+    if (a.finished) return -1;
+    if (b.finished) return 1;
+    return b.z - a.z;
+  });
+  arr.forEach((r, i) => { r.place = i + 1; });
+}
+
+const SAVE_RUN = { gold: 0, extra: 0 };
+const DT = 1 / 60;
+function update(dt) {
+  G.frame++;
+  if (G.mode === 'paused') return;
+  if (G.hitstop > 0) { G.hitstop -= dt; return; }
+  if (G.slowmo > 0) { G.slowmo -= dt; dt *= 0.35; }
+  G.shake = Math.max(0, G.shake - dt * 40);
+  G.flash = Math.max(0, G.flash - dt * 2);
+  G.comboT -= dt;
+  const P = G.player;
+  if (G.mode === 'intro') {
+    G.count -= dt;
+    const n = Math.ceil(G.count);
+    if (n < G.lastBeep && n >= 1) { G.lastBeep = n; AU.beep(false); }
+    if (G.count <= 0) {
+      G.mode = 'race'; AU.beep(true); AU.music = true;
+      for (const r of G.riders) r.speed = r.isPlayer ? 0 : BASE_MAX * 0.1;
+      if (keys.up || isTouch) { G.perfect = true; P.nitro = 1.1; P.speed = P.maxSpeed * 0.4; txt(W / 2, H * 0.4, '完美起步！', '#7dffb1', 50, 1.2, true); AU.gulp(); }
+      const talkers = G.riders.filter((r) => !r.isPlayer).sort(() => Math.random() - 0.5).slice(0, 2);
+      talkers.forEach((r, i) => setTimeout(() => bubble(r, r.grudge ? r.def.grudge : pick(r.def.hi), 2.6), 300 + i * 1300));
+    }
+    AU.engine(keys.up ? 0.7 : 0.1, true, false);
+    return;
+  }
+  const racing = G.mode === 'race' || G.mode === 'finish' || G.mode === 'attract';
+  if (!racing) return;
+  if (G.mode === 'race') {
+    G.time += dt; G.stats.total += dt;
+    if (G.riders.some((r) => !r.isPlayer && r.state === 'ride' && Math.abs(r.z - P.z) < 1500)) G.stats.near += dt;
+  }
+  if (G.mode === 'attract') { G.time += dt; G.demoT += dt; }
+  // 风
+  if (G.T.wind) {
+    G.windT -= dt;
+    if (G.windT <= 0) { G.windT = rand(3, 6); G.wind = rand(-0.5, 0.5); if (G.mode === 'race' && Math.abs(G.wind) > 0.3) txt(W / 2, H * 0.3, G.wind > 0 ? '强风 →' : '← 强风', '#cfe8ff', 30, 1); }
+  }
+  if (G.T.rain && Math.random() < dt * 0.08) { G.flash = 1; setTimeout(() => AU.thunder(), 300); }
+  for (const r of G.riders) {
+    const inp = r.isPlayer ? playerInput(r) : autoInput(r);
+    if (G.mode === 'finish' && !r.isPlayer && !r.finished) inp.acc = true;
+    updRider(r, dt, inp);
+  }
+  for (const t of G.traffic) t.z += t.speed * dt;
+  collisions(dt);
+  updShots(dt);
+  // 终点
+  for (const r of G.riders) {
+    if (!r.finished && r.z >= G.finishZ) {
+      r.finished = true; r.finishTime = G.time;
+      if (r.isPlayer && G.mode === 'race') {
+        G.mode = 'finish'; G.endT = 2.4; G.slowmo = 0.8;
+        updatePlaces();
+        txt(W / 2, H * 0.38, r.place === 1 ? '冠军冲线！！' : `第 ${r.place} 名冲线！`, '#ffe08a', 60, 2.2, true);
+        AU.ko(); AU.honk(1.2);
+      }
+    }
+  }
+  updatePlaces();
+  if (G.mode === 'finish') { G.endT -= dt; if (G.endT <= 0) finishRace(); }
+  if (G.mode === 'attract' && (G.demoT > 40 || P.z > G.finishZ - 6000)) { G.demoT = 0; setupRace((G.ti + 1) % 3, true); G.mode = 'attract'; }
+  // 粒子 / 文字
+  for (const p of G.parts) { p.life -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; if (p.kind === 'feather') { p.vx *= 0.96; p.vy = Math.min(p.vy, 90); } }
+  G.parts = G.parts.filter((p) => p.life > 0);
+  for (const t of G.texts) t.life -= dt;
+  G.texts = G.texts.filter((t) => t.life > 0);
+  for (const t of G.ticker) t.t -= dt;
+  G.ticker = G.ticker.filter((t) => t.t > 0);
+  for (const b of G.bubbles) b.t -= dt;
+  G.bubbles = G.bubbles.filter((b) => b.t > 0);
+  const sp = P.speed / P.maxSpeed;
+  G.bgX += segAt(P.z).curve * P.speed * dt / SEG * 3;
+  AU.engine(sp, G.mode !== 'attract', P.nitro > 0);
+  AU.tickMusic();
+}
+
+// =====================================================================
+//  渲染
+// =====================================================================
+function project(p, camX, camY, camZ) {
+  const cz = p.world.z - camZ;
+  p.camera.z = cz;
+  const s = camDepth / cz;
+  p.screen.scale = s;
+  p.screen.x = Math.round(W / 2 - s * camX * W / 2);
+  p.screen.y = Math.round(H / 2 - s * (p.world.y - camY) * H / 2);
+  p.screen.w = Math.round(s * ROAD_W * W / 2);
+}
+function poly(x1, y1, x2, y2, x3, y3, x4, y4, c) {
+  ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.lineTo(x4, y4); ctx.closePath(); ctx.fill();
+}
+let PAL = null;
+function palette(T) {
+  if (PAL && PAL.T === T) return PAL;
+  PAL = { T, fog: hexRgb(T.fog), ground: T.ground.map(hexRgb), road: T.road.map(hexRgb), rumble: T.rumble.map(hexRgb), lane: hexRgb(T.lane) };
+  return PAL;
+}
+
+function drawBackground(T, P) {
+  const hy = H / 2;
+  const g = ctx.createLinearGradient(0, 0, 0, hy);
+  g.addColorStop(0, T.sky[0]); g.addColorStop(1, T.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, hy + 2);
+  if (G.stars) for (const s of G.stars) { ctx.fillStyle = `rgba(255,255,255,${0.3 + 0.7 * Math.abs(Math.sin(G.frame * 0.02 + s[2] * 9))})`; ctx.fillRect(s[0], s[1], 2, 2); }
+  const sx = ((W * 0.72 - G.bgX * 0.15) % (W * 1.6) + W * 1.6) % (W * 1.6) - W * 0.3;
+  if (T.sun) {
+    const sg = ctx.createRadialGradient(sx, hy * 0.5, 4, sx, hy * 0.5, 120);
+    sg.addColorStop(0, T.sun); sg.addColorStop(0.25, T.sun + 'aa'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sg; ctx.fillRect(sx - 120, hy * 0.5 - 120, 240, 240);
+    ctx.fillStyle = T.sun; ctx.beginPath(); ctx.arc(sx, hy * 0.5, 28, 0, Math.PI * 2); ctx.fill();
+  }
+  if (T.moon) { ctx.fillStyle = '#fdf6d8'; ctx.beginPath(); ctx.arc(sx, hy * 0.35, 22, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = T.sky[0]; ctx.beginPath(); ctx.arc(sx + 9, hy * 0.35 - 5, 19, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = T.sea; ctx.fillRect(0, hy, W, H - hy);
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(((i * 211 - G.bgX * 0.8) % W + W) % W, hy + 6 + i * 9, 60, 2); }
+  const layer = (img, k, yOff) => {
+    const ox = ((-G.bgX * k) % 1920 + 1920) % 1920;
+    ctx.drawImage(img, -ox, hy - 200 + yOff); ctx.drawImage(img, 1920 - ox, hy - 200 + yOff);
+  };
+  layer(G.far, 0.35, 2);
+  layer(G.near, 0.7, 4);
+}
+
+function drawSpr(img, P, worldW, lift, alpha, rot, flipX) {
+  const w = worldW * P.s * W / 2;
+  if (w < 1.2) return null;
+  const h = w * img.height / img.width;
+  const x = P.sx - w / 2, y = P.sy - h - lift * w;
+  const clipH = Math.max(0, y + h - P.clip);
+  if (clipH >= h) return { x: P.sx, y: P.sy, w, h, hidden: true };
+  ctx.imageSmoothingEnabled = !!img.smooth;
+  if (alpha !== undefined && alpha < 1) ctx.globalAlpha = alpha;
+  if (rot || flipX) {
+    ctx.save(); ctx.translate(P.sx, y + h / 2); if (rot) ctx.rotate(rot); if (flipX) ctx.scale(-1, 1);
+    ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
+  } else {
+    ctx.drawImage(img, 0, 0, img.width, img.height - img.height * clipH / h, x, y, w, h - clipH);
+  }
+  ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = false;
+  return { x: P.sx, y: P.sy - lift * w, w, h };
+}
+function projAt(z, x) {
+  const i = Math.floor(z / SEG);
+  const seg = G.segs[i];
+  if (!seg || seg.vis !== G.rf) return null;
+  const t = (z - i * SEG) / SEG;
+  const a = seg.p1.screen, b = seg.p2.screen;
+  const s = lerp(a.scale, b.scale, t);
+  return { s, sx: lerp(a.x, b.x, t) + s * x * ROAD_W * W / 2, sy: lerp(a.y, b.y, t), clip: seg.clip, seg };
+}
+
+function drawRider(r) {
+  const P = projAt(r.z, r.state === 'crash' ? r.x + r.fly.bx : r.x);
+  if (!P) { r.scr = null; return; }
+  const spr = r.spr;
+  if (r.state === 'crash') {
+    drawSpr(spr.bike, P, RIDER_W * 1.05, 0, 1, Math.sin(G.time * 30) * 0.05);
+    const f = r.fly, P2 = projAt(r.z, r.x + f.x);
+    if (!P2) return;
+    const h = f.t < 1.1 ? Math.sin(f.t / 1.1 * Math.PI) * 1.1 : Math.abs(Math.sin((f.t - 1.1) * 7)) * 0.15 * Math.max(0, 1 - (f.t - 1.1));
+    const res = drawSpr(spr.fly, P2, RIDER_W * 0.9, h, 1, f.t < 1.4 ? f.rot : Math.PI * (Math.round(f.rot / Math.PI)));
+    if (res && f.t > 1.1) dizzy(res.x, res.y - res.h * 1.1, res.w);
+    r.scr = res ? { x: res.x, y: res.y, w: res.w, h: res.h, vis: G.rf } : null;
+    return;
+  }
+  let pose = r.steer < -0.35 ? 'l' : r.steer > 0.35 ? 'r' : 'n';
+  if (r.atk > 0.06) pose = r.atkSide < 0 ? 'sl' : 'sr';
+  const bob = Math.sin(G.time * 22 + r.z * 0.01) * 0.006 * (r.speed / BASE_MAX) + (Math.abs(r.x) > 1.03 ? Math.random() * 0.02 : 0);
+  const blink = r.inv > 0 && Math.floor(G.time * 14) % 2 === 0;
+  const rot = r.steer * 0.12 + (r.wobble > 0 ? Math.sin(G.time * 30) * 0.15 * r.wobble : 0);
+  // 影子
+  const sw = RIDER_W * P.s * W / 2;
+  if (sw > 3) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(P.sx, Math.min(P.sy, P.clip) - 2, sw * 0.32, sw * 0.06, 0, 0, Math.PI * 2); ctx.fill(); }
+  const res = drawSpr(spr[pose], P, RIDER_W, bob, blink ? 0.35 : 1, rot);
+  if (!res) { r.scr = null; return; }
+  r.scr = { x: res.x, y: res.y, w: res.w, h: res.h, vis: G.rf };
+  const k = res.w / 56;
+  // 喉囊：装几条鱼就鼓多大
+  if (r.pouch > 0 && !res.hidden) {
+    const ox = (pose === 'l' ? -3 : pose === 'r' ? 3 : 0);
+    const cx = res.x + (ox + 12) * k, cy = res.y - res.h + 16 * k;
+    const rx = (5 + r.pouch * 1.5) * k, ry = (2.5 + r.pouch * 1.3) * k;
+    ctx.fillStyle = '#f6bd60'; ctx.beginPath(); ctx.ellipse(cx, cy + ry * 0.6, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e09f3e'; ctx.beginPath(); ctx.ellipse(cx + rx * 0.2, cy + ry, rx * 0.7, ry * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < Math.min(r.pouch, 4); i++) { ctx.fillStyle = '#8ecae6'; ctx.fillRect(cx - rx * 0.6 + i * rx * 0.4, cy - ry * 0.2, 2 * k, 3 * k); }
+  }
+  if (r.nitro > 0 && !res.hidden) {
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = ['#7dd3fc', '#ffffff', '#38bdf8'][i];
+      const fl = (8 + Math.random() * 14) * k;
+      ctx.fillRect(res.x - 13 * k + i * 0, res.y - 18 * k, 4 * k, fl * (i === 1 ? 0.6 : 1) * 0.5 + 2);
+      ctx.fillRect(res.x + 9 * k, res.y - 18 * k, 4 * k, fl * 0.5 + 2);
+    }
+  }
+  if (r.stun > 0 && !res.hidden) dizzy(res.x, res.y - res.h * 1.05, res.w);
+  if (r.windup > 0 && !res.hidden) {
+    ctx.fillStyle = '#ff3b3b'; ctx.font = `900 ${Math.max(14, res.w * 0.35) | 0}px ${MONO}`; ctx.textAlign = 'center';
+    ctx.fillText('!', res.x + (r.atkSide > 0 ? 1 : -1) * res.w * 0.3, res.y - res.h * 1.05);
+  }
+}
+function dizzy(x, y, w) {
+  for (let i = 0; i < 3; i++) {
+    const a = G.time * 6 + i * 2.1;
+    ctx.fillStyle = '#ffe066';
+    const s = Math.max(2, w * 0.05);
+    ctx.fillRect(x + Math.cos(a) * w * 0.25 - s / 2, y + Math.sin(a) * w * 0.07, s, s);
+  }
+}
+
+function render() {
+  const P = G.player, T = G.T, pal = palette(T);
+  G.rf = (G.rf || 0) + 1;
+  ctx.save();
+  if (G.shake > 0) ctx.translate(rand(-G.shake, G.shake) | 0, rand(-G.shake, G.shake) | 0);
+  drawBackground(T, P);
+  const camZ = Math.max(0, P.z - playerZ);
+  const base = segAt(camZ);
+  const basePct = (camZ % SEG) / SEG;
+  const pSeg = segAt(P.z);
+  const pPct = (P.z % SEG) / SEG;
+  const camY = CAM_H + lerp(pSeg.p1.world.y, pSeg.p2.world.y, pPct);
+  const camXbase = P.x * ROAD_W;
+  let maxy = H, x = 0, dx = -(base.curve * basePct);
+  const visible = [];
+  for (let n = 0; n < DRAW; n++) {
+    const seg = G.segs[base.index + n];
+    if (!seg) break;
+    seg.clip = maxy;
+    project(seg.p1, camXbase - x, camY, camZ);
+    project(seg.p2, camXbase - x - dx, camY, camZ);
+    x += dx; dx += seg.curve;
+    if (seg.p1.camera.z <= camDepth) continue;
+    seg.vis = G.rf;
+    visible.push(seg);
+    if (seg.p2.screen.y >= seg.p1.screen.y || seg.p2.screen.y >= maxy) continue;
+    const fog = 1 - Math.exp(-Math.pow(n / DRAW, 2) * T.fogD);
+    const c = seg.color;
+    const a = seg.p1.screen, b = seg.p2.screen;
+    ctx.fillStyle = mixRgb(pal.ground[c], pal.fog, fog);
+    ctx.fillRect(0, b.y, W, a.y - b.y + 1);
+    const r1 = a.w / 7, r2 = b.w / 7;
+    const rc = mixRgb(pal.rumble[c], pal.fog, fog);
+    poly(a.x - a.w - r1, a.y, a.x - a.w, a.y, b.x - b.w, b.y, b.x - b.w - r2, b.y, rc);
+    poly(a.x + a.w + r1, a.y, a.x + a.w, a.y, b.x + b.w, b.y, b.x + b.w + r2, b.y, rc);
+    poly(a.x - a.w, a.y, a.x + a.w, a.y, b.x + b.w, b.y, b.x - b.w, b.y, mixRgb(pal.road[c], pal.fog, fog));
+    if (c === 0) {
+      const l1 = a.w / 40, l2 = b.w / 40, lc = mixRgb(pal.lane, pal.fog, fog);
+      for (let k = 1; k < 3; k++) {
+        const t = k / 3 * 2 - 1;
+        poly(a.x + a.w * t - l1, a.y, a.x + a.w * t + l1, a.y, b.x + b.w * t + l2, b.y, b.x + b.w * t - l2, b.y, lc);
+      }
+    }
+    if (Math.floor(G.finishZ / SEG) === seg.index || seg.index === 22) {
+      const sq = 12;
+      for (let k = 0; k < sq; k++) {
+        const t0 = k / sq * 2 - 1, t1 = (k + 1) / sq * 2 - 1;
+        poly(a.x + a.w * t0, a.y, a.x + a.w * t1, a.y, b.x + b.w * t1, b.y, b.x + b.w * t0, b.y, k % 2 ? '#fff' : '#111');
+      }
+    }
+    maxy = b.y;
+  }
+  // 动态物件归到路段
+  for (const seg of visible) seg.ents.length = 0;
+  const addEnt = (e, z) => { const s = G.segs[Math.floor(z / SEG)]; if (s && s.vis === G.rf) s.ents.push(e); };
+  for (const r of G.riders) addEnt({ k: 'r', r, z: r.z }, r.z);
+  for (const t of G.traffic) addEnt({ k: 't', t, z: t.z }, t.z);
+  for (const s of G.shots) addEnt({ k: 's', s, z: s.z }, s.z);
+  for (let i = visible.length - 1; i >= 0; i--) {
+    const seg = visible[i];
+    const n = seg.index - base.index;
+    const fogA = n > DRAW * 0.6 ? clamp(1 - (n - DRAW * 0.6) / (DRAW * 0.4), 0, 1) : 1;
+    for (const p of seg.props) {
+      const Pp = projAt(seg.index * SEG + SEG / 2, p.x);
+      if (Pp) drawSpr(p.img, Pp, p.w, 0, fogA);
+    }
+    for (const it of seg.items) {
+      if (it.taken) continue;
+      const Pp = projAt(it.z, it.x);
+      if (!Pp) continue;
+      if (it.type === 'oil') drawSpr(SPR.oil, Pp, 520, 0, fogA);
+      else drawSpr(it.type === 'gold' ? SPR.gold : SPR.fish, Pp, it.type === 'gold' ? 300 : 210, 0.12 + Math.abs(Math.sin(G.time * 5 + it.z)) * 0.15, fogA);
+    }
+    seg.ents.sort((a, b) => b.z - a.z);
+    for (const e of seg.ents) {
+      if (e.k === 'r') drawRider(e.r);
+      else if (e.k === 't') { const Pp = projAt(e.t.z, e.t.x); if (Pp) drawSpr(SPR[e.t.type], Pp, e.t.ww, 0, fogA); }
+      else { const Pp = projAt(e.s.z, e.s.x); if (Pp) drawSpr(SPR.fish, Pp, 300, 0.3, 1, G.time * 20); }
+    }
+  }
+  // 天气 / 速度线
+  if (T.rain) {
+    ctx.strokeStyle = 'rgba(180,200,230,0.45)'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = 0; i < 140; i++) {
+      const rx = (i * 97.3 + G.frame * (9 + G.wind * 8)) % (W + 100) - 50, ry = (i * 53.7 + G.frame * 22) % H;
+      ctx.moveTo(rx, ry); ctx.lineTo(rx - 6 - G.wind * 20, ry + 18);
+    }
+    ctx.stroke();
+  }
+  if (T.night) {
+    const vg = ctx.createRadialGradient(W / 2, H * 0.85, 60, W / 2, H * 0.7, W * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,10,0.55)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  }
+  const sp = P.speed / BASE_MAX;
+  if (P.nitro > 0 || sp > 1.05) {
+    ctx.strokeStyle = P.nitro > 0 ? 'rgba(125,211,252,0.55)' : 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2 + G.frame * 0.13, r0 = 230 + Math.random() * 120;
+      ctx.moveTo(W / 2 + Math.cos(a) * r0, H * 0.45 + Math.sin(a) * r0 * 0.6);
+      ctx.lineTo(W / 2 + Math.cos(a) * (r0 + 160), H * 0.45 + Math.sin(a) * (r0 + 160) * 0.6);
+    }
+    ctx.stroke();
+  }
+  if (G.flash > 0) { ctx.fillStyle = `rgba(230,240,255,${G.flash * 0.5})`; ctx.fillRect(0, 0, W, H); }
+  // 粒子
+  for (const p of G.parts) {
+    ctx.globalAlpha = clamp(p.life * 2, 0, 1); ctx.fillStyle = p.color;
+    if (p.kind === 'feather') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size, -p.size * 0.35, p.size * 2, p.size * 0.7); ctx.restore(); }
+    else ctx.fillRect(p.x, p.y, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if (G.mode !== 'attract' && G.mode !== 'garage') drawHUD();
+  else drawAttract();
+}
+
+function textOut(s, x, y, size, color, align = 'center', font = CN, weight = 900) {
+  ctx.font = `${weight} ${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = Math.max(3, size / 7); ctx.strokeStyle = 'rgba(5,4,15,0.9)'; ctx.lineJoin = 'round';
+  ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y);
+}
+function drawAttract() {
+  if (G.mode !== 'attract') return;
+  const a = 0.5 + 0.5 * Math.sin(G.frame * 0.08);
+  ctx.globalAlpha = 0.4 + a * 0.6;
+  textOut('按 ENTER 开飙', W / 2, H - 22, 18, '#ffe08a');
+  ctx.globalAlpha = 1;
+}
+function drawHUD() {
+  const P = G.player;
+  // 气泡台词
+  for (const b of G.bubbles) {
+    const s = b.r.scr;
+    if (!s || s.vis !== G.rf) continue;
+    ctx.font = `900 15px ${CN}`;
+    const tw = ctx.measureText(b.s).width + 18, bx = clamp(s.x - tw / 2, 6, W - tw - 6), by = s.y - s.h - 44;
+    ctx.globalAlpha = clamp(b.t * 3, 0, 1);
+    ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, tw, 28); ctx.fillRect(s.x - 4, by + 28, 8, 6);
+    ctx.fillStyle = b.r.def.color === '#2b2b2b' ? '#111' : b.r.def.color; ctx.fillRect(bx, by, 4, 28);
+    ctx.fillStyle = '#111'; ctx.textAlign = 'left'; ctx.fillText(b.s, bx + 10, by + 19);
+    ctx.globalAlpha = 1;
+  }
+  // 近处对手名牌和血条
+  for (const r of G.riders) {
+    if (r.isPlayer || r.state !== 'ride' || !r.scr || r.scr.vis !== G.rf) continue;
+    const dz = r.z - P.z;
+    if (dz < -200 || dz > 2600 || r.scr.w < 34) continue;
+    const s = r.scr, bw = clamp(s.w * 0.8, 40, 110), bx = s.x - bw / 2, by = s.y - s.h - 12;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
+    const hp = clamp(r.hp / r.maxHp, 0, 1);
+    ctx.fillStyle = hp > 0.5 ? '#7dffb1' : hp > 0.25 ? '#ffd166' : '#ff4d6d'; ctx.fillRect(bx, by, bw * hp, 5);
+    textOut(r.name, s.x, by - 5, 13, r.grudge ? '#ff8fa3' : '#fff');
+  }
+  // 后方来袭
+  for (const r of G.riders) {
+    if (r.isPlayer || r.state !== 'ride') continue;
+    const dz = r.z - P.z;
+    if (dz < 0 && dz > -700) {
+      const side = r.x < P.x ? -1 : 1;
+      textOut(side < 0 ? `◀ ${r.name}` : `${r.name} ▶`, side < 0 ? 18 : W - 18, H - 120, 15, '#ffb4a2', side < 0 ? 'left' : 'right');
+    }
+  }
+  // 名次
+  textOut(String(P.place), 26, 74, 64, P.place === 1 ? '#ffd34d' : '#fff', 'left', MONO);
+  textOut(`/${G.riders.length}`, 26 + (P.place > 9 ? 76 : 40), 74, 24, '#c9c5f0', 'left', MONO);
+  textOut(G.T.name, 26, 100, 15, '#c9c5f0', 'left');
+  // 进度条
+  const px0 = 300, pw = 360, py = 26;
+  ctx.fillStyle = 'rgba(5,4,15,0.65)'; ctx.fillRect(px0 - 4, py - 4, pw + 8, 14);
+  ctx.fillStyle = '#2d2a5e'; ctx.fillRect(px0, py, pw, 6);
+  for (const r of G.riders) {
+    const t = clamp(r.z / G.finishZ, 0, 1);
+    ctx.fillStyle = r.isPlayer ? '#ffe08a' : r.def.color === '#2b2b2b' ? '#999' : r.def.color;
+    const s = r.isPlayer ? 12 : 8;
+    ctx.fillRect(px0 + t * pw - s / 2, py + 3 - s / 2, s, s);
+  }
+  textOut('🏁', px0 + pw + 18, py + 10, 16, '#fff');
+  // 时间和击倒
+  const tm = G.time;
+  textOut(`${String((tm / 60) | 0).padStart(2, '0')}:${(tm % 60).toFixed(1).padStart(4, '0')}`, W - 24, 46, 28, '#fff', 'right', MONO);
+  textOut(`扇飞 ${P.kos}`, W - 24, 72, 18, '#ffb4a2', 'right');
+  // 播报
+  G.ticker.forEach((t, i) => { ctx.globalAlpha = clamp(t.t, 0, 1); textOut(t.s, W - 24, 100 + i * 22, 15, i ? '#d4d1f5' : '#fff', 'right'); });
+  ctx.globalAlpha = 1;
+  // 体力（触屏时挪到左上，避开按钮）
+  const hx = 24, hy = isTouch ? 124 : H - 70;
+  textOut('体力', hx, hy - 6, 14, '#c9c5f0', 'left');
+  ctx.fillStyle = 'rgba(5,4,15,0.75)'; ctx.fillRect(hx, hy, 204, 16);
+  const hp = clamp(P.hp / P.maxHp, 0, 1);
+  ctx.fillStyle = hp > 0.5 ? '#7dffb1' : hp > 0.25 ? '#ffd166' : '#ff4d6d';
+  ctx.fillRect(hx + 2, hy + 2, 200 * hp, 12);
+  // 喉囊
+  textOut('喉囊', hx, hy + 38, 14, '#c9c5f0', 'left');
+  for (let i = 0; i < P.cap; i++) {
+    const fx = hx + 40 + i * 30, fy = hy + 24;
+    ctx.globalAlpha = i < P.pouch ? 1 : 0.22;
+    ctx.drawImage(SPR.fish, fx, fy, 26, 12);
+  }
+  ctx.globalAlpha = 1;
+  if (!isTouch) textOut('J 扇　K 吐　空格 吞', hx, H - 10, 13, 'rgba(255,255,255,0.55)', 'left');
+  // 速度（触屏时放在进度条下面）
+  const kmh = Math.round(P.speed / BASE_MAX * 220);
+  const sx = isTouch ? W / 2 + 40 : W - 90, sy = isTouch ? 92 : H - 28;
+  textOut(String(kmh), sx, sy, isTouch ? 40 : 52, P.nitro > 0 ? '#7dd3fc' : '#fff', 'right', MONO);
+  textOut('km/h', sx + 66, sy, 18, '#c9c5f0', 'right', MONO);
+  if (P.nitro > 0) { ctx.fillStyle = '#7dd3fc'; ctx.fillRect(sx - 140, sy + 10, 206 * clamp(P.nitro / 1.6, 0, 1), 6); }
+  // 倒计时
+  if (G.mode === 'intro') {
+    const n = Math.ceil(G.count);
+    const s = n > 3 ? '准备' : String(n);
+    const k = 1 + (G.count % 1) * 0.4;
+    ctx.save(); ctx.translate(W / 2, H * 0.4); ctx.scale(k, k);
+    textOut(s, 0, 0, 90, n > 3 ? '#fff' : '#ffe08a', 'center', n > 3 ? CN : MONO);
+    ctx.restore();
+    textOut(isTouch ? '倒数结束会自动起步，扇 / 吐 / 吞 在右下角' : '倒数到「嘎！」的瞬间按住 ↑ = 完美起步', W / 2, H * 0.4 + 60, 18, '#c9c5f0');
+  } else if (G.mode === 'race' && G.time < 0.8) {
+    textOut('嘎！', W / 2, H * 0.4, 110, '#ffd34d');
+  }
+  // 浮动文字
+  for (const t of G.texts) {
+    const p = 1 - t.life / t.max;
+    const k = t.big ? (p < 0.15 ? 0.6 + p / 0.15 * 0.6 : 1.2 - Math.min(0.2, (p - 0.15) * 0.5)) : 1;
+    ctx.globalAlpha = clamp(t.life / t.max * 2.5, 0, 1);
+    ctx.save(); ctx.translate(t.x, t.y - (t.big ? 0 : p * 40)); ctx.scale(k, k);
+    textOut(t.s, 0, 0, t.size, t.color);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  if (G.combo > 1 && G.comboT > 0) textOut(`连击 ×${G.combo}`, isTouch ? 260 : 26, isTouch ? 74 : 132, 20, '#ff4d6d', 'left');
+}
+
+// =====================================================================
+//  流程 / 界面
+// =====================================================================
+const $ = (id) => document.getElementById(id);
+function showScreen(id) {
+  ['garage', 'results', 'pause'].forEach((s) => $(s).classList.toggle('on', s === id));
+  const inRace = !id;
+  $('touch').classList.toggle('on', inRace && isTouch);
+  $('pauseBtn').classList.toggle('on', inRace && isTouch);
+}
+function startRace(ti) {
+  if (ti + 1 > SAVE.unlocked) return;
+  AU.init();
+  SAVE.sel = ti; persist();
+  SAVE_RUN.gold = 0; SAVE_RUN.extra = 0;
+  setupRace(ti, false);
+  G.mode = 'intro'; G.count = 3.99; G.lastBeep = 4;
+  for (const k in press) press[k] = false;
+  showScreen(null);
+}
+function togglePause() {
+  if (G.mode === 'paused') { G.mode = G.prevMode; showScreen(null); }
+  else { G.prevMode = G.mode; G.mode = 'paused'; AU.engine(0, false, false); showScreen('pause'); }
+}
+function showGarage() {
+  AU.music = false; AU.engine(0, false, false);
+  setupRace(SAVE.sel % 3, true);
+  G.mode = 'attract';
+  renderGarage();
+  showScreen('garage');
+}
+function renderGarage() {
+  $('coins').textContent = SAVE.coins;
+  $('season').innerHTML = `第 <b>${SAVE.season}</b> 赛季 · 已比赛 ${SAVE.races} 场 · 夺冠 ${SAVE.wins} 次 · 累计扇飞 ${SAVE.kos} 只鹈鹕`;
+  $('tracks').innerHTML = TRACKS.map((t, i) => {
+    const locked = i + 1 > SAVE.unlocked;
+    const st = SAVE.stars[i] || [0, 0, 0];
+    const best = SAVE.best[i];
+    return `<button class="trk ${locked ? 'locked' : ''} ${SAVE.sel === i ? 'sel' : ''}" data-i="${i}" style="--bg:${t.cardBg}">
+      <span class="no">TRACK ${String(i + 1).padStart(2, '0')}</span>
+      <span class="nm">${t.name}</span><span class="en">${t.en}</span>
+      <span class="st">${st.map((s) => `<i class="${s ? 'on' : ''}">★</i>`).join('')}</span>
+      <span class="bp">${best ? `最好第 ${best.place} 名 · ${best.time.toFixed(1)}s` : locked ? '' : '尚未参赛'}</span>
+      ${locked ? '<span class="lk">🔒 上一条赛道进前三解锁</span>' : ''}
+    </button>`;
+  }).join('');
+  $('tracks').querySelectorAll('.trk').forEach((b) => b.addEventListener('click', () => {
+    const i = Number(b.dataset.i);
+    if (i + 1 > SAVE.unlocked) return;
+    AU.init(); AU.pick();
+    SAVE.sel = i; persist(); renderGarage();
+  }));
+  $('shop').innerHTML = UPGRADES.map((u) => {
+    const lv = SAVE.upg[u.id], max = lv >= 5, cost = max ? 0 : u.cost[lv];
+    return `<div class="upg"><span class="ic">${u.ic}</span>
+      <span class="nm">${u.name}<small>${u.desc}</small></span>
+      <button data-u="${u.id}" ${max || SAVE.coins < cost ? 'disabled' : ''}>${max ? '已满级' : `升级 🐟${cost}`}</button>
+      <span class="pips">${Array.from({ length: 5 }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span></div>`;
+  }).join('');
+  $('shop').querySelectorAll('button[data-u]').forEach((b) => b.addEventListener('click', () => {
+    const u = UPGRADES.find((x) => x.id === b.dataset.u), lv = SAVE.upg[u.id];
+    if (lv >= 5 || SAVE.coins < u.cost[lv]) return;
+    AU.init();
+    SAVE.coins -= u.cost[lv]; SAVE.upg[u.id]++; persist(); AU.gold(); renderGarage();
+  }));
+}
+$('goBtn').addEventListener('click', () => startRace(SAVE.sel || 0));
+
+function finishRace() {
+  G.mode = 'results'; AU.music = false; AU.engine(0, false, false);
+  const P = G.player;
+  // 没冲线的按当前速度估算到达时间
+  for (const r of G.riders) if (!r.finished) r.finishTime = G.time + (G.finishZ - r.z) / Math.max(r.speed, BASE_MAX * 0.6) + (r.state === 'crash' ? r.crashT : 0);
+  const arr = G.riders.slice().sort((a, b) => a.finishTime - b.finishTime);
+  arr.forEach((r, i) => { r.place = i + 1; });
+  const place = P.place, ti = G.ti;
+  const mul = (1 + ti * 0.2) * (1 + (SAVE.season - 1) * 0.5);
+  const lines = [];
+  const placeCoins = Math.round([150, 100, 75, 55, 40, 30, 20, 12][place - 1] * mul);
+  lines.push([`第 ${place} 名`, placeCoins]);
+  if (P.kos) lines.push([`扇飞 ${P.kos} 只鹈鹕`, P.kos * 25]);
+  if (SAVE_RUN.gold) lines.push([`金鱼 ×${SAVE_RUN.gold}`, SAVE_RUN.gold * 15]);
+  if (SAVE_RUN.extra) lines.push(['喉囊溢出的鱼', SAVE_RUN.extra]);
+  if (P.pouch) lines.push([`喉囊剩 ${P.pouch} 条鱼`, P.pouch * 5]);
+  if (G.perfect) lines.push(['完美起步', 10]);
+  const st = SAVE.stars[ti] || [0, 0, 0];
+  const goals = [place <= 3, P.kos >= 3, place === 1];
+  const starNames = ['★ 进入前三', '★ 扇飞 3 只以上', '★ 夺得冠军'];
+  const starCoins = [50, 60, 100];
+  const news = [];
+  goals.forEach((ok, i) => { if (ok && !st[i]) { st[i] = 1; lines.push([`首次达成 ${starNames[i]}`, starCoins[i], true]); } });
+  SAVE.stars[ti] = st;
+  const total = lines.reduce((s, l) => s + l[1], 0);
+  SAVE.coins += total; SAVE.races++; SAVE.kos += P.kos;
+  if (place === 1) SAVE.wins++;
+  const prev = SAVE.best[ti];
+  if (!prev || place < prev.place || (place === prev.place && P.finishTime < prev.time)) SAVE.best[ti] = { place, time: P.finishTime };
+  const score = Math.max(0, (9 - place) * 10000 + P.kos * 1500 - Math.round(P.finishTime * 10));
+  SAVE.bestScores[ti] = Math.max(SAVE.bestScores[ti] || 0, score);
+  if (place <= 3 && SAVE.unlocked < TRACKS.length && ti + 1 === SAVE.unlocked) { SAVE.unlocked++; news.push(`🔓 新赛道解锁：${TRACKS[ti + 1].name}`); }
+  if (ti === TRACKS.length - 1 && place === 1) { SAVE.season++; news.push(`👑 你是公路之王！第 ${SAVE.season} 赛季开启：所有对手变强，奖励提升 50%`); }
+  // 记仇：被你扇飞的对手下一局会盯着你
+  for (const r of G.riders) {
+    if (r.isPlayer) continue;
+    if (r.koByPlayer) { SAVE.grudge[r.name] = Math.min(3, (SAVE.grudge[r.name] || 0) + 1); }
+    else if (SAVE.grudge[r.name]) SAVE.grudge[r.name] = Math.max(0, SAVE.grudge[r.name] - 1);
+  }
+  persist();
+  $('resTitle').textContent = place === 1 ? '🏆 冠军！' : place <= 3 ? `第 ${place} 名！上台领奖` : `第 ${place} 名`;
+  $('resSub').textContent = `${G.T.name} · 用时 ${P.finishTime.toFixed(1)} 秒 · 扇飞 ${P.kos} 只` + (place === 1 ? ' · 全海岸都在讨论你' : place > 3 ? ' · 前三名才能解锁下一条赛道' : '');
+  $('resTable').innerHTML = arr.map((r) => `<tr class="${r.isPlayer ? 'me' : ''}"><td class="pl">${r.place}</td><td>${r.isPlayer ? '🫵 你' : r.name}${r.koByPlayer ? ' <small style="color:#ff8fa3">被你扇飞·记仇了</small>' : ''}</td><td class="r">${r.finishTime.toFixed(1)}s</td></tr>`).join('');
+  $('resRw').innerHTML = lines.map((l) => `<div class="${l[2] ? 'new' : ''}"><span>${l[0]}</span><b>+${l[1]}</b></div>`).join('') +
+    `<div class="sum"><span>合计</span><b>🐟 +${total}</b></div>` +
+    news.map((n) => `<div class="new"><span>${n}</span></div>`).join('') +
+    `<div><span>当前小鱼干</span><b>🐟 ${SAVE.coins}</b></div>`;
+  const nextOk = ti + 1 < TRACKS.length && ti + 2 <= SAVE.unlocked;
+  $('nextBtn').textContent = nextOk ? '下一赛道 ▶' : place > 3 ? '再冲一次前三 ▶' : '再来一局 ▶';
+  $('nextBtn').onclick = () => startRace(nextOk ? ti + 1 : ti);
+  showScreen('results');
+}
+$('againBtn').addEventListener('click', () => startRace(G.ti));
+$('garageBtn').addEventListener('click', showGarage);
+$('resumeBtn').addEventListener('click', togglePause);
+$('restartBtn').addEventListener('click', () => startRace(G.ti));
+$('quitBtn').addEventListener('click', showGarage);
+$('pauseBtn').addEventListener('click', () => { if (G.mode === 'race' || G.mode === 'intro' || G.mode === 'paused') togglePause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && (G.mode === 'race' || G.mode === 'intro')) togglePause(); });
+
+// =====================================================================
+//  主循环
+// =====================================================================
+let last = performance.now(), acc = 0;
+function loop(now) {
+  acc += Math.min(0.1, (now - last) / 1000) * (window.__speed || 1);
+  last = now;
+  let steps = 0;
+  while (acc >= DT && steps++ < 600) { update(DT); acc -= DT; }
+  render();
+  requestAnimationFrame(loop);
+}
+buildSprites();
+showGarage();
+requestAnimationFrame(loop);
+window.__PR = { G, SAVE: () => SAVE, startRace, keys, press };
+</script>
+</body>
+</html>
