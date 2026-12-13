@@ -26,7 +26,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **NO.01** | **热血字节 (`HOT-BLOODED BYTE`)** | 2.5D 像素动作肉鸽 | 10 层办公室闯关、7 种办公武器、10 种职场神技、10F 双形态 Boss、战术准星 | [**立即开玩 ▶**](https://game.dada.you/byte-fighter/) | [`byte-fighter/`](./byte-fighter/) |
 | **NO.02** | **星海山海 (`COSMIC SHANHAI`)** 🚧 重制中 | 360° 星轨塔防 | 五行相生相克、6 座山海经炮台、6 种异兽 + 貔貅宝船、5 位星域镇守、集齐七枚山海玉召唤应龙 | [**抢先试玩 ▶**](https://game.dada.you/cosmic-shanhai/) | [`cosmic-shanhai/`](./cosmic-shanhai/) |
-| **NO.03** | **鹈鹕狂飙 (`PELICAN RUMBLE`)** | 伪 3D 机车格斗竞速 | 8 只鹈鹕同场飙车互扇、喉囊存鱼（吐鱼砸人 / 吞鱼氮气）、7 个会记仇的对手、5 条海岸赛道、改装升级与赛季 | [**立即开玩 ▶**](https://game.dada.you/pelican-rumble/) | [`pelican-rumble/`](./pelican-rumble/) |
+| **NO.03** | **鹈鹕狂飙 (`PELICAN RUMBLE`)** | 3D 机车格斗竞速 | 8 只鹈鹕同场飙车互扇、喉囊存鱼（吐鱼砸人 / 吞鱼氮气）、7 个会记仇的对手、5 条海岸赛道、改装升级与赛季 | [**立即开玩 ▶**](https://game.dada.you/pelican-rumble/) | [`pelican-rumble/`](./pelican-rumble/) |
 
 ---
 
@@ -96,7 +96,7 @@
 
 ## 🏍️ 第三作：《鹈鹕狂飙 (PELICAN RUMBLE)》
 
-原创伪 3D 机车格斗竞速：8 只鹈鹕骑着机车沿海岸公路飙车，边飙边扇翅膀。
+原创 3D 机车格斗竞速（Three.js / WebGL）：8 只鹈鹕骑着机车沿海岸公路飙车，边飙边扇翅膀。鹈鹕、机车、棕榈树、货车等模型全部由代码生成，带实时光影、阴影、雾效、海面反光和泛光；手机上自动降低画质保证流畅。
 
 * **扇翅膀**：`J` 自动扇身边最近的对手，扇空血条就连人带车扇飞（慢镜头 + 连击播报：双杀、三连扇、鹈鹕之怒）。对手头上冒 `!` 就是要扇你了。
 * **喉囊**：路上捡鱼存进喉囊（喉囊会肉眼可见地鼓起来）。`K` 吐鱼砸前面的对手（打中会晕），`Space` 咕嘟吞下开氮气（加速时撞人直接撞飞）。吐还是吞，自己权衡。
@@ -121,8 +121,9 @@ Game/
 │   ├── index.html           # 《星海山海》五行星轨塔防
 │   └── shanhai-sprites.js   # 山海经像素精灵库（游戏与大厅共用）
 ├── pelican-rumble/
-│   ├── index.html           # 《鹈鹕狂飙》伪 3D 机车格斗竞速
-│   └── pelican-sprites.js   # 鹈鹕骑手像素精灵库（游戏与大厅共用）
+│   ├── index.html           # 《鹈鹕狂飙》3D 机车格斗竞速（Three.js，模型全部由代码生成）
+│   ├── vendor/three.min.js  # Three.js r187（含合并几何、泛光后期），MIT 许可见 three.LICENSE
+│   └── art/                 # 从游戏里渲染导出的高清立绘和预览图（大厅使用）
 ├── leaderboard-api/         # 全网排行榜后端（Cloudflare Workers + D1）
 │   ├── src/index.js         # GET/POST /scores：花名过滤、分数合理性校验、IP 哈希限流
 │   ├── migrations/          # D1 表结构

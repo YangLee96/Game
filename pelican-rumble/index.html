@@ -21,9 +21,12 @@
     font-family: var(--cn); user-select: none; -webkit-user-select: none; touch-action: none;
   }
   #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-  #game {
-    width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16));
-    display: block; background: #000; image-rendering: pixelated;
+  #view { position: relative; width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16)); background: #000; }
+  #game, #hud { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { pointer-events: none; }
+  #loading {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font: 900 18px var(--mono); letter-spacing: .2em; color: #ffe08a; background: #0b0a1f;
   }
   button { font-family: inherit; cursor: pointer; }
   kbd {
@@ -165,7 +168,7 @@
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="game" width="960" height="540" aria-label="鹈鹕狂飙游戏画面"></canvas></div>
+<div id="stage"><div id="view"><canvas id="game" aria-label="鹈鹕狂飙游戏画面"></canvas><canvas id="hud" aria-hidden="true"></canvas><div id="loading">LOADING 3D…</div></div></div>
 
 <!-- 车库 / 选赛道 -->
 <div class="screen on" id="garage">
@@ -238,16 +241,14 @@
 </div>
 <button id="pauseBtn" aria-label="暂停">II</button>
 
-<script src="pelican-sprites.js?v=1" charset="utf-8"></script>
-<script>
-'use strict';
+<script type="module">
+import * as THREE from './vendor/three.min.js';
+
 // =====================================================================
-//  鹈鹕狂飙 PELICAN RUMBLE —— 伪 3D 机车格斗竞速
+//  鹈鹕狂飙 PELICAN RUMBLE —— 3D 机车格斗竞速（Three.js）
 // =====================================================================
-const cvs = document.getElementById('game');
-const ctx = cvs.getContext('2d');
 const W = 960, H = 540;
-ctx.imageSmoothingEnabled = false;
+const $ = (id) => document.getElementById(id);
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 const CN = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif';
 
@@ -268,175 +269,28 @@ function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
-function mixRgb(a, b, t) { return `rgb(${(a[0] + (b[0] - a[0]) * t) | 0},${(a[1] + (b[1] - a[1]) * t) | 0},${(a[2] + (b[2] - a[2]) * t) | 0})`; }
-function shade(hex, k) {
-  const c = hexRgb(hex);
-  const f = (v) => clamp(Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k), 0, 255);
-  return `rgb(${f(c[0])},${f(c[1])},${f(c[2])})`;
-}
-
-// ---------- 像素画工具 ----------
-function mk(w, h, fn, smooth) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  fn(g);
-  c.smooth = !!smooth;
-  return c;
-}
-function R(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
-function E(g, cx, cy, rx, ry, c) {
-  g.fillStyle = c;
-  for (let y = -ry; y <= ry; y++) {
-    const k = Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry)));
-    const hw = Math.round(rx * k);
-    g.fillRect(Math.round(cx - hw), Math.round(cy + y), hw * 2 + 1, 1);
-  }
-}
-
-// 角色和骑手像素画在 pelican-sprites.js（与游戏厅大厅共用）
-const PLAYER_DEF = PRSprites.PLAYER, RIVALS = PRSprites.RIVALS, spritesFor = PRSprites.get;
-
-
 // =====================================================================
-//  道具 / 路边物件精灵
+//  角色
 // =====================================================================
-const SPR = {};
-function buildSprites() {
-  SPR.fish = mk(26, 12, (g) => {
-    E(g, 11, 6, 9, 4, '#8ecae6'); E(g, 11, 7, 8, 2, '#d6f0ff');
-    R(g, 19, 2, 2, 8, '#5fa8d3'); R(g, 21, 1, 3, 3, '#5fa8d3'); R(g, 21, 8, 3, 3, '#5fa8d3');
-    R(g, 5, 4, 2, 2, '#0b2545'); R(g, 9, 3, 6, 1, '#5fa8d3');
-  });
-  SPR.gold = mk(30, 16, (g) => {
-    E(g, 13, 8, 11, 5, '#ffcf33'); E(g, 13, 9, 9, 2, '#fff2a8');
-    R(g, 23, 3, 2, 10, '#f59e0b'); R(g, 25, 1, 4, 4, '#f59e0b'); R(g, 25, 11, 4, 4, '#f59e0b');
-    R(g, 6, 6, 2, 2, '#5a3a00'); R(g, 12, 2, 2, 2, '#fff'); R(g, 3, 0, 2, 2, '#fff');
-  });
-  SPR.oil = mk(60, 16, (g) => {
-    E(g, 30, 8, 28, 7, '#141018'); E(g, 24, 7, 12, 3, '#3b2a5c'); E(g, 36, 9, 9, 2, '#2a4d5c');
-    R(g, 18, 6, 8, 1, '#7c5cff'); R(g, 34, 9, 6, 1, '#39d0c9');
-  });
-  SPR.truck = mk(96, 92, (g) => {
-    R(g, 6, 0, 84, 70, '#f1faee'); R(g, 6, 0, 84, 4, '#cfd8dc'); R(g, 6, 66, 84, 4, '#b0bec5');
-    R(g, 6, 22, 84, 12, '#1d71b8');
-    E(g, 44, 50, 16, 7, '#f4a261'); R(g, 60, 44, 4, 12, '#f4a261'); R(g, 64, 42, 4, 6, '#f4a261'); R(g, 64, 52, 4, 6, '#f4a261');
-    R(g, 34, 48, 3, 3, '#222');
-    R(g, 47, 1, 2, 69, '#cfd8dc');
-    R(g, 0, 70, 96, 8, '#3a3a3a'); R(g, 8, 78, 18, 14, '#111'); R(g, 70, 78, 18, 14, '#111');
-    R(g, 6, 70, 10, 5, '#ff3046'); R(g, 80, 70, 10, 5, '#ff3046');
-    R(g, 40, 72, 16, 5, '#f7f7f7');
-    g.fillStyle = '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText('鲜鱼直送', 48, 31);
-  });
-  SPR.trike = mk(60, 70, (g) => {
-    R(g, 29, 6, 2, 26, '#ddd');
-    for (let i = 0; i < 10; i++) R(g, 8 + i * 4.4, 2 + Math.abs(i - 4.5) * 0.6, 5, 8 - Math.abs(i - 4.5) * 0.6, i % 2 ? '#fff' : '#ff6b9a');
-    R(g, 8, 30, 44, 26, '#ffd6e8'); R(g, 8, 30, 44, 4, '#ff6b9a'); R(g, 8, 52, 44, 4, '#e75480');
-    E(g, 30, 42, 6, 6, '#fff4cf'); R(g, 28, 46, 4, 8, '#d9a066');
-    R(g, 6, 56, 10, 14, '#111'); R(g, 44, 56, 10, 14, '#111'); R(g, 24, 58, 12, 3, '#ff3046');
-  });
-  SPR.palm = mk(64, 110, (g) => {
-    for (let y = 24; y < 110; y++) {
-      const x = 30 + Math.round(Math.sin(y * 0.045) * 4);
-      R(g, x, y, 6, 1, (y % 7) < 3 ? '#8d5a2b' : '#7a4b22');
-    }
-    const frond = (dx, dy, len, c) => {
-      for (let i = 0; i <= len; i++) {
-        const t = i / len;
-        const x = 33 + dx * t * 30, y = 24 + dy * t * 18 + t * t * 14;
-        R(g, x - 2, y - 1, 5, 3, c);
-        if (i % 3 === 0) R(g, x - 1, y + 2, 2, 3, c);
-      }
-    };
-    frond(-1, -0.2, 12, '#1f7a3a'); frond(1, -0.2, 12, '#1f7a3a');
-    frond(-0.8, -0.9, 10, '#2d9a47'); frond(0.8, -0.9, 10, '#2d9a47');
-    frond(-1, 0.4, 11, '#2d9a47'); frond(1, 0.4, 11, '#2d9a47'); frond(0.1, -1.2, 8, '#38b35a');
-    E(g, 31, 27, 3, 3, '#5a3b1a'); E(g, 36, 28, 3, 3, '#6b4723');
-  });
-  SPR.umbrella = mk(48, 46, (g) => {
-    R(g, 23, 12, 2, 34, '#e6e6e6');
-    for (let y = 0; y < 13; y++) {
-      const w = 6 + y * 3.2;
-      for (let s = 0; s < 6; s++) R(g, 24 - w / 2 + s * w / 6, y + 2, w / 6 + 1, 1, s % 2 ? '#ffffff' : '#ff4d4d');
-    }
-  });
-  SPR.board = mk(18, 52, (g) => { E(g, 9, 26, 7, 25, '#4cc9f0'); R(g, 8, 2, 2, 48, '#f72585'); E(g, 9, 26, 3, 6, '#fff'); });
-  SPR.buoy = mk(24, 48, (g) => {
-    R(g, 10, 12, 4, 36, '#e8e8e8');
-    for (let a = 0; a < 64; a++) {
-      const t = a / 64 * Math.PI * 2;
-      for (let r = 6; r <= 10; r++) R(g, 12 + Math.cos(t) * r, 12 + Math.sin(t) * r, 1.5, 1.5, (a >> 3) % 2 ? '#ffffff' : '#ff3b3b');
-    }
-  });
-  SPR.stall = mk(80, 64, (g) => {
-    R(g, 8, 18, 3, 40, '#6b4226'); R(g, 69, 18, 3, 40, '#6b4226');
-    for (let i = 0; i < 10; i++) { R(g, i * 8, 14, 8, 10, i % 2 ? '#fff' : '#e63946'); E(g, i * 8 + 4, 24, 4, 2, i % 2 ? '#fff' : '#e63946'); }
-    R(g, 4, 40, 72, 20, '#8d5a2b'); R(g, 4, 40, 72, 3, '#a96f3c');
-    for (let i = 0; i < 6; i++) { E(g, 14 + i * 10, 38, 5, 2, '#8ecae6'); R(g, 18 + i * 10, 36, 2, 4, '#5fa8d3'); }
-    R(g, 26, 0, 28, 14, '#ffd166'); R(g, 26, 0, 28, 2, '#f4a261');
-    g.fillStyle = '#7c2d12'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('海鲜', 40, 11);
-  });
-  SPR.crate = mk(36, 36, (g) => {
-    const box = (x, y) => { R(g, x, y, 16, 16, '#c08a4a'); R(g, x, y, 16, 2, '#d9a566'); R(g, x + 1, y + 7, 14, 2, '#8b5e2b'); R(g, x + 7, y + 1, 2, 14, '#8b5e2b'); };
-    box(1, 19); box(19, 19); box(10, 3);
-  });
-  SPR.lamp = mk(28, 100, (g) => {
-    R(g, 12, 10, 3, 90, '#3d4450'); R(g, 6, 96, 15, 4, '#2c313a');
-    R(g, 12, 8, 14, 3, '#3d4450'); R(g, 20, 10, 8, 5, '#2c313a'); R(g, 21, 15, 6, 2, '#fff3b0');
-  });
-  SPR.boat = mk(96, 56, (g) => {
-    R(g, 46, 0, 3, 34, '#6b4226'); R(g, 49, 4, 26, 2, '#ddd');
-    for (let y = 4; y < 30; y++) R(g, 49, y, (y - 4) * 0.9, 1, '#fefae0');
-    for (let y = 34; y < 50; y++) { const inset = (y - 34) * 1.4; R(g, 6 + inset, y, 84 - inset * 2, 1, y < 38 ? '#e63946' : '#1d3557'); }
-    R(g, 10, 36, 76, 2, '#f1faee');
-  });
-  SPR.pillar = mk(48, 210, (g) => {
-    R(g, 6, 10, 10, 200, '#b8c0cc'); R(g, 32, 10, 10, 200, '#b8c0cc');
-    R(g, 6, 10, 3, 200, '#dfe5ec'); R(g, 32, 10, 3, 200, '#dfe5ec');
-    R(g, 6, 40, 36, 8, '#9aa3b0'); R(g, 6, 120, 36, 8, '#9aa3b0'); R(g, 4, 0, 40, 12, '#c2410c');
-    R(g, 22, 2, 4, 4, '#ff3b3b');
-  });
-  SPR.rail = mk(40, 18, (g) => { R(g, 0, 2, 40, 4, '#d0d6de'); R(g, 0, 9, 40, 3, '#aab3bf'); R(g, 2, 0, 4, 18, '#8a94a3'); R(g, 34, 0, 4, 18, '#8a94a3'); });
-  SPR.pine = mk(44, 90, (g) => {
-    R(g, 20, 70, 5, 20, '#4a2f1b');
-    for (let l = 0; l < 4; l++) {
-      for (let y = 0; y < 22; y++) { const w = 4 + y * (1.1 + l * 0.15); R(g, 22 - w / 2, l * 16 + y, w, 1, l % 2 ? '#1f5c3a' : '#256b43'); }
-    }
-  });
-  SPR.rock = mk(48, 30, (g) => { E(g, 24, 18, 22, 12, '#6b7280'); E(g, 20, 14, 12, 7, '#8b93a1'); E(g, 30, 22, 10, 5, '#4b5260'); });
-  SPR.lighthouse = mk(48, 150, (g) => {
-    for (let y = 30; y < 150; y++) { const w = 14 + (y - 30) * 0.12; R(g, 24 - w / 2, y, w, 1, ((y - 30) / 20 | 0) % 2 ? '#f1faee' : '#e63946'); }
-    R(g, 14, 18, 20, 14, '#fff7c2'); R(g, 12, 16, 24, 3, '#222'); R(g, 14, 30, 20, 2, '#222');
-    E(g, 24, 12, 11, 6, '#222'); R(g, 23, 2, 2, 6, '#222');
-  });
-  SPR.warnL = mk(36, 46, (g) => {
-    R(g, 16, 30, 4, 16, '#555'); R(g, 0, 0, 36, 30, '#ffd60a'); R(g, 0, 0, 36, 2, '#222'); R(g, 0, 28, 36, 2, '#222');
-    for (let i = 0; i < 2; i++) for (let y = 0; y < 10; y++) { R(g, 20 + i * 10 - y, 5 + y, 4, 1, '#111'); R(g, 20 + i * 10 - 9 + y, 15 + y, 4, 1, '#111'); }
-  });
-  SPR.warnR = mk(36, 46, (g) => { g.translate(36, 0); g.scale(-1, 1); g.drawImage(SPR.warnL, 0, 0); });
-  SPR.house = mk(80, 70, (g) => {
-    R(g, 8, 30, 64, 40, '#f6e7cb'); R(g, 8, 66, 64, 4, '#d6c3a0');
-    for (let y = 0; y < 30; y++) R(g, 40 - y * 1.3 - 4, y + 2, y * 2.6 + 8, 1, '#2a9d8f');
-    R(g, 18, 40, 12, 12, '#8ecae6'); R(g, 50, 40, 12, 12, '#8ecae6'); R(g, 35, 48, 10, 22, '#9c6644');
-  });
-  SPR.gate = mk(320, 120, (g) => {
-    R(g, 0, 0, 14, 120, '#e8e8e8'); R(g, 306, 0, 14, 120, '#e8e8e8');
-    R(g, 0, 0, 320, 46, '#111');
-    for (let x = 0; x < 320; x += 10) for (let y = 0; y < 46; y += 10) if (((x + y) / 10) % 2 === 0) R(g, x, y, 10, 10, '#fff');
-    R(g, 60, 6, 200, 34, '#ffc53d'); R(g, 60, 6, 200, 3, '#ffe08a');
-  }, true);
-  SPR.gateStart = mk(320, 120, (g) => { g.drawImage(SPR.gate, 0, 0); g.fillStyle = '#3b1d00'; g.font = '900 26px ' + CN; g.textAlign = 'center'; g.fillText('起 点 · START', 160, 33); }, true);
-  SPR.gateFinish = mk(320, 120, (g) => { g.drawImage(SPR.gate, 0, 0); g.fillStyle = '#3b1d00'; g.font = '900 26px ' + CN; g.textAlign = 'center'; g.fillText('终 点 · FINISH', 160, 33); }, true);
-  SPR.boards = BILLBOARDS.map((txt, i) => mk(260, 170, (g) => {
-    R(g, 30, 110, 10, 60, '#444'); R(g, 220, 110, 10, 60, '#444');
-    const cols = ['#ff4d6d', '#22b8ff', '#ffc53d', '#7dffb1', '#c77dff'];
-    R(g, 0, 0, 260, 116, '#111'); R(g, 6, 6, 248, 104, cols[i % cols.length]);
-    g.fillStyle = '#111'; g.font = '900 30px ' + CN; g.textAlign = 'center';
-    const [a, b] = txt.split('|');
-    g.fillText(a, 130, b ? 50 : 70); if (b) g.fillText(b, 130, 92);
-  }, true));
-}
+const PLAYER_DEF = { name: '你', color: '#1e90ff', bike: '#00c2d1', gear: 'helmet', hp: 100 };
+const RIVALS = [
+  { name: '大嘴阿炳', color: '#e63946', bike: '#1d3557', gear: 'bandana', skill: 0.90, aggro: 0.85, hp: 75,
+    hi: ['这条路我说了算！', '新来的？先交过路鱼！'], ko: ['嘎！我的发型！', '你给我等着！'], grudge: '上次那一翅膀，我记了一整晚！' },
+  { name: '喉囊女王·莎莎', color: '#ff5fa2', bike: '#ffd6e8', gear: 'shades', skill: 0.95, aggro: 0.5, hp: 65,
+    hi: ['女王的喉囊，装得下整片海。', '跟紧点，别吃我尾气～'], ko: ['我的墨镜！！', '这不优雅！'], grudge: '女王不记仇……女王只记账。' },
+  { name: '咸鱼哥', color: '#8d99ae', bike: '#6c757d', gear: 'cap', skill: 0.84, aggro: 0.25, hp: 110,
+    hi: ['躺平也能赢……吧？', '慢慢骑，鱼不会跑。'], ko: ['正好躺会儿。', '翻身失败。'], grudge: '我很少生气，你做到了。' },
+  { name: '老渔夫', color: '#f4a261', bike: '#2a9d8f', gear: 'strawhat', skill: 0.88, aggro: 0.4, hp: 80, spitter: true,
+    hi: ['年轻人，看我一口吐准。', '这片海的鱼，都认识我。'], ko: ['老腰啊……', '鱼篓翻啦！'], grudge: '老头子我今天专吐你一个。' },
+  { name: '快递鹈小黄', color: '#ffd60a', bike: '#ffb703', gear: 'helmet', box: true, skill: 0.97, aggro: 0.3, hp: 55,
+    hi: ['送件中，请让道！', '超时扣钱的，别挡我！'], ko: ['我的件！差评了！', '客户要投诉了……'], grudge: '上次你害我超时，这单我跟你没完！' },
+  { name: '网红鹈 Mimi', color: '#9b5de5', bike: '#f15bb5', gear: 'phone', skill: 0.91, aggro: 0.45, hp: 65,
+    hi: ['家人们！直播飙车！', '点赞过万我就开大！'], ko: ['这段给我剪掉！', '直播事故了！'], grudge: '家人们，就是他！上次扇我那个！' },
+  { name: '铁喙', color: '#2b2b2b', bike: '#111111', gear: 'jacket', jacket: true, skill: 1.0, aggro: 0.9, hp: 120, boss: true,
+    hi: ['……', '公路之王，只有一个。'], ko: ['……有点意思。', '不可能！'], grudge: '你，是第一个让我下车的鹈鹕。' }
+];
+
+
 const BILLBOARDS = ['吞得下|才是硬道理', '前方鱼摊|请勿抢食', '禁止|边骑边吞', '本路段|海鸥执法', '喉囊有限|吐鱼请瞄准',
   '翅膀不是|用来扇人的', '鹈鹕狂飙|年度大赛', '慢点骑|鱼不会跑', '前方弯道|别飞出去'];
 
@@ -445,31 +299,37 @@ const BILLBOARDS = ['吞得下|才是硬道理', '前方鱼摊|请勿抢食', '�
 // =====================================================================
 const TRACKS = [
   { name: '椰林海滨大道', en: 'PALM COAST', len: 3400, curvy: 0.8, hilly: 0.25, ai: 0.93,
-    sky: ['#2f8fff', '#bfe9ff'], sea: '#1b8fd2', far: '#5aa9c9', near: '#2f7f5f',
-    ground: ['#f1dca7', '#e9d295'], road: ['#6b6e78', '#666973'], rumble: ['#ffffff', '#ff4d4d'], lane: '#ffffff',
-    fog: '#cdeeff', fogD: 1.4, props: ['palm', 'palm', 'umbrella', 'board', 'buoy', 'stall', 'house'], traffic: 0.6, sun: '#fff6c9',
+    sky: ['#2e8bff', '#cdeeff'], sea: '#1f9ad6', fog: '#cfeaff', fogNear: 90, fogFar: 640, island: '#3e8f6a',
+    ground: ['#ecd8a4', '#d8c287'], road: '#5d6068', rumble: ['#ffffff', '#ff4040'], lane: '#ffffff',
+    sunColor: '#fff1d6', sunInt: 2.7, sunDir: [0.45, 0.75, -0.5], hemi: ['#cfe9ff', '#e8d6a8', 1.15], exposure: 1.0, bloom: 0.22,
+    props: ['palm', 'palm', 'umbrella', 'board', 'buoy', 'stall', 'house'], traffic: 0.6,
     cardBg: 'linear-gradient(160deg,#38bdf8,#0ea5e9 50%,#f1dca7)' },
   { name: '夕阳渔港', en: 'SUNSET HARBOR', len: 3900, curvy: 1, hilly: 0.35, ai: 0.95,
-    sky: ['#ff5e62', '#ffd27f'], sea: '#f08a5d', far: '#8c3b4a', near: '#5a2335',
-    ground: ['#a97142', '#9c663a'], road: ['#4f4a55', '#4a4550'], rumble: ['#ffe066', '#333333'], lane: '#ffe9a8',
-    fog: '#ffbf86', fogD: 1.8, props: ['crate', 'stall', 'lamp', 'boat', 'crate', 'house'], traffic: 0.8, sun: '#fff1b8',
+    sky: ['#ff5e62', '#ffcf8a'], sea: '#d9735a', fog: '#ffbf8a', fogNear: 70, fogFar: 520, island: '#7a3446',
+    ground: ['#a06c40', '#7f5634'], road: '#4b4651', rumble: ['#ffd54a', '#333333'], lane: '#ffe9a8',
+    sunColor: '#ffb36b', sunInt: 2.3, sunDir: [-0.25, 0.28, -0.93], hemi: ['#ffc2a0', '#6b4a3a', 0.95], exposure: 1.05, bloom: 0.42,
+    props: ['crate', 'stall', 'lamp', 'boat', 'crate', 'house'], traffic: 0.8,
     cardBg: 'linear-gradient(160deg,#ff5e62,#ff9966 50%,#a97142)' },
   { name: '跨海大桥', en: 'SEA BRIDGE', len: 4300, curvy: 0.7, hilly: 0.45, ai: 0.97, walls: true,
-    sky: ['#58b4ff', '#e6f6ff'], sea: '#1c79b5', far: '#7aa6c4', near: '#4f7fa3',
-    ground: ['#1c79b5', '#1a70a8'], road: ['#5d6168', '#585c63'], rumble: ['#e8e8e8', '#b5bbc2'], lane: '#ffffff',
-    fog: '#dff2ff', fogD: 1.2, props: [], traffic: 1.1, sun: '#ffffff',
+    sky: ['#4ea8ff', '#e6f6ff'], sea: '#1d74b0', fog: '#dff2ff', fogNear: 100, fogFar: 700, island: '#6f97b8',
+    ground: ['#1d74b0', '#1d74b0'], road: '#5a5e66', rumble: ['#e8e8e8', '#aab2bc'], lane: '#ffffff',
+    sunColor: '#ffffff', sunInt: 2.7, sunDir: [0.5, 0.7, 0.3], hemi: ['#d6ecff', '#5c7fa0', 1.15], exposure: 1.0, bloom: 0.22,
+    props: [], traffic: 1.1,
     cardBg: 'linear-gradient(160deg,#58b4ff,#1c79b5 60%,#b5bbc2)' },
-  { name: '灯塔山道·夜', en: 'LIGHTHOUSE NIGHT', len: 4700, curvy: 1.15, hilly: 1, ai: 1.0, night: true,
-    sky: ['#070b26', '#25285e'], sea: '#101845', far: '#1b1f4a', near: '#0d1230',
-    ground: ['#1f3b2c', '#1b3527'], road: ['#3a3c46', '#363841'], rumble: ['#dddddd', '#c0392b'], lane: '#dddddd',
-    fog: '#0a0e2c', fogD: 3.2, props: ['pine', 'pine', 'pine', 'rock', 'lamp'], traffic: 0.7, moon: true,
+  { name: '灯塔山道·夜', en: 'LIGHTHOUSE NIGHT', len: 4700, curvy: 1.15, hilly: 1, ai: 1.0, night: true, moon: true,
+    sky: ['#050822', '#1d2357'], sea: '#0c1438', fog: '#0b1030', fogNear: 30, fogFar: 330, island: '#121636',
+    ground: ['#1f3d2c', '#142a1e'], road: '#34363f', rumble: ['#dddddd', '#c0392b'], lane: '#dddddd',
+    sunColor: '#a9bcff', sunInt: 1.1, sunDir: [-0.4, 0.75, -0.35], hemi: ['#4a5a9a', '#0e1a14', 0.7], exposure: 1.3, bloom: 0.75,
+    props: ['pine', 'pine', 'pine', 'rock', 'lamp'], traffic: 0.7,
     cardBg: 'linear-gradient(160deg,#25285e,#070b26 60%,#c0392b)' },
   { name: '台风之夜·决赛', en: 'TYPHOON FINAL', len: 5200, curvy: 1.2, hilly: 0.7, ai: 1.03, night: true, rain: true, wind: true,
-    sky: ['#141922', '#3a4354'], sea: '#1e2a38', far: '#26303f', near: '#141a24',
-    ground: ['#2b3838', '#273333'], road: ['#2f3238', '#2c2f35'], rumble: ['#f1c40f', '#222222'], lane: '#cfd4da',
-    fog: '#262d3a', fogD: 3.4, props: ['palm', 'rock', 'lamp', 'crate', 'house'], traffic: 0.9,
+    sky: ['#0f141c', '#363f4e'], sea: '#1b2734', fog: '#2a313d', fogNear: 20, fogFar: 240, island: '#1c2430',
+    ground: ['#2b3a31', '#1f2b24'], road: '#2b2e34', rumble: ['#f1c40f', '#222222'], lane: '#cfd4da',
+    sunColor: '#c8d6ff', sunInt: 1.0, sunDir: [0.3, 0.8, -0.4], hemi: ['#7a879c', '#1c2222', 0.95], exposure: 1.35, bloom: 0.6,
+    props: ['palm', 'rock', 'lamp', 'crate', 'house'], traffic: 0.9,
     cardBg: 'linear-gradient(160deg,#3a4354,#141922 60%,#f1c40f)' }
 ];
+
 const PROP_INFO = {
   palm: { w: 900, solid: 0.12 }, umbrella: { w: 520 }, board: { w: 220, solid: 0.1 }, buoy: { w: 280, solid: 0.1 },
   stall: { w: 1100, solid: 0.6 }, crate: { w: 500, solid: 0.35 }, lamp: { w: 260, solid: 0.08 }, boat: { w: 1400 },
@@ -477,13 +337,10 @@ const PROP_INFO = {
   pillar: { w: 640 }, rail: { w: 320 }, warnL: { w: 360, solid: 0.12 }, warnR: { w: 360, solid: 0.12 }
 };
 
-// ---------- 伪 3D 常量 ----------
+// ---------- 赛道模拟常量（沿用伪 3D 时代的单位，渲染时换算成米） ----------
 const SEG = 200, ROAD_W = 1400, CAM_H = 1000, DRAW = 220, RUMBLE = 3;
-const camDepth = 1 / Math.tan(50 * Math.PI / 180);
-const playerZ = CAM_H * camDepth * 1.35;
 const BASE_MAX = SEG * 60;
 const CENTRI = 0.22;
-const RIDER_W = 470;
 
 // =====================================================================
 //  存档
@@ -614,19 +471,17 @@ const PL = { slap: 22, cap: 3 };
 
 const segAt = (z) => G.segs[clamp(Math.floor(z / SEG), 0, G.segs.length - 1)];
 
-function buildTrack(ti, forAttract) {
+function buildTrack(ti) {
   const T = G.T = TRACKS[ti];
   G.ti = ti;
   const R2 = rng(1234 + ti * 977);
   const segs = G.segs = [];
+  let head = 0;   // 赛道朝向（弧度），控制在 ±0.85 以内，路就不会绕回来压到自己
   const lastY = () => segs.length ? segs[segs.length - 1].p2.world.y : 0;
   const add = (curve, y) => {
     const n = segs.length;
-    segs.push({
-      index: n, curve, props: [], items: [], ents: [], clip: 0, vis: -1, color: Math.floor(n / RUMBLE) % 2,
-      p1: { world: { y: lastY(), z: n * SEG }, camera: {}, screen: {} },
-      p2: { world: { y, z: (n + 1) * SEG }, camera: {}, screen: {} }
-    });
+    segs.push({ index: n, curve, props: [], items: [], p1: { world: { y: lastY(), z: n * SEG } }, p2: { world: { y, z: (n + 1) * SEG } } });
+    head += curve * 0.0025;
   };
   const road = (enter, hold, leave, curve, dy) => {
     const sy = lastY(), ey = sy + dy * SEG, tot = enter + hold + leave;
@@ -640,7 +495,12 @@ function buildTrack(ti, forAttract) {
     const L = 40 + ((R2() * 110) | 0);
     const r = R2();
     let curve = 0;
-    if (r < 0.72) curve = (R2() < 0.5 ? -1 : 1) * [2, 3, 4, 5.5][(R2() * 4) | 0] * T.curvy;
+    if (r < 0.72) {
+      let dir = R2() < 0.5 ? -1 : 1;
+      if (Math.abs(head) > 0.35 && R2() < 0.85) dir = -Math.sign(head);
+      curve = dir * [2, 3, 4, 5.5][(R2() * 4) | 0] * T.curvy;
+      for (let k = 0; k < 4 && Math.abs(head + curve * 0.0025 * L * 0.75) > 0.85; k++) curve *= 0.5;
+    }
     const dy = (R2() - 0.5) * 70 * T.hilly;
     if (Math.abs(curve) > 3) curves.push({ at: segs.length, dir: Math.sign(curve) });
     road(Math.max(8, L / 4 | 0), Math.max(10, L / 2 | 0), Math.max(8, L / 4 | 0), curve, dy);
@@ -650,11 +510,10 @@ function buildTrack(ti, forAttract) {
   road(0, DRAW + 60, 0, 0, 0);
   const n = segs.length;
 
-  // 路边物件
-  const prop = (i, type, x) => { if (segs[i]) segs[i].props.push({ type, x, img: SPR[type], w: PROP_INFO[type].w, solid: PROP_INFO[type].solid || 0 }); };
+  // 路边物件（x 是横向位置，|x| > 1 在路外）
+  const prop = (i, type, x) => { if (segs[i]) segs[i].props.push({ type, x, w: PROP_INFO[type].w, solid: PROP_INFO[type].solid || 0 }); };
   for (let i = 30; i < n; i++) {
     if (T.walls) {
-      if (i % 2 === 0) { prop(i, 'rail', -1.2); prop(i, 'rail', 1.2); }
       if (i % 60 === 0) { prop(i, 'pillar', -1.45); prop(i, 'pillar', 1.45); }
       if (i % 9 === 0 && R2() < 0.5) prop(i, 'boat', (R2() < 0.5 ? -1 : 1) * (3 + R2() * 4));
       continue;
@@ -662,23 +521,17 @@ function buildTrack(ti, forAttract) {
     if (R2() < 0.32) {
       const side = R2() < 0.5 ? -1 : 1;
       const type = T.props[(R2() * T.props.length) | 0];
-      const x = side * (1.35 + R2() * (type === 'lighthouse' || type === 'boat' ? 5 : 1.6));
-      prop(i, type, x);
+      prop(i, type, side * (1.35 + R2() * (type === 'boat' ? 5 : 1.6)));
     }
     if (T.night && T.props.includes('lamp') && i % 24 === 0) prop(i, 'lamp', 1.25);
     if (T.moon && i % 420 === 200) prop(i, 'lighthouse', (R2() < 0.5 ? -1 : 1) * (3.5 + R2() * 2));
   }
   for (let i = 120; i < n - DRAW; i += 160 + ((R2() * 120) | 0)) {
-    const b = { type: 'board', x: (R2() < 0.5 ? -1 : 1) * 1.7, img: SPR.boards[(R2() * SPR.boards.length) | 0], w: 1500, solid: 0.5 };
-    segs[i].props.push(b);
+    segs[i].props.push({ type: 'billboard', x: (R2() < 0.5 ? -1 : 1) * 1.7, idx: (R2() * BILLBOARDS.length) | 0, w: 1500, solid: 0.5 });
   }
   if (!T.walls) {
-    for (const c of curves) {
-      for (let k = 0; k < 4; k++) prop(c.at + k * 4, c.dir > 0 ? 'warnR' : 'warnL', c.dir > 0 ? 1.3 : -1.3);
-    }
+    for (const c of curves) for (let k = 0; k < 4; k++) prop(c.at + k * 4, c.dir > 0 ? 'warnR' : 'warnL', c.dir > 0 ? 1.3 : -1.3);
   }
-  segs[22].props.push({ type: 'gate', x: 0, img: SPR.gateStart, w: ROAD_W * 2.3, solid: 0 });
-  segs[Math.floor(G.finishZ / SEG)].props.push({ type: 'gate', x: 0, img: SPR.gateFinish, w: ROAD_W * 2.3, solid: 0 });
 
   // 鱼、金鱼、油污
   const item = (i, type, x) => { if (segs[i]) segs[i].items.push({ type, x, z: i * SEG + SEG / 2, taken: false }); };
@@ -701,35 +554,6 @@ function buildTrack(ti, forAttract) {
       w: truck ? 0.6 : 0.34, ww: truck ? 760 : 470
     });
   }
-  // 背景层
-  G.far = makeLayer(T.far, 1, R2, 130, T.walls ? 'city' : 'island');
-  G.near = makeLayer(T.near, 2, R2, 80, T.walls ? 'island' : T.night ? 'pines' : 'hills');
-  G.stars = T.night ? Array.from({ length: 90 }, () => [Math.random() * W, Math.random() * H * 0.45, Math.random()]) : null;
-}
-
-function makeLayer(color, k, R2, height, kind) {
-  return mk(1920, 200, (g) => {
-    g.fillStyle = color;
-    if (kind === 'city') {
-      for (let x = 0; x < 1920;) {
-        const w = 20 + R2() * 50, h = 20 + R2() * 90;
-        R(g, x, 200 - h, w, h, color);
-        for (let wy = 200 - h + 6; wy < 196; wy += 10) for (let wx = x + 4; wx < x + w - 4; wx += 8) if (R2() < 0.3) R(g, wx, wy, 3, 4, shade(color, 0.35));
-        x += w + R2() * 10;
-      }
-      return;
-    }
-    g.beginPath(); g.moveTo(0, 200);
-    let y = 200 - height * 0.4;
-    for (let x = 0; x <= 1920; x += 16) {
-      const tx = x / 1920 * Math.PI * 2;
-      const base = kind === 'island' ? Math.max(0, Math.sin(tx * 3 + 1) * 0.7 + Math.sin(tx * 7) * 0.3) : 0.5 + Math.sin(tx * 2) * 0.25 + Math.sin(tx * 5 + 2) * 0.15;
-      y = 200 - base * height - (kind === 'pines' ? ((x / 16) % 2) * 12 : 0);
-      g.lineTo(x, y);
-    }
-    g.lineTo(1920, 200); g.closePath(); g.fill();
-    if (kind === 'hills') for (let i = 0; i < 26; i++) { const x = R2() * 1920; R(g, x, 120 + R2() * 40, 4, 30, shade(color, -0.2)); E(g, x + 2, 120 + R2() * 30, 10, 5, shade(color, 0.1)); }
-  });
 }
 
 function makeRider(def, isPlayer) {
@@ -737,7 +561,7 @@ function makeRider(def, isPlayer) {
     def, name: def.name, isPlayer, z: 0, prevZ: 0, x: 0, speed: 0, maxSpeed: BASE_MAX, accel: BASE_MAX / 4.2,
     hp: def.hp, maxHp: def.hp, dmg: 12, state: 'ride', crashT: 0, fly: null, stun: 0, wobble: 0, nitro: 0, inv: 0,
     atk: 0, atkSide: 1, atkHit: true, atkCd: 1.5, windup: 0, steer: 0, targetX: 0, thinkT: 0, pouch: 0, cap: 3,
-    kos: 0, finished: false, finishTime: 0, place: 0, spr: spritesFor(def), scr: null, foe: null, ramCd: 0
+    kos: 0, finished: false, finishTime: 0, place: 0, scr: null, foe: null, ramCd: 0
   };
 }
 
@@ -774,6 +598,7 @@ function setupRace(ti, attract) {
   order.forEach((r, i) => { const row = (i / 2) | 0; r.z = (10 + row * 3) * SEG; r.x = i % 2 ? 0.42 : -0.42; r.prevZ = r.z; });
   if (!attract) { P.x = -0.42; }
   updatePlaces();
+  buildWorld();
 }
 
 // =====================================================================
@@ -815,12 +640,6 @@ function consume(k) { const v = press[k]; press[k] = false; return v; }
 function txt(x, y, s, color = '#fff', size = 28, life = 0.9, big = false) { G.texts.push({ x, y, s, color, size, life, max: life, big }); }
 function ticker(s) { G.ticker.unshift({ s, t: 4.5 }); if (G.ticker.length > 4) G.ticker.pop(); }
 function bubble(r, s, t = 2.6) { G.bubbles = G.bubbles.filter((b) => b.r !== r); G.bubbles.push({ r, s, t }); }
-function feathers(x, y, n, color = '#ffffff') {
-  for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: rand(-260, 260), vy: rand(-320, -60), g: 260, life: rand(0.6, 1.3), size: rand(3, 6), color, rot: rand(0, 6), vr: rand(-8, 8), kind: 'feather' });
-}
-function splats(x, y, n, color = '#f4a261') {
-  for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: rand(-300, 300), vy: rand(-280, 40), g: 900, life: rand(0.3, 0.7), size: rand(3, 7), color, rot: 0, vr: 0, kind: 'drop' });
-}
 function scrOf(r) { return r.scr || { x: W / 2, y: H * 0.8, w: 120, h: 140 }; }
 function near(r) { return r.isPlayer || (r.scr && G.rf - r.scr.vis <= 2); }
 
@@ -853,7 +672,7 @@ function hurt(o, dmg, by, side, kind) {
   if (G.stats) { if (by && by.isPlayer) G.stats.landed++; if (o.isPlayer) G.stats.taken++; }
   const involved = o.isPlayer || (by && by.isPlayer);
   const s = scrOf(o);
-  if (near(o)) feathers(s.x, s.y - s.h * 0.6, kind === 'ram' ? 14 : 8, o.def.jacket ? '#333' : '#ffffff');
+  feathers(o, kind === 'ram' ? 16 : 9, o.def.jacket ? '#333' : '#ffffff');
   if (involved) {
     G.hitstop = kind === 'ram' ? 0.08 : 0.05;
     G.shake = Math.max(G.shake, o.isPlayer ? 10 : 6);
@@ -869,7 +688,7 @@ function knockOut(o, by, side, why) {
   o.crashT = o.isPlayer ? 2.3 : 3.2;
   o.fly = { t: 0, x: 0, vx: side * 1.6, spin: side * 10, rot: 0, bx: 0, bvx: side * 0.7 };
   const s = scrOf(o);
-  if (near(o)) feathers(s.x, s.y - s.h * 0.6, 22, o.def.jacket ? '#333' : '#ffffff');
+  feathers(o, 26, o.def.jacket ? '#333' : '#ffffff');
   if (by && by.isPlayer) {
     const P = G.player;
     P.kos++;
@@ -1054,7 +873,7 @@ function updRider(r, dt, inp) {
   r.speed = clamp(r.speed, 0, r.maxSpeed * 1.6);
   if (G.T.walls && Math.abs(r.x) > 1.08) {
     r.x = Math.sign(r.x) * 1.08; r.speed *= Math.pow(0.4, dt); r.hp -= 10 * dt;
-    if (r.isPlayer) { G.shake = Math.max(G.shake, 3); if (G.frame % 6 === 0) { AU.scrape(); const s = scrOf(r); splats(s.x + Math.sign(r.x) * s.w * 0.4, s.y - 8, 3, '#ffd166'); } }
+    if (r.isPlayer) { G.shake = Math.max(G.shake, 3); if (G.frame % 6 === 0) { AU.scrape(); sparks(r, 5); } }
     if (r.hp <= 0) knockOut(r, null, -Math.sign(r.x), 'crash');
   }
   r.x = clamp(r.x, -2.6, 2.6);
@@ -1141,7 +960,7 @@ function updShots(dt) {
       if (Math.abs(o.z - s.z) < 170 && Math.abs(o.x - s.x) < 0.22) {
         o.stun = 1.2;
         const sc = scrOf(o);
-        if (near(o)) splats(sc.x, sc.y - sc.h * 0.7, 10);
+        splats(o, 14);
         if (s.owner.isPlayer || o.isPlayer) AU.splat();
         hurt(o, 22, s.owner, Math.sign(o.x - s.x) || 1, 'spit');
         if (o.isPlayer) txt(W / 2, H * 0.5, '被咸鱼糊脸！', '#ffb4a2', 32);
@@ -1242,251 +1061,1002 @@ function update(dt) {
 // =====================================================================
 //  渲染
 // =====================================================================
-function project(p, camX, camY, camZ) {
-  const cz = p.world.z - camZ;
-  p.camera.z = cz;
-  const s = camDepth / cz;
-  p.screen.scale = s;
-  p.screen.x = Math.round(W / 2 - s * camX * W / 2);
-  p.screen.y = Math.round(H / 2 - s * (p.world.y - camY) * H / 2);
-  p.screen.w = Math.round(s * ROAD_W * W / 2);
-}
-function poly(x1, y1, x2, y2, x3, y3, x4, y4, c) {
-  ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.lineTo(x4, y4); ctx.closePath(); ctx.fill();
-}
-let PAL = null;
-function palette(T) {
-  if (PAL && PAL.T === T) return PAL;
-  PAL = { T, fog: hexRgb(T.fog), ground: T.ground.map(hexRgb), road: T.road.map(hexRgb), rumble: T.rumble.map(hexRgb), lane: hexRgb(T.lane) };
-  return PAL;
-}
+// =====================================================================
+//  3D 渲染（Three.js）：模拟仍在「赛道坐标」(z 沿路, x 横向) 里跑，这里只负责把它画出来
+// =====================================================================
+const WS = 1 / 200;            // 模拟单位 → 米（1 段 = 1 米，满速 ≈ 60 m/s ≈ 216 km/h）
+const HALF = ROAD_W * WS;      // 路面半宽 7 米
+const YS = 0.4 * WS;           // 起伏压缩，真 3D 下坡度不能像伪 3D 那么夸张
+const CK = 0.0025;             // 每米转向（弧度 / 曲率单位）
+const view = $('view'), hud = $('hud');
+const ctx = hud.getContext('2d');
+let hudScale = 1;
+const LOW = isTouch;
 
-function drawBackground(T, P) {
-  const hy = H / 2;
-  const g = ctx.createLinearGradient(0, 0, 0, hy);
-  g.addColorStop(0, T.sky[0]); g.addColorStop(1, T.sky[1]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, hy + 2);
-  if (G.stars) for (const s of G.stars) { ctx.fillStyle = `rgba(255,255,255,${0.3 + 0.7 * Math.abs(Math.sin(G.frame * 0.02 + s[2] * 9))})`; ctx.fillRect(s[0], s[1], 2, 2); }
-  const sx = ((W * 0.72 - G.bgX * 0.15) % (W * 1.6) + W * 1.6) % (W * 1.6) - W * 0.3;
-  if (T.sun) {
-    const sg = ctx.createRadialGradient(sx, hy * 0.5, 4, sx, hy * 0.5, 120);
-    sg.addColorStop(0, T.sun); sg.addColorStop(0.25, T.sun + 'aa'); sg.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = sg; ctx.fillRect(sx - 120, hy * 0.5 - 120, 240, 240);
-    ctx.fillStyle = T.sun; ctx.beginPath(); ctx.arc(sx, hy * 0.5, 28, 0, Math.PI * 2); ctx.fill();
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  $('loading').textContent = '你的浏览器不支持 WebGL，玩不了 3D 版 😢';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1.5 : 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.1, 1600);
+let composer = null, bloom = null;
+if (!LOW) {
+  composer = new THREE.EffectComposer(renderer);
+  composer.addPass(new THREE.RenderPass(scene, camera));
+  bloom = new THREE.UnrealBloomPass(new THREE.Vector2(960, 540), 0.3, 0.5, 0.86);
+  composer.addPass(bloom);
+  composer.addPass(new THREE.OutputPass());
+}
+function resize() {
+  const r = view.getBoundingClientRect();
+  const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  renderer.setSize(w, h, false);
+  if (composer) composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr);
+  hudScale = hud.width / W;
+}
+addEventListener('resize', resize);
+
+// ---------- 材质与几何工具 ----------
+const MATS = new Map();
+function mat(color, o = {}) {
+  const key = color + JSON.stringify(o);
+  if (!MATS.has(key)) MATS.set(key, new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.7, metalness: 0 }, o)));
+  return MATS.get(key);
+}
+const VCOL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+const VCOL_FLAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+const _q2 = new THREE.Quaternion(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _c = new THREE.Color();
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+function paint(geo, color) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const pos = g.attributes.position, n = pos.count, arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 3) {
+    const cc = typeof color === 'function'
+      ? color((pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3, (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3, (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3)
+      : color;
+    _c.set(cc);
+    for (let k = 0; k < 3 && i + k < n; k++) { arr[(i + k) * 3] = _c.r; arr[(i + k) * 3 + 1] = _c.g; arr[(i + k) * 3 + 2] = _c.b; }
   }
-  if (T.moon) { ctx.fillStyle = '#fdf6d8'; ctx.beginPath(); ctx.arc(sx, hy * 0.35, 22, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = T.sky[0]; ctx.beginPath(); ctx.arc(sx + 9, hy * 0.35 - 5, 19, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = T.sea; ctx.fillRect(0, hy, W, H - hy);
-  for (let i = 0; i < 6; i++) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(((i * 211 - G.bgX * 0.8) % W + W) % W, hy + 6 + i * 9, 60, 2); }
-  const layer = (img, k, yOff) => {
-    const ox = ((-G.bgX * k) % 1920 + 1920) % 1920;
-    ctx.drawImage(img, -ox, hy - 200 + yOff); ctx.drawImage(img, 1920 - ox, hy - 200 + yOff);
-  };
-  layer(G.far, 0.35, 2);
-  layer(G.near, 0.7, 4);
+  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return g;
+}
+function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+  const g = paint(geo, color);
+  _q.setFromEuler(_e.set(rx, ry, rz));
+  g.applyMatrix4(_m4.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)));
+  return g;
+}
+const merge = (parts) => { const g = THREE.mergeGeometries(parts, false); g.userData.keep = true; return g; };
+const Cy = (rt, rb, h, s = 10) => new THREE.CylinderGeometry(rt, rb, h, s);
+const Sp = (r = 1, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
+const Bx = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+const Co = (r, h, s = 10) => new THREE.ConeGeometry(r, h, s);
+
+function canvasTex(w, h, draw, repeat) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = MAX_ANISO;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+  return t;
 }
 
-function drawSpr(img, P, worldW, lift, alpha, rot, flipX) {
-  const w = worldW * P.s * W / 2;
-  if (w < 1.2) return null;
-  const h = w * img.height / img.width;
-  const x = P.sx - w / 2, y = P.sy - h - lift * w;
-  const clipH = Math.max(0, y + h - P.clip);
-  if (clipH >= h) return { x: P.sx, y: P.sy, w, h, hidden: true };
-  ctx.imageSmoothingEnabled = !!img.smooth;
-  if (alpha !== undefined && alpha < 1) ctx.globalAlpha = alpha;
-  if (rot || flipX) {
-    ctx.save(); ctx.translate(P.sx, y + h / 2); if (rot) ctx.rotate(rot); if (flipX) ctx.scale(-1, 1);
-    ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
+// ---------- 共享几何 ----------
+const GEO = {
+  sphere: Sp(1, 20, 14), hemi: new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+  box: Bx(1, 1, 1), cyl: Cy(1, 1, 1, 14), cone: Co(1, 1, 12), beak: Cy(0.45, 1, 1, 12),
+  tire: new THREE.TorusGeometry(0.34, 0.1, 12, 28), rim: Cy(0.22, 0.22, 0.12, 18),
+  capsule: new THREE.CapsuleGeometry(0.24, 1.0, 6, 14), torus: new THREE.TorusGeometry(1, 0.16, 8, 26), octa: new THREE.OctahedronGeometry(1)
+};
+GEO.neck = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 0.72, -0.05), new THREE.Vector3(0, 1.0, -0.2), new THREE.Vector3(0, 1.28, -0.12)
+]), 12, 0.12, 10, false);
+GEO.fish = merge([
+  part(Sp(1, 16, 10), (x, y) => (y > 0.25 ? '#4f8fbf' : y > -0.3 ? '#9fd3ef' : '#e8f6ff'), 0, 0, 0, 0, 0, 0, 0.13, 0.17, 0.44),
+  part(Co(0.2, 0.3, 4), '#5fa8d3', 0, 0, 0.55, -Math.PI / 2, 0, 0, 1, 1, 0.25),
+  part(Sp(1, 8, 6), '#0b2545', 0.09, 0.05, -0.3, 0, 0, 0, 0.03, 0.03, 0.03),
+  part(Sp(1, 8, 6), '#0b2545', -0.09, 0.05, -0.3, 0, 0, 0, 0.03, 0.03, 0.03)
+]);
+GEO.oil = new THREE.CircleGeometry(1, 28);
+Object.values(GEO).forEach((g) => { g.userData.keep = true; });
+const FLAME = new THREE.MeshBasicMaterial({ color: '#7fdcff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+const MAT = {
+  fish: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.45 }),
+  gold: new THREE.MeshStandardMaterial({ color: '#ffcc33', roughness: 0.2, metalness: 1, emissive: '#8a5a00', emissiveIntensity: 0.7 }),
+  oil: new THREE.MeshPhysicalMaterial({ color: '#191325', roughness: 0.05, metalness: 0.3, iridescence: 1, iridescenceIOR: 1.7 })
+};
+
+// ---------- 路边物件（顶点色合并几何，按类型实例化） ----------
+const PROP_GEO = {};
+function propGeo(type) {
+  if (PROP_GEO[type]) return PROP_GEO[type];
+  const ps = [];
+  switch (type) {
+    case 'palm': {
+      for (let i = 0; i < 9; i++) ps.push(part(Cy(0.2 - i * 0.01, 0.25 - i * 0.01, 1.05, 9), i % 2 ? '#8d5a2b' : '#77491f', Math.sin(i * 0.22) * 0.7, i * 0.98 + 0.5, 0, 0, 0, -0.05 * i * 0.35));
+      const tx = Math.sin(8 * 0.22) * 0.7 + 0.1, ty = 9.1;
+      for (let k = 0; k < 9; k++) {
+        const a = k / 9 * Math.PI * 2 + 0.3;
+        ps.push(part(Sp(1, 10, 6), k % 2 ? '#2f9e4f' : '#22833f', tx + Math.cos(a) * 1.5, ty - 0.35, Math.sin(a) * 1.5, 0, -a, -0.5, 1.8, 0.1, 0.5));
+      }
+      for (let k = 0; k < 3; k++) ps.push(part(Sp(0.22, 8, 6), '#5a3b1a', tx + Math.cos(k * 2) * 0.25, ty - 0.45, Math.sin(k * 2) * 0.25));
+      break;
+    }
+    case 'umbrella':
+      ps.push(part(Cy(0.04, 0.04, 2.5, 6), '#eeeeee', 0, 1.25, 0));
+      ps.push(part(Co(1.6, 0.65, 16), (x, y, z) => (Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 16) % 2 ? '#ffffff' : '#ff4040'), 0, 2.55, 0));
+      break;
+    case 'board':
+      ps.push(part(Sp(1, 14, 10), (x) => (Math.abs(x) < 0.12 ? '#f72585' : '#4cc9f0'), 0, 1.1, 0, 0, 0, 0.12, 0.34, 1.15, 0.07));
+      break;
+    case 'buoy':
+      ps.push(part(Cy(0.06, 0.06, 1.8, 6), '#eeeeee', 0, 0.9, 0));
+      ps.push(part(new THREE.TorusGeometry(0.42, 0.12, 8, 20), (x, y) => ((x > 0) !== (y > 0) ? '#ffffff' : '#ff3b3b'), 0, 1.55, 0, 0, Math.PI / 2, 0));
+      break;
+    case 'stall':
+      ps.push(part(Bx(4, 1, 1.3), '#8d5a2b', 0, 0.5, 0), part(Bx(4.2, 0.1, 1.5), '#a96f3c', 0, 1.05, 0));
+      for (const sx of [-1.95, 1.95]) for (const sz of [-0.6, 0.6]) ps.push(part(Cy(0.06, 0.06, 3, 6), '#6b4226', sx, 1.5, sz));
+      ps.push(part(Bx(4.4, 0.14, 1.9), (x) => (Math.floor((x + 2.2) / 0.55) % 2 ? '#ffffff' : '#e63946'), 0, 3.05, 0, 0.12, 0, 0));
+      ps.push(part(Bx(1.8, 0.65, 0.1), '#ffd166', 0, 3.6, 0.75));
+      for (let k = 0; k < 6; k++) ps.push(part(Sp(1, 8, 6), '#8ecae6', -1.6 + k * 0.62, 1.16, 0, 0, 0.3, 0, 0.12, 0.08, 0.3));
+      break;
+    case 'crate':
+      ps.push(part(Bx(1, 1, 1), '#c08a4a', -0.55, 0.5, 0, 0, 0.1, 0), part(Bx(1, 1, 1), '#b17a3c', 0.55, 0.5, 0.1, 0, -0.15, 0), part(Bx(1, 1, 1), '#c99555', 0, 1.5, 0.05, 0, 0.3, 0));
+      break;
+    case 'lamp':
+      ps.push(part(Cy(0.08, 0.13, 6, 8), '#3d4450', 0, 3, 0), part(Bx(1.4, 0.1, 0.1), '#3d4450', -0.65, 5.95, 0), part(Bx(0.55, 0.16, 0.32), '#2c313a', -1.25, 5.85, 0));
+      break;
+    case 'boat':
+      ps.push(part(Bx(6, 1.1, 2.1), (x, y) => (y > 0.1 ? '#e63946' : '#1d3557'), 0, 0.55, 0), part(Bx(1.7, 1, 1.3), '#f1faee', -1.2, 1.6, 0));
+      ps.push(part(Cy(0.06, 0.06, 5.5, 6), '#6b4226', 0.9, 3.8, 0), part(Bx(0.05, 3.6, 2), '#fefae0', 0.95, 3.9, 1.05));
+      break;
+    case 'pine':
+      ps.push(part(Cy(0.15, 0.22, 1.8, 8), '#4a2f1b', 0, 0.9, 0));
+      ps.push(part(Co(1.7, 2.8, 9), '#256b43', 0, 2.6, 0), part(Co(1.3, 2.4, 9), '#1f5c3a', 0, 3.9, 0), part(Co(0.9, 2, 9), '#2a7a4b', 0, 5.1, 0));
+      break;
+    case 'rock':
+      ps.push(part(new THREE.DodecahedronGeometry(1.1, 0), '#7b8290', 0, 0.45, 0, 0.3, 0.5, 0, 1.5, 0.8, 1.1), part(new THREE.DodecahedronGeometry(0.6, 0), '#666d79', 1.1, 0.25, 0.4));
+      break;
+    case 'house':
+      ps.push(part(Bx(6, 3.6, 5), '#f6e7cb', 0, 1.8, 0), part(Co(4.6, 2.4, 4), '#2a9d8f', 0, 4.8, 0, 0, Math.PI / 4, 0));
+      ps.push(part(Bx(1, 2, 0.08), '#9c6644', 0, 1, 2.52), part(Bx(1, 1, 0.08), '#8ecae6', -1.8, 2, 2.52), part(Bx(1, 1, 0.08), '#8ecae6', 1.8, 2, 2.52));
+      break;
+    case 'lighthouse':
+      ps.push(part(Cy(1.2, 1.8, 14, 18), (x, y) => (Math.floor((y + 7) / 2.4) % 2 ? '#f1faee' : '#e63946'), 0, 7, 0));
+      ps.push(part(Cy(1.7, 1.7, 0.3, 18), '#222222', 0, 14.2, 0), part(Cy(1, 1, 1.4, 18), '#fff7c2', 0, 15, 0), part(Co(1.3, 1.3, 18), '#222222', 0, 16.3, 0));
+      break;
+    case 'warnL': case 'warnR': {
+      const d = type === 'warnR' ? 1 : -1;
+      ps.push(part(Cy(0.05, 0.05, 1.3, 6), '#555555', 0, 0.65, 0), part(Bx(1.7, 1, 0.08), '#ffd60a', 0, 1.65, 0));
+      for (const ox of [-0.35, 0.25]) {
+        ps.push(part(Bx(0.5, 0.11, 0.03), '#111111', ox * d, 1.79, 0.06, 0, 0, -0.75 * d), part(Bx(0.5, 0.11, 0.03), '#111111', ox * d, 1.51, 0.06, 0, 0, 0.75 * d));
+      }
+      break;
+    }
+    case 'pillar':
+      ps.push(part(Bx(1.5, 34, 1.5), '#c4ccd6', 0, 17, 0), part(Bx(2, 1.4, 2), '#c2410c', 0, 34.7, 0));
+      ps.push(part(Bx(0.5, 0.5, 0.5), '#ff3b3b', 0, 35.6, 0));
+      break;
+    default:
+      ps.push(part(Bx(1, 1, 1), '#888888', 0, 0.5, 0));
+  }
+  return (PROP_GEO[type] = merge(ps));
+}
+
+// ---------- 赛道几何 ----------
+const PATH = { x: null, y: null, z: null, h: null, n: 0, minY: 0 };
+function computePath() {
+  const n = G.segs.length + 1;
+  const px = new Float32Array(n), py = new Float32Array(n), pz = new Float32Array(n), ph = new Float32Array(n);
+  let h = 0, x = 0, z = 0, minY = 1e9;
+  for (let i = 0; i < n; i++) {
+    const s = G.segs[Math.min(i, G.segs.length - 1)];
+    px[i] = x; pz[i] = z; ph[i] = h;
+    py[i] = (i < G.segs.length ? s.p1.world.y : s.p2.world.y) * YS;
+    minY = Math.min(minY, py[i]);
+    if (i < G.segs.length) { h += s.curve * CK; x += Math.sin(h) * SEG * WS; z -= Math.cos(h) * SEG * WS; }
+  }
+  Object.assign(PATH, { x: px, y: py, z: pz, h: ph, n, minY });
+}
+const TP = { x: 0, y: 0, z: 0, h: 0, p: 0 };
+function trackPos(z, lat, out = TP) {
+  const f = clamp(z / SEG, 0, PATH.n - 1.001), i = f | 0, t = f - i;
+  const h = PATH.h[i] + (PATH.h[i + 1] - PATH.h[i]) * t;
+  const cx = PATH.x[i] + (PATH.x[i + 1] - PATH.x[i]) * t, cz = PATH.z[i] + (PATH.z[i + 1] - PATH.z[i]) * t;
+  const l = lat * HALF;
+  out.x = cx + Math.cos(h) * l; out.z = cz + Math.sin(h) * l;
+  out.y = PATH.y[i] + (PATH.y[i + 1] - PATH.y[i]) * t;
+  out.h = h; out.p = Math.atan2(PATH.y[i + 1] - PATH.y[i], SEG * WS);
+  return out;
+}
+// 横截面「条带」：cols 从左到右，每列 { o: 横向米, dy: 高度偏移或函数, u, c }
+function strip(a, b, step, cols, vLen, withColor, jitter = 0) {
+  const rows = [];
+  for (let i = a; i < b; i += step) rows.push(Math.min(i, PATH.n - 1));
+  rows.push(Math.min(b, PATH.n - 1));
+  const nc = cols.length, nr = rows.length;
+  const pos = new Float32Array(nr * nc * 3), uv = new Float32Array(nr * nc * 2), col = withColor ? new Float32Array(nr * nc * 3) : null;
+  rows.forEach((i, r) => {
+    const h = PATH.h[i], ch = Math.cos(h), sh = Math.sin(h), cy = PATH.y[i];
+    cols.forEach((c, k) => {
+      const dy = typeof c.dy === 'function' ? c.dy(i, cy) : (c.dy || 0);
+      const idx = r * nc + k;
+      pos[idx * 3] = PATH.x[i] + ch * c.o; pos[idx * 3 + 1] = cy + dy; pos[idx * 3 + 2] = PATH.z[i] + sh * c.o;
+      uv[idx * 2] = c.u || 0; uv[idx * 2 + 1] = i * SEG * WS / vLen;
+      if (col) { const j = jitter ? 1 + (hash(i * 13 + k * 7) * 2 - 1) * jitter : 1; col[idx * 3] = c.c.r * j; col[idx * 3 + 1] = c.c.g * j; col[idx * 3 + 2] = c.c.b * j; }
+    });
+  });
+  const index = [];
+  for (let r = 0; r < nr - 1; r++) for (let k = 0; k < nc - 1; k++) {
+    const a0 = r * nc + k, a1 = a0 + 1, b0 = a0 + nc, b1 = b0 + 1;
+    index.push(a0, a1, b0, a1, b1, b0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(index); g.computeVertexNormals();
+  return g;
+}
+
+// ---------- 贴图 ----------
+function roadTex(T) {
+  return canvasTex(512, 1024, (g, w, h) => {
+    g.fillStyle = T.road; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)'; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 3); }
+    for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(Math.random() * w, Math.random() * h, 20 + Math.random() * 60, 2 + Math.random() * 6); }
+    g.fillStyle = T.lane; g.fillRect(14, 0, 9, h); g.fillRect(w - 23, 0, 9, h);
+    for (const lx of [w / 3, w * 2 / 3]) for (let y = 0; y < h; y += 341) g.fillRect(lx - 5, y, 10, 128);
+    if (T.rain) { g.fillStyle = 'rgba(160,190,230,0.10)'; for (let i = 0; i < 40; i++) g.fillRect(Math.random() * w, Math.random() * h, 40 + Math.random() * 90, 10 + Math.random() * 40); }
+  }, true);
+}
+const glowTex = canvasTex(128, 128, (g) => {
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+});
+const rippleTex = canvasTex(256, 256, (g) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + Math.random() * 0.25})`; g.fillRect(Math.random() * 256, Math.random() * 256, 10 + Math.random() * 30, 2); }
+  for (let i = 0; i < 80; i++) { g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(Math.random() * 256, Math.random() * 256, 12 + Math.random() * 30, 2); }
+}, true);
+const warnTex = canvasTex(64, 96, (g) => { g.font = '900 88px sans-serif'; g.textAlign = 'center'; g.lineWidth = 10; g.strokeStyle = '#ffffff'; g.strokeText('!', 32, 82); g.fillStyle = '#ff2d3d'; g.fillText('!', 32, 82); });
+const BOARD_TEX = {};
+function boardTex(i) {
+  if (BOARD_TEX[i]) return BOARD_TEX[i];
+  const cols = ['#ff4d6d', '#22b8ff', '#ffc53d', '#7dffb1', '#c77dff'];
+  return (BOARD_TEX[i] = canvasTex(512, 280, (g, w, h) => {
+    g.fillStyle = '#16161c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = cols[i % cols.length]; g.fillRect(12, 12, w - 24, h - 24);
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(12, 12, w - 24, 20);
+    g.fillStyle = '#111'; g.font = '900 64px ' + CN; g.textAlign = 'center';
+    const [a, b] = BILLBOARDS[i].split('|');
+    g.fillText(a, w / 2, b ? 118 : 160); if (b) g.fillText(b, w / 2, 204);
+  }));
+}
+function gateTex(label) {
+  return canvasTex(1024, 160, (g, w, h) => {
+    for (let x = 0; x < w; x += 20) for (let y = 0; y < h; y += 20) { g.fillStyle = ((x + y) / 20) % 2 ? '#ffffff' : '#111111'; g.fillRect(x, y, 20, 20); }
+    g.fillStyle = '#ffc53d'; g.fillRect(160, 20, w - 320, h - 40);
+    g.fillStyle = '#3b1d00'; g.font = '900 78px ' + CN; g.textAlign = 'center'; g.fillText(label, w / 2, 110);
+  });
+}
+const checkerTex = canvasTex(256, 32, (g) => { for (let x = 0; x < 256; x += 16) for (let y = 0; y < 32; y += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#ffffff' : '#111111'; g.fillRect(x, y, 16, 16); } });
+const truckBackTex = canvasTex(256, 256, (g) => {
+  g.fillStyle = '#f1faee'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#1d71b8'; g.fillRect(0, 70, 256, 50);
+  g.fillStyle = '#fff'; g.font = '900 34px ' + CN; g.textAlign = 'center'; g.fillText('鲜鱼直送', 128, 108);
+  g.fillStyle = '#f4a261'; g.beginPath(); g.ellipse(118, 180, 52, 24, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(166, 180); g.lineTo(200, 156); g.lineTo(200, 204); g.closePath(); g.fill();
+  g.fillStyle = '#222'; g.beginPath(); g.arc(88, 174, 5, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#cfd8dc'; g.fillRect(126, 0, 4, 256);
+});
+const FISH_ICON = (() => {
+  const c = document.createElement('canvas'); c.width = 52; c.height = 24;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 4, 0, 20); grd.addColorStop(0, '#4f8fbf'); grd.addColorStop(1, '#e8f6ff');
+  g.fillStyle = grd; g.beginPath(); g.ellipse(21, 12, 18, 8, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(37, 12); g.lineTo(50, 3); g.lineTo(50, 21); g.closePath(); g.fill();
+  g.fillStyle = '#0b2545'; g.beginPath(); g.arc(10, 10, 2.2, 0, Math.PI * 2); g.fill();
+  return c;
+})();
+
+// ---------- 天空 / 光照 / 海 ----------
+const skyGeo = new THREE.SphereGeometry(1200, 32, 16);
+skyGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(skyGeo.attributes.position.count * 3), 3));
+const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+sky.renderOrder = -10;
+scene.add(sky);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+let envRT = null;
+function bakeEnv() {
+  const s2 = new THREE.Mesh(skyGeo, sky.material);
+  envScene.clear(); envScene.add(s2);
+  if (envRT) envRT.dispose();
+  envRT = pmrem.fromScene(envScene, 0.02);
+  scene.environment = envRT.texture;
+}
+function paintSky(top, hor, below) {
+  const p = skyGeo.attributes.position, c = skyGeo.attributes.color;
+  const a = new THREE.Color(top), b = new THREE.Color(hor), d = new THREE.Color(below);
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) / 1200;
+    _c.copy(y >= 0 ? b : d).lerp(y >= 0 ? a : d, y >= 0 ? Math.pow(y, 0.55) : 0);
+    c.setXYZ(i, _c.r, _c.g, _c.b);
+  }
+  c.needsUpdate = true;
+}
+const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(38, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }));
+const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#ffffff', fog: false, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true }));
+sunGlow.scale.set(520, 520, 1);
+scene.add(sunDisc, sunGlow);
+const starGeo = new THREE.BufferGeometry();
+{
+  const a = new Float32Array(900 * 3);
+  for (let i = 0; i < 900; i++) {
+    const t = Math.random() * Math.PI * 2, u = Math.random() * 0.95 + 0.05, r = 1100;
+    a[i * 3] = Math.cos(t) * Math.sqrt(1 - u * u) * r; a[i * 3 + 1] = u * r; a[i * 3 + 2] = Math.sin(t) * Math.sqrt(1 - u * u) * r;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(a, 3));
+}
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#ffffff', size: 1.8, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 }));
+scene.add(stars);
+const hemi = new THREE.HemisphereLight('#cfe9ff', '#e8d6a8', 1.1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight('#ffffff', 2.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 220 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+const SUN_DIR = new THREE.Vector3(0.4, 0.8, -0.5).normalize();
+const water = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: '#1f9ad6', roughness: 0.12, metalness: 0.05, map: rippleTex, envMapIntensity: 1.4 }));
+water.rotation.x = -Math.PI / 2; water.receiveShadow = false;
+rippleTex.repeat.set(220, 220);
+scene.add(water);
+const headlight = new THREE.SpotLight('#fff3d0', 60, 90, 0.5, 0.6, 1.4);
+headlight.castShadow = false;
+// 雨
+const RAIN_N = LOW ? 600 : 1400;
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_N * 6), 3));
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: '#a9bad3', transparent: true, opacity: 0.5, fog: false }));
+rain.frustumCulled = false;
+const rainSeed = Array.from({ length: RAIN_N }, () => [rand(-30, 30), rand(-4, 26), rand(-45, 12)]);
+scene.add(rain);
+
+// ---------- 骑手模型 ----------
+function addMeshRaw(parent, geo, material, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, shadow = true) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz);
+  m.castShadow = shadow; parent.add(m);
+  return m;
+}
+// 骑手零件按「父节点 × 材质类型」收集，最后合并成少量网格（顶点色区分颜色），大幅减少绘制调用
+const KIND = {
+  matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+  satin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }),
+  gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.5 }),
+  chrome: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.95 }),
+  glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+  glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.72 })
+};
+function kindOf(m) {
+  if (m.transparent) return 'glass';
+  if (m.emissive && m.emissive.getHex() !== 0 && m.emissiveIntensity > 0.9) return 'glow';
+  if (m.metalness > 0.8) return 'chrome';
+  if (m.metalness > 0.2 || m.roughness < 0.32) return 'gloss';
+  return m.roughness < 0.65 ? 'satin' : 'matte';
+}
+const PARTS_BUCKET = new Map();
+function bucketMesh(parent, geo, material, x, y, z, rx, ry, rz, sx, sy, sz, shadow) {
+  const kind = kindOf(material);
+  const key = parent.uuid + kind;
+  if (!PARTS_BUCKET.has(key)) PARTS_BUCKET.set(key, { parent, kind, geos: [], shadow: false });
+  const b = PARTS_BUCKET.get(key);
+  const col = kind === 'glow' ? material.emissive.getStyle() : material.color.getStyle();
+  b.geos.push(part(geo, col, x, y, z, rx, ry, rz, sx, sy, sz));
+  b.shadow = b.shadow || shadow;
+}
+function flushBuckets() {
+  PARTS_BUCKET.forEach((b) => {
+    const m = new THREE.Mesh(THREE.mergeGeometries(b.geos, false), KIND[b.kind]);
+    m.castShadow = b.shadow && b.kind !== 'glow' && b.kind !== 'glass';
+    b.parent.add(m);
+  });
+  PARTS_BUCKET.clear();
+}
+function buildRiderModel(def) {
+  const addMesh = (parent, geo, material, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, shadow = true) =>
+    (material === FLAME ? addMeshRaw(parent, geo, material, x, y, z, rx, ry, rz, sx, sy, sz, shadow) : bucketMesh(parent, geo, material, x, y, z, rx, ry, rz, sx, sy, sz, shadow));
+  const root = new THREE.Group(); root.rotation.order = 'YXZ';
+  const bikeLean = new THREE.Group(), birdLean = new THREE.Group();
+  root.add(bikeLean, birdLean);
+  const paintM = mat(def.bike, { roughness: 0.28, metalness: 0.5 });
+  const dark = mat('#1d1f24', { roughness: 0.6 });
+  const chrome = mat('#d7dde4', { roughness: 0.18, metalness: 0.95 });
+  const tire = mat('#141414', { roughness: 0.95 });
+  const wheels = [];
+  for (const z of [-0.84, 0.8]) {
+    const w = new THREE.Group(); w.position.set(0, 0.44, z); bikeLean.add(w);
+    addMesh(w, GEO.tire, tire, 0, 0, 0, 0, Math.PI / 2, 0);
+    addMesh(w, GEO.rim, chrome, 0, 0, 0, 0, 0, Math.PI / 2);
+    wheels.push(w);
+  }
+  addMesh(bikeLean, GEO.capsule, paintM, 0, 0.78, 0.02, Math.PI / 2, 0, 0, 1, 1, 0.9);
+  addMesh(bikeLean, GEO.sphere, paintM, 0, 1.02, -0.4, 0.1, 0, 0, 0.3, 0.22, 0.44);
+  addMesh(bikeLean, GEO.box, dark, 0, 1.03, 0.32, 0, 0, 0, 0.44, 0.13, 0.78);
+  addMesh(bikeLean, GEO.box, paintM, 0, 0.94, 0.95, -0.25, 0, 0, 0.36, 0.1, 0.44);
+  addMesh(bikeLean, GEO.box, mat('#ff2a3a', { emissive: '#ff2a3a', emissiveIntensity: 3 }), 0, 0.97, 1.16, 0, 0, 0, 0.26, 0.08, 0.03, false);
+  for (const s of [-1, 1]) addMesh(bikeLean, GEO.cyl, chrome, s * 0.13, 0.88, -0.74, 0.38, 0, 0, 0.035, 0.9, 0.035);
+  addMesh(bikeLean, GEO.cyl, dark, 0, 1.32, -0.64, 0, 0, Math.PI / 2, 0.03, 1.0, 0.03);
+  for (const s of [-1, 1]) addMesh(bikeLean, GEO.cyl, mat('#2a2a2a'), s * 0.5, 1.32, -0.64, 0, 0, Math.PI / 2, 0.05, 0.16, 0.05);
+  addMesh(bikeLean, GEO.cyl, mat('#fff6c8', { emissive: '#fff1b0', emissiveIntensity: 2 }), 0, 1.12, -1.0, Math.PI / 2, 0, 0, 0.12, 0.07, 0.12, false);
+  const flames = [];
+  for (const s of [-1, 1]) {
+    addMesh(bikeLean, GEO.cyl, chrome, s * 0.28, 0.6, 0.62, Math.PI / 2, 0, 0, 0.075, 0.85, 0.075);
+    const f = addMesh(bikeLean, GEO.cone, FLAME, s * 0.28, 0.6, 1.3, Math.PI / 2, 0, 0, 0.1, 0.6, 0.1, false);
+    f.visible = false; flames.push(f);
+  }
+  if (def.box) {
+    addMesh(bikeLean, GEO.box, mat('#c8935a', { roughness: 0.9 }), 0, 1.32, 0.95, 0, 0.05, 0, 0.6, 0.48, 0.5);
+    addMesh(bikeLean, GEO.box, mat('#9c6a38'), 0, 1.32, 0.95, 0, 0.05, 0, 0.62, 0.08, 0.52);
+  }
+  // 鹈鹕
+  const body = def.jacket ? mat('#1c1c20', { roughness: 0.5 }) : mat('#b8bcc4', { roughness: 0.9 });
+  const wingM = def.jacket ? mat('#26262c', { roughness: 0.55 }) : mat('#767a83', { roughness: 0.85 });
+  const whiteM = mat('#f7f6f2', { roughness: 0.92 });
+  const orange = mat('#f4a261', { roughness: 0.5 });
+  const black = mat('#141519', { roughness: 0.35 });
+  const bird = new THREE.Group(); bird.position.set(0, 1.0, 0.22); bird.scale.setScalar(1.12); birdLean.add(bird);
+  addMesh(bird, GEO.sphere, body, 0, 0.42, 0.06, 0.28, 0, 0, 0.42, 0.5, 0.53);
+  addMesh(bird, GEO.cone, mat('#cfd4d9', { roughness: 0.9 }), 0, 0.22, 0.6, Math.PI / 2 + 0.45, 0, 0, 0.22, 0.42, 0.12);
+  addMesh(bird, GEO.neck, whiteM, 0, 0.06, 0, 0, 0, 0, 1.05, 1.08, 1);
+  const head = new THREE.Group(); head.position.set(0, 1.5, -0.14); bird.add(head);
+  addMesh(head, GEO.sphere, whiteM, 0, 0, 0, 0, 0, 0, 0.29, 0.28, 0.31);
+  addMesh(head, GEO.cone, mat('#f2cc5b'), 0, 0.27, 0.1, -0.7, 0, 0, 0.07, 0.22, 0.07);
+  for (const s of [-1, 1]) {
+    addMesh(head, GEO.sphere, black, s * 0.17, 0.07, -0.15, 0, 0, 0, 0.05, 0.055, 0.05, false);
+    addMesh(head, GEO.sphere, mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.4 }), s * 0.19, 0.1, -0.19, 0, 0, 0, 0.016, 0.016, 0.016, false);
+  }
+  addMesh(head, GEO.beak, orange, 0, -0.3, -0.58, -(Math.PI / 2 + 0.62), 0, 0, 0.09, 0.98, 0.05);
+  addMesh(head, GEO.sphere, mat('#e76f51'), 0, -0.6, -0.98, 0, 0, 0, 0.06, 0.06, 0.075);
+  const pouch = new THREE.Group(); pouch.position.set(0, -0.44, -0.52); pouch.rotation.x = -0.62; pouch.scale.set(0.13, 0.12, 0.38); head.add(pouch);
+  addMesh(pouch, GEO.sphere, mat('#f6bd60', { roughness: 0.5 }), 0, 0, 0);
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(s * 0.36, 0.7, 0.06); bird.add(piv);
+    addMesh(piv, GEO.sphere, wingM, s * 0.0, -0.18, 0.1, 0.35, 0, 0, 0.085, 0.32, 0.46);
+    addMesh(piv, GEO.sphere, black, s * 0.01, -0.36, 0.44, 0.7, 0, 0, 0.065, 0.13, 0.2);
+    wings.push(piv);
+  }
+  for (const s of [-1, 1]) {
+    addMesh(bird, GEO.cyl, orange, s * 0.22, -0.04, -0.14, 0.5, 0, 0, 0.05, 0.44, 0.05);
+    addMesh(bird, GEO.sphere, orange, s * 0.27, -0.22, -0.33, 0, 0, 0, 0.1, 0.04, 0.16);
+  }
+  // 头饰
+  const c = def.color;
+  switch (def.gear) {
+    case 'helmet':
+      addMesh(head, GEO.hemi, mat(c, { roughness: 0.25, metalness: 0.25 }), 0, 0.02, 0.03, -0.15, 0, 0, 0.31, 0.32, 0.33);
+      addMesh(head, GEO.box, mat('#9be7ff', { roughness: 0.05, metalness: 0.4, transparent: true, opacity: 0.75 }), 0, 0.06, -0.27, 0.25, 0, 0, 0.38, 0.11, 0.03);
+      break;
+    case 'bandana':
+      addMesh(head, GEO.torus, mat(c, { roughness: 0.8 }), 0, 0.11, 0, Math.PI / 2 - 0.15, 0, 0, 0.25, 0.25, 0.6);
+      addMesh(head, GEO.hemi, mat(c, { roughness: 0.8 }), 0, 0.1, 0.02, -0.15, 0, 0, 0.265, 0.2, 0.28);
+      addMesh(head, GEO.sphere, mat(c, { roughness: 0.8 }), 0, 0.1, 0.28, 0, 0, 0, 0.06, 0.06, 0.06);
+      for (const s of [-1, 1]) addMesh(head, GEO.box, mat(c, { roughness: 0.8 }), s * 0.06, 0.02, 0.33, 0.6, 0, s * 0.3, 0.06, 0.22, 0.03);
+      break;
+    case 'shades':
+      for (const s of [-1, 1]) addMesh(head, GEO.box, mat('#111111', { roughness: 0.1, metalness: 0.6 }), s * 0.13, 0.07, -0.21, 0, s * 0.35, 0, 0.15, 0.08, 0.03, false);
+      addMesh(head, GEO.box, mat('#111111'), 0, 0.09, -0.25, 0, 0, 0, 0.08, 0.02, 0.02, false);
+      for (const s of [-1, 1]) addMesh(head, GEO.sphere, mat(c), s * 0.08, 0.28, 0.03, 0, 0, s * 0.5, 0.09, 0.06, 0.06);
+      break;
+    case 'cap':
+      addMesh(head, GEO.hemi, mat(c, { roughness: 0.8 }), 0, 0.05, 0.02, -0.1, 0, 0, 0.28, 0.22, 0.29);
+      addMesh(head, GEO.box, mat(c, { roughness: 0.8 }), 0, 0.07, -0.33, 0.1, 0, 0, 0.3, 0.025, 0.24);
+      break;
+    case 'strawhat':
+      addMesh(head, GEO.cyl, mat('#e9c46a', { roughness: 0.95 }), 0, 0.16, 0, 0, 0, 0, 0.58, 0.03, 0.58);
+      addMesh(head, GEO.cyl, mat('#e9c46a', { roughness: 0.95 }), 0, 0.28, 0, 0, 0, 0, 0.26, 0.22, 0.26);
+      addMesh(head, GEO.cyl, mat('#bc6c25'), 0, 0.2, 0, 0, 0, 0, 0.27, 0.05, 0.27);
+      break;
+    case 'phone':
+      addMesh(head, GEO.hemi, mat(c, { roughness: 0.7 }), 0, 0.08, 0.02, -0.1, 0, 0, 0.27, 0.16, 0.28);
+      addMesh(bird, GEO.cyl, mat('#555555', { metalness: 0.6, roughness: 0.3 }), -0.55, 1.35, -0.1, 0, 0, 0.12, 0.02, 1.5, 0.02);
+      addMesh(bird, GEO.box, mat('#1a1a1a'), -0.64, 2.1, -0.12, 0, 0.4, 0, 0.13, 0.24, 0.025);
+      addMesh(bird, GEO.box, mat('#7fdcff', { emissive: '#7fdcff', emissiveIntensity: 1.2 }), -0.635, 2.1, -0.135, 0, 0.4, 0, 0.11, 0.2, 0.01, false);
+      break;
+    case 'jacket':
+      addMesh(head, GEO.hemi, mat('#111111', { roughness: 0.5 }), 0, 0.06, 0.02, -0.1, 0, 0, 0.28, 0.2, 0.29);
+      for (const s of [-1, 1]) addMesh(head, GEO.box, mat('#0a0a0a', { roughness: 0.05, metalness: 0.7 }), s * 0.13, 0.07, -0.21, 0, s * 0.35, 0, 0.16, 0.07, 0.03, false);
+      addMesh(bird, GEO.box, mat('#c0c0c0', { metalness: 0.9, roughness: 0.2 }), -0.2, 0.55, 0.52, 0, 0, 0, 0.05, 0.05, 0.02);
+      break;
+  }
+  const starG = new THREE.Group(); starG.position.set(0, 0.46, 0); head.add(starG);
+  for (let k = 0; k < 3; k++) addMesh(starG, GEO.octa, mat('#ffe066', { emissive: '#ffcc00', emissiveIntensity: 1.5 }), Math.cos(k * 2.1) * 0.42, 0, Math.sin(k * 2.1) * 0.42, 0, 0, 0, 0.07, 0.07, 0.07, false);
+  starG.visible = false;
+  const warn = new THREE.Sprite(new THREE.SpriteMaterial({ map: warnTex, depthTest: false, transparent: true }));
+  warn.scale.set(0.55, 0.82, 1); warn.position.set(0, 0.95, 0); warn.visible = false; head.add(warn);
+  flushBuckets();
+  root.userData = { bikeLean, birdLean, bird, head, wings, pouch, wheels, flames, stars: starG, warn };
+  scene.add(root);
+  return root;
+}
+const MODELS = new Map();
+function modelFor(def) { if (!MODELS.has(def)) MODELS.set(def, buildRiderModel(def)); return MODELS.get(def); }
+
+// ---------- 车流模型 ----------
+function buildTraffic(type) {
+  const g = new THREE.Group(); g.rotation.order = 'YXZ';
+  const tire = mat('#141414', { roughness: 0.95 });
+  if (type === 'truck') {
+    const white = mat('#f1faee', { roughness: 0.6 });
+    const back = new THREE.MeshStandardMaterial({ map: truckBackTex, roughness: 0.6 });
+    addMeshRaw(g, new THREE.BoxGeometry(3, 2.8, 5.2), [white, white, white, white, back, white], 0, 2.1, 0.6);
+    addMeshRaw(g, GEO.box, mat('#1d71b8', { roughness: 0.35, metalness: 0.3 }), 0, 1.5, -2.9, 0, 0, 0, 2.8, 2.1, 1.9);
+    addMeshRaw(g, GEO.box, mat('#9fd8ff', { roughness: 0.05, metalness: 0.5 }), 0, 2.05, -3.86, -0.15, 0, 0, 2.5, 0.9, 0.05, false);
+    addMeshRaw(g, GEO.box, mat('#333333'), 0, 0.55, 3.25, 0, 0, 0, 3, 0.3, 0.2);
+    for (const s of [-1, 1]) addMeshRaw(g, GEO.box, mat('#ff2a3a', { emissive: '#ff2a3a', emissiveIntensity: 2.5 }), s * 1.25, 0.95, 3.22, 0, 0, 0, 0.3, 0.22, 0.05, false);
+    for (const z of [-2.8, 1.2, 2.5]) for (const s of [-1, 1]) addMeshRaw(g, GEO.cyl, tire, s * 1.3, 0.5, z, 0, 0, Math.PI / 2, 0.5, 0.4, 0.5);
   } else {
-    ctx.drawImage(img, 0, 0, img.width, img.height - img.height * clipH / h, x, y, w, h - clipH);
+    addMeshRaw(g, GEO.box, mat('#ffd6e8', { roughness: 0.5 }), 0, 1.05, 0.2, 0, 0, 0, 1.7, 1.1, 1.4);
+    addMeshRaw(g, GEO.box, mat('#ff6b9a', { roughness: 0.5 }), 0, 1.62, 0.2, 0, 0, 0, 1.75, 0.1, 1.45);
+    addMeshRaw(g, GEO.cyl, mat('#dddddd'), 0, 2.3, 0.2, 0, 0, 0, 0.03, 1.4, 0.03);
+    const umb = new THREE.ConeGeometry(1.2, 0.5, 12);
+    addMeshRaw(g, paint(umb, (x, y, z) => (Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI * 2) * 12) % 2 ? '#ffffff' : '#ff6b9a')), VCOL, 0, 3.05, 0.2);
+    addMeshRaw(g, GEO.cone, mat('#d9a066'), 0, 1.85, 0.75, Math.PI, 0, 0, 0.14, 0.32, 0.14);
+    addMeshRaw(g, GEO.sphere, mat('#fff4cf'), 0, 2.05, 0.75, 0, 0, 0, 0.16, 0.16, 0.16);
+    for (const s of [-1, 1]) addMeshRaw(g, GEO.cyl, tire, s * 0.9, 0.38, 0.6, 0, 0, Math.PI / 2, 0.38, 0.2, 0.38);
+    addMeshRaw(g, GEO.cyl, tire, 0, 0.38, -1.0, 0, 0, Math.PI / 2, 0.38, 0.2, 0.38);
+    addMeshRaw(g, GEO.box, mat('#ff2a3a', { emissive: '#ff2a3a', emissiveIntensity: 2 }), 0, 0.7, 0.92, 0, 0, 0, 0.5, 0.12, 0.04, false);
   }
-  ctx.globalAlpha = 1;
-  ctx.imageSmoothingEnabled = false;
-  return { x: P.sx, y: P.sy - lift * w, w, h };
+  scene.add(g);
+  return g;
 }
-function projAt(z, x) {
-  const i = Math.floor(z / SEG);
-  const seg = G.segs[i];
-  if (!seg || seg.vis !== G.rf) return null;
-  const t = (z - i * SEG) / SEG;
-  const a = seg.p1.screen, b = seg.p2.screen;
-  const s = lerp(a.scale, b.scale, t);
-  return { s, sx: lerp(a.x, b.x, t) + s * x * ROAD_W * W / 2, sy: lerp(a.y, b.y, t), clip: seg.clip, seg };
+const TRAFFIC_POOL = { truck: [], trike: [] };
+
+// ---------- 吐出的鱼 / 粒子 ----------
+const SHOTS = Array.from({ length: 10 }, () => { const m = new THREE.Mesh(GEO.fish, MAT.fish); m.visible = false; m.castShadow = true; m.scale.setScalar(1.4); scene.add(m); return m; });
+const PART_N = 700;
+const partIM = new THREE.InstancedMesh(GEO.box, new THREE.MeshBasicMaterial({ color: '#ffffff' }), PART_N);
+partIM.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+partIM.frustumCulled = false;
+for (let i = 0; i < PART_N; i++) partIM.setColorAt(i, _c.set('#ffffff'));
+partIM.count = 0;
+scene.add(partIM);
+const PARTS = [];
+function burst(x, y, z, n, kind, color, vx = 0, vz = 0) {
+  for (let i = 0; i < n && PARTS.length < PART_N; i++) {
+    PARTS.push({
+      p: new THREE.Vector3(x + rand(-0.3, 0.3), y + rand(-0.3, 0.3), z + rand(-0.3, 0.3)),
+      v: new THREE.Vector3(vx + rand(-4, 4), rand(1.5, kind === 'feather' ? 6 : 5), vz + rand(-4, 4)),
+      life: kind === 'feather' ? rand(1.1, 2) : rand(0.35, 0.8), kind, c: new THREE.Color(color),
+      r: new THREE.Euler(rand(0, 6), rand(0, 6), rand(0, 6)), vr: rand(-9, 9)
+    });
+  }
+}
+function burstAt(r, n, kind, color) {
+  const crash = r.state === 'crash' && r.fly;
+  trackPos(r.z, crash ? r.x + r.fly.x : r.x, TP);
+  const sp = r.speed * WS * 0.75;
+  burst(TP.x, TP.y + 1.9, TP.z, n, kind, color, Math.sin(TP.h) * sp, -Math.cos(TP.h) * sp);
+}
+// 模拟层调用的特效入口
+function feathers(r, n, color = '#ffffff') { burstAt(r, n, 'feather', color); }
+function splats(r, n, color = '#f4a261') { burstAt(r, n, 'drop', color); }
+function sparks(r, n) {
+  trackPos(r.z, r.x + Math.sign(r.x) * 0.08, TP);
+  const sp = r.speed * WS * 0.8;
+  burst(TP.x, TP.y + 0.5, TP.z, n, 'spark', '#ffd166', Math.sin(TP.h) * sp, -Math.cos(TP.h) * sp);
 }
 
-function drawRider(r) {
-  const P = projAt(r.z, r.state === 'crash' ? r.x + r.fly.bx : r.x);
-  if (!P) { r.scr = null; return; }
-  const spr = r.spr;
-  if (r.state === 'crash') {
-    drawSpr(spr.bike, P, RIDER_W * 1.05, 0, 1, Math.sin(G.time * 30) * 0.05);
-    const f = r.fly, P2 = projAt(r.z, r.x + f.x);
-    if (!P2) return;
-    const h = f.t < 1.1 ? Math.sin(f.t / 1.1 * Math.PI) * 1.1 : Math.abs(Math.sin((f.t - 1.1) * 7)) * 0.15 * Math.max(0, 1 - (f.t - 1.1));
-    const res = drawSpr(spr.fly, P2, RIDER_W * 0.9, h, 1, f.t < 1.4 ? f.rot : Math.PI * (Math.round(f.rot / Math.PI)));
-    if (res && f.t > 1.1) dizzy(res.x, res.y - res.h * 1.1, res.w);
-    r.scr = res ? { x: res.x, y: res.y, w: res.w, h: res.h, vis: G.rf } : null;
-    return;
-  }
-  let pose = r.steer < -0.35 ? 'l' : r.steer > 0.35 ? 'r' : 'n';
-  if (r.atk > 0.06) pose = r.atkSide < 0 ? 'sl' : 'sr';
-  const bob = Math.sin(G.time * 22 + r.z * 0.01) * 0.006 * (r.speed / BASE_MAX) + (Math.abs(r.x) > 1.03 ? Math.random() * 0.02 : 0);
-  const blink = r.inv > 0 && Math.floor(G.time * 14) % 2 === 0;
-  const rot = r.steer * 0.12 + (r.wobble > 0 ? Math.sin(G.time * 30) * 0.15 * r.wobble : 0);
-  // 影子
-  const sw = RIDER_W * P.s * W / 2;
-  if (sw > 3) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(P.sx, Math.min(P.sy, P.clip) - 2, sw * 0.32, sw * 0.06, 0, 0, Math.PI * 2); ctx.fill(); }
-  const res = drawSpr(spr[pose], P, RIDER_W, bob, blink ? 0.35 : 1, rot);
-  if (!res) { r.scr = null; return; }
-  r.scr = { x: res.x, y: res.y, w: res.w, h: res.h, vis: G.rf };
-  const k = res.w / 56;
-  // 喉囊：装几条鱼就鼓多大
-  if (r.pouch > 0 && !res.hidden) {
-    const ox = (pose === 'l' ? -3 : pose === 'r' ? 3 : 0);
-    const cx = res.x + (ox + 12) * k, cy = res.y - res.h + 16 * k;
-    const rx = (5 + r.pouch * 1.5) * k, ry = (2.5 + r.pouch * 1.3) * k;
-    ctx.fillStyle = '#f6bd60'; ctx.beginPath(); ctx.ellipse(cx, cy + ry * 0.6, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e09f3e'; ctx.beginPath(); ctx.ellipse(cx + rx * 0.2, cy + ry, rx * 0.7, ry * 0.45, 0, 0, Math.PI * 2); ctx.fill();
-    for (let i = 0; i < Math.min(r.pouch, 4); i++) { ctx.fillStyle = '#8ecae6'; ctx.fillRect(cx - rx * 0.6 + i * rx * 0.4, cy - ry * 0.2, 2 * k, 3 * k); }
-  }
-  if (r.nitro > 0 && !res.hidden) {
-    for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = ['#7dd3fc', '#ffffff', '#38bdf8'][i];
-      const fl = (8 + Math.random() * 14) * k;
-      ctx.fillRect(res.x - 13 * k + i * 0, res.y - 18 * k, 4 * k, fl * (i === 1 ? 0.6 : 1) * 0.5 + 2);
-      ctx.fillRect(res.x + 9 * k, res.y - 18 * k, 4 * k, fl * 0.5 + 2);
+// ---------- 每局搭建场景 ----------
+const W3 = { group: null, items: [], lamps: null, seaY: 0, base: {} };
+let camInit = false;
+function disposeGroup(g) {
+  g.traverse((o) => {
+    if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose();
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    ms.forEach((m) => { if (m && m.userData.own) { if (m.map && m.map.userData.own) m.map.dispose(); m.dispose(); } });
+  });
+  scene.remove(g);
+}
+function ownMat(m) { m.userData.own = true; if (m.map) m.map.userData.own = true; return m; }
+function buildWorld() {
+  if (W3.group) disposeGroup(W3.group);
+  const grp = W3.group = new THREE.Group();
+  scene.add(grp);
+  computePath();
+  const T = G.T, n = PATH.n - 1;
+  const seaY = W3.seaY = PATH.minY - (T.walls ? 16 : 3);
+  // 光照与氛围
+  scene.fog = new THREE.Fog(T.fog, T.fogNear, T.fogFar);
+  scene.background = new THREE.Color(T.fog);
+  paintSky(T.sky[0], T.sky[1], T.fog);
+  bakeEnv();
+  scene.environmentIntensity = T.night ? 0.35 : 0.8;
+  hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2];
+  W3.base.hemi = T.hemi[2];
+  sun.color.set(T.sunColor); sun.intensity = T.sunInt;
+  SUN_DIR.set(...T.sunDir).normalize();
+  sunDisc.material.color.set(T.moon ? '#fdf6d8' : T.sunColor);
+  sunGlow.material.color.set(T.moon ? '#8090c0' : T.sunColor);
+  sunDisc.visible = sunGlow.visible = !T.rain;
+  stars.visible = !!T.night && !T.rain;
+  water.material.color.set(T.sea);
+  water.position.y = seaY;
+  rain.visible = !!T.rain;
+  renderer.toneMappingExposure = T.exposure || 1;
+  if (bloom) bloom.strength = T.bloom || 0.3;
+  // 路面 / 路肩 / 地形
+  const roadM = ownMat(new THREE.MeshStandardMaterial({ map: roadTex(T), roughness: T.rain ? 0.35 : 0.88, metalness: T.rain ? 0.2 : 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const curbM = ownMat(new THREE.MeshStandardMaterial({ map: canvasTex(16, 64, (g) => { g.fillStyle = T.rumble[0]; g.fillRect(0, 0, 16, 32); g.fillStyle = T.rumble[1]; g.fillRect(0, 32, 16, 32); }, true), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  curbM.map.magFilter = THREE.NearestFilter;
+  const g1 = new THREE.Color(T.ground[0]), g2 = new THREE.Color(T.ground[1]);
+  const seaRel = (i, cy) => Math.min(-1.6, seaY - cy - 1.5);
+  const CH = 200;
+  const addMeshTo = (geo, m, recv = true) => { const me = new THREE.Mesh(geo, m); me.receiveShadow = recv; me.userData.span = [spanA, spanB]; grp.add(me); return me; };
+  let spanA = 0, spanB = 0;
+  const concrete = ownMat(new THREE.MeshStandardMaterial({ color: '#b8bec7', roughness: 0.85, side: THREE.DoubleSide }));
+  for (let a = 0; a < n; a += CH) {
+    const b = Math.min(n, a + CH);
+    spanA = a; spanB = b;
+    addMeshTo(strip(a, b, 1, [{ o: -HALF, u: 0, dy: 0.02 }, { o: HALF, u: 1, dy: 0.02 }], 24), roadM);
+    addMeshTo(strip(a, b, 1, [{ o: -HALF - 0.9, u: 0, dy: 0.05 }, { o: -HALF, u: 1, dy: 0.05 }], 4), curbM);
+    addMeshTo(strip(a, b, 1, [{ o: HALF, u: 0, dy: 0.05 }, { o: HALF + 0.9, u: 1, dy: 0.05 }], 4), curbM);
+    if (T.walls) {
+      addMeshTo(strip(a, b, 2, [{ o: -HALF - 1.7, dy: 0.04 }, { o: -HALF - 0.9, dy: 0.04 }], 10), concrete);
+      addMeshTo(strip(a, b, 2, [{ o: HALF + 0.9, dy: 0.04 }, { o: HALF + 1.7, dy: 0.04 }], 10), concrete);
+      addMeshTo(strip(a, b, 2, [{ o: -HALF - 1.7, dy: -1.8 }, { o: -HALF - 1.7, dy: 0.04 }], 10), concrete, false);
+      addMeshTo(strip(a, b, 2, [{ o: HALF + 1.7, dy: 0.04 }, { o: HALF + 1.7, dy: -1.8 }], 10), concrete, false);
+      addMeshTo(strip(a, b, 2, [{ o: -HALF - 1.7, dy: -1.8 }, { o: HALF + 1.7, dy: -1.8 }], 10), concrete, false);
+      const railM = mat('#d6dce4', { metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide });
+      for (const s of [-1, 1]) for (const hy of [0.55, 0.95]) {
+        const o = s * HALF * 1.12;
+        addMeshTo(strip(a, b, 2, [{ o, dy: hy }, { o, dy: hy + 0.14 }], 10), railM, false);
+      }
+    } else {
+      const L = [{ o: -HALF - 85, dy: seaRel, c: g2 }, { o: -HALF - 30, dy: -1.6, c: g2 }, { o: -HALF - 9, dy: -0.3, c: g1 }, { o: -HALF - 0.9, dy: 0, c: g1 }];
+      const Rr = L.slice().reverse().map((c) => ({ ...c, o: -c.o }));
+      addMeshTo(strip(a, b, 2, L, 10, true, 0.07), VCOL);
+      addMeshTo(strip(a, b, 2, Rr, 10, true, 0.07), VCOL);
     }
   }
-  if (r.stun > 0 && !res.hidden) dizzy(res.x, res.y - res.h * 1.05, res.w);
-  if (r.windup > 0 && !res.hidden) {
-    ctx.fillStyle = '#ff3b3b'; ctx.font = `900 ${Math.max(14, res.w * 0.35) | 0}px ${MONO}`; ctx.textAlign = 'center';
-    ctx.fillText('!', res.x + (r.atkSide > 0 ? 1 : -1) * res.w * 0.3, res.y - res.h * 1.05);
+  // 起终点：地面棋盘格 + 拱门
+  const gateAt = (segI, label) => {
+    trackPos(segI * SEG, 0, TP);
+    const q = _q.setFromEuler(_e.set(0, -TP.h, 0));
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 1.6), ownMat(new THREE.MeshStandardMaterial({ map: checkerTex, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
+    line.material.map.userData.own = false;
+    line.position.set(TP.x, TP.y + 0.04, TP.z); line.quaternion.copy(q); line.rotateX(-Math.PI / 2); line.receiveShadow = true; grp.add(line);
+    const gate = new THREE.Group(); gate.position.set(TP.x, TP.y, TP.z); gate.quaternion.copy(q); grp.add(gate);
+    const white = mat('#eeeeee', { roughness: 0.4, metalness: 0.3 });
+    for (const s of [-1, 1]) addMeshRaw(gate, GEO.box, white, s * (HALF + 1.4), 3.8, 0, 0, 0, 0, 0.7, 7.6, 0.7);
+    const banner = ownMat(new THREE.MeshStandardMaterial({ map: gateTex(label), roughness: 0.6 }));
+    addMeshRaw(gate, new THREE.BoxGeometry(HALF * 2 + 3.5, 1.7, 0.4), [white, white, white, white, banner, banner], 0, 7.2, 0);
+  };
+  gateAt(22, '起 点 · START');
+  gateAt(Math.floor(G.finishZ / SEG), '终 点 · FINISH');
+  // 路边物件：同类实例化
+  const byType = {};
+  const lampTops = [];
+  const terrainDy = (o) => { const a = Math.abs(o); return T.walls ? 0 : a < HALF + 9 ? lerp(0, -0.3, (a - HALF) / 9) : a < HALF + 30 ? lerp(-0.3, -1.6, (a - HALF - 9) / 21) : -1.6; };
+  const CHUNK = 300;
+  G.segs.forEach((s, i) => s.props.forEach((p) => {
+    if (p.type === 'gate' || p.type === 'rail') return;
+    if (p.type === 'billboard') {
+      const side = Math.sign(p.x) || 1;
+      trackPos(i * SEG, p.x, TP);
+      const b = new THREE.Group(); b.position.set(TP.x, TP.y + terrainDy(p.x * HALF), TP.z); b.rotation.y = -TP.h + (side > 0 ? -0.35 : 0.35); b.userData.span = [i, i]; grp.add(b);
+      const post = mat('#444a55', { roughness: 0.6, metalness: 0.4 });
+      for (const sx of [-2.2, 2.2]) addMeshRaw(b, GEO.box, post, sx, 1.8, 0, 0, 0, 0, 0.2, 3.6, 0.2);
+      const face = new THREE.MeshStandardMaterial({ map: boardTex(p.idx), roughness: 0.5, emissive: '#ffffff', emissiveMap: boardTex(p.idx), emissiveIntensity: T.night ? 0.55 : 0.08 });
+      ownMat(face); face.map.userData.own = false;
+      addMeshRaw(b, new THREE.BoxGeometry(6.4, 3.5, 0.25), [post, post, post, post, face, post], 0, 4.9, 0);
+      return;
+    }
+    const key = p.type + '|' + Math.floor(i / CHUNK);
+    (byType[key] = byType[key] || []).push([i, p.x]);
+  }));
+  for (const key in byType) {
+    const list = byType[key], type = key.split('|')[0], c0 = Number(key.split('|')[1]) * CHUNK;
+    const im = new THREE.InstancedMesh(propGeo(type), VCOL, list.length);
+    im.userData.span = [c0, c0 + CHUNK];
+    list.forEach(([i, x], k) => {
+      const side = Math.sign(x) || 1;
+      let lat = x, y;
+      if (type === 'boat') lat = side * (6.5 + hash(i) * 5);
+      trackPos(i * SEG + SEG / 2, lat, TP);
+      y = type === 'boat' ? seaY + 0.15 : TP.y + terrainDy(lat * HALF);
+      const yaw = -TP.h + (side < 0 ? Math.PI : 0) + ((type === 'palm' || type === 'rock' || type === 'pine' || type === 'crate') ? hash(i * 3) * 6 : 0);
+      const sc = type === 'palm' || type === 'pine' || type === 'rock' ? 0.85 + hash(i * 5) * 0.4 : 1;
+      _q.setFromEuler(_e.set(0, yaw, 0));
+      _m4.compose(_p.set(TP.x, y, TP.z), _q, _s.set(sc, sc, sc));
+      im.setMatrixAt(k, _m4);
+      if (type === 'lamp') { _v1.set(-1.25, 5.75, 0).applyMatrix4(_m4); lampTops.push(_v1.clone()); }
+    });
+    im.castShadow = type !== 'pillar';
+    im.receiveShadow = false;
+    grp.add(im);
   }
+  if (T.walls) {
+    // 桥墩
+    const piers = [];
+    for (let i = 30; i < n; i += 45) piers.push(i);
+    const pim = new THREE.InstancedMesh(GEO.box, mat('#9aa3b0', { roughness: 0.9 }), piers.length);
+    piers.forEach((i, k) => { trackPos(i * SEG, 0, TP); const hgt = TP.y - 1.8 - seaY + 2; _q.setFromEuler(_e.set(0, -TP.h, 0)); _m4.compose(_p.set(TP.x, seaY - 2 + hgt / 2, TP.z), _q, _s.set(HALF * 1.6, hgt, 2.4)); pim.setMatrixAt(k, _m4); });
+    grp.add(pim);
+    const posts = [];
+    for (let i = 30; i < n; i += 3) posts.push(i);
+    const postIM = new THREE.InstancedMesh(GEO.box, mat('#8a94a3', { metalness: 0.5, roughness: 0.4 }), posts.length * 2);
+    posts.forEach((i, k) => { for (const s of [0, 1]) { trackPos(i * SEG, (s ? 1 : -1) * 1.12, TP); _q.setFromEuler(_e.set(0, -TP.h, 0)); _m4.compose(_p.set(TP.x, TP.y + 0.55, TP.z), _q, _s.set(0.12, 1.1, 0.12)); postIM.setMatrixAt(k * 2 + s, _m4); } });
+    grp.add(postIM);
+  }
+  if (lampTops.length) {
+    const lim = new THREE.InstancedMesh(GEO.sphere, new THREE.MeshBasicMaterial({ color: T.night ? '#ffe9a8' : '#fff7d6' }), lampTops.length);
+    lampTops.forEach((v, k) => { _m4.compose(v, _q.identity(), _s.set(0.22, 0.12, 0.22)); lim.setMatrixAt(k, _m4); });
+    grp.add(lim);
+  }
+  // 远处的岛 / 城市（避开赛道）
+  const R3 = rng(77 + G.ti * 31);
+  const samples = [];
+  for (let i = 0; i <= n; i += 40) samples.push([PATH.x[i], PATH.z[i]]);
+  const clear = (x, z, rad) => samples.every(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 > (rad + 70) ** 2);
+  const isl = [], city = [];
+  for (let i = 0; i < n; i += 90) {
+    for (const s of [-1, 1]) {
+      if (R3() < 0.35) continue;
+      const lat = s * (260 + R3() * 420), rad = 40 + R3() * 110;
+      const h = PATH.h[i];
+      const x = PATH.x[i] + Math.cos(h) * lat, z = PATH.z[i] + Math.sin(h) * lat;
+      if (!clear(x, z, rad)) continue;
+      if (T.walls && s > 0 && R3() < 0.7) city.push([x, z, rad]); else isl.push([x, z, rad, 18 + R3() * 70]);
+    }
+  }
+  if (isl.length) {
+    const ig = merge([part(Co(1, 1, 8), T.island, 0, 0.5, 0)]);
+    ig.userData.keep = false;
+    const iim = new THREE.InstancedMesh(ig, VCOL_FLAT, isl.length);
+    isl.forEach(([x, z, r, h], k) => { _q.setFromEuler(_e.set(0, hash(k) * 6, 0)); _m4.compose(_p.set(x, seaY - 1, z), _q, _s.set(r, h, r * (0.7 + hash(k + 9) * 0.6))); iim.setMatrixAt(k, _m4); });
+    grp.add(iim);
+  }
+  if (city.length) {
+    const cnt = city.length * 9;
+    const cim = new THREE.InstancedMesh(GEO.box, mat('#8fa8c4', { roughness: 0.6, metalness: 0.2 }), cnt);
+    let k = 0;
+    city.forEach(([x, z, r]) => { for (let j = 0; j < 9; j++) { const hh = 20 + hash(k * 3) * 90; _m4.compose(_p.set(x + (hash(k) - 0.5) * r * 2, seaY + hh / 2, z + (hash(k + 1) - 0.5) * r * 2), _q.identity(), _s.set(12 + hash(k + 2) * 18, hh, 12 + hash(k + 4) * 18)); cim.setMatrixAt(k++, _m4); } });
+    grp.add(cim);
+  }
+  // 鱼 / 金鱼 / 油污
+  W3.items = [];
+  const lists = { fish: [], gold: [], oil: [] };
+  G.segs.forEach((s) => s.items.forEach((it) => lists[it.type].push(it)));
+  const mkIM = (geo, m, list) => {
+    const im = new THREE.InstancedMesh(geo, m, Math.max(1, list.length));
+    im.count = list.length; im.castShadow = geo !== GEO.oil; im.receiveShadow = geo === GEO.oil;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    list.forEach((it, i) => { it.im = im; it.ii = i; it.hidden = false; setItemMatrix(it, 0); W3.items.push(it); });
+    grp.add(im);
+    return im;
+  };
+  mkIM(GEO.fish, MAT.fish, lists.fish); mkIM(GEO.fish, MAT.gold, lists.gold); mkIM(GEO.oil, MAT.oil, lists.oil);
+  // 车流
+  const used = { truck: 0, trike: 0 };
+  TRAFFIC_POOL.truck.concat(TRAFFIC_POOL.trike).forEach((m) => { m.visible = false; });
+  for (const t of G.traffic) {
+    const pool = TRAFFIC_POOL[t.type];
+    if (used[t.type] >= pool.length) pool.push(buildTraffic(t.type));
+    t.model = pool[used[t.type]++];
+    t.model.visible = true;
+  }
+  // 骑手
+  MODELS.forEach((m) => { m.visible = false; });
+  for (const r of G.riders) { r.model = modelFor(r.def); r.model.visible = true; }
+  const P = G.player;
+  if (headlight.parent) headlight.parent.remove(headlight);
+  if (T.night) { const u = P.model.userData; u.bikeLean.add(headlight); headlight.position.set(0, 1.15, -1.1); u.bikeLean.add(headlight.target); headlight.target.position.set(0, 0, -14); }
+  SHOTS.forEach((m) => { m.visible = false; });
+  PARTS.length = 0;
+  camInit = false;
 }
-function dizzy(x, y, w) {
-  for (let i = 0; i < 3; i++) {
-    const a = G.time * 6 + i * 2.1;
-    ctx.fillStyle = '#ffe066';
-    const s = Math.max(2, w * 0.05);
-    ctx.fillRect(x + Math.cos(a) * w * 0.25 - s / 2, y + Math.sin(a) * w * 0.07, s, s);
+function setItemMatrix(it, t) {
+  if (it.taken) { _m4.makeScale(0, 0, 0); it.hidden = true; }
+  else {
+    trackPos(it.z, it.x, TP);
+    if (it.type === 'oil') {
+      _q.setFromEuler(_e.set(-Math.PI / 2, 0, 0));
+      _q.premultiply(_q2.setFromEuler(_e.set(0, -TP.h, 0)));
+      _m4.compose(_p.set(TP.x, TP.y + 0.06, TP.z), _q, _s.set(2.2, 1.4, 1));
+    } else {
+      const bob = 0.6 + Math.sin(t * 4 + it.z) * 0.15;
+      _q.setFromEuler(_e.set(0, -TP.h + t * 2.5 + it.z, 0));
+      const sc = it.type === 'gold' ? 1.9 : 1.5;
+      _m4.compose(_p.set(TP.x, TP.y + bob, TP.z), _q, _s.set(sc, sc, sc));
+    }
   }
+  it.im.setMatrixAt(it.ii, _m4);
+  it.im.instanceMatrix.needsUpdate = true;
 }
 
-function render() {
-  const P = G.player, T = G.T, pal = palette(T);
+// ---------- 每帧：把模拟状态摆到 3D 场景里 ----------
+function poseRider(r, dt) {
+  const m = r.model;
+  if (!m) return;
+  const u = m.userData;
+  const crash = r.state === 'crash' && r.fly;
+  trackPos(r.z, crash ? r.x + r.fly.bx : r.x, TP);
+  m.position.set(TP.x, TP.y, TP.z);
+  m.rotation.y = -TP.h; m.rotation.x = crash ? 0 : TP.p;
+  const k = 1 - Math.exp(-dt * 12);
+  const wob = r.wobble > 0 ? Math.sin(G.time * 30) * 0.28 * r.wobble : 0;
+  const roll = -r.steer * 0.32 + wob;
+  if (crash) {
+    const f = r.fly, t = f.t, side = f.vx >= 0 ? 1 : -1;
+    u.bikeLean.rotation.z = lerp(u.bikeLean.rotation.z, -side * 1.4, k); u.bikeLean.position.y = lerp(u.bikeLean.position.y, 0.3, k);
+    const hgt = t < 1.1 ? Math.sin(t / 1.1 * Math.PI) * 3.4 : Math.abs(Math.sin((t - 1.1) * 7)) * 0.45 * Math.max(0, 1 - (t - 1.1));
+    u.birdLean.position.set((f.x - f.bx) * HALF, hgt - (t > 1.1 ? 0.75 : 0), -Math.min(t, 1.1) * 4);
+    if (t < 1.25) u.birdLean.rotation.set(f.rot * 0.55, 0, f.rot);
+    else u.birdLean.rotation.set(lerp(u.birdLean.rotation.x, -1.35, k), 0, lerp(u.birdLean.rotation.z, 0, k));
+    u.wings.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.z = lerp(w.rotation.z, s * 1.3, k); w.rotation.x = 0; });
+  } else {
+    u.bikeLean.rotation.z = lerp(u.bikeLean.rotation.z, roll, k); u.bikeLean.position.y = lerp(u.bikeLean.position.y, 0, k);
+    u.birdLean.position.set(0, Math.abs(Math.sin(G.time * 20 + r.z * 0.001)) * 0.03 * Math.min(1, r.speed / BASE_MAX), 0);
+    u.birdLean.rotation.set(0, 0, lerp(u.birdLean.rotation.z, roll * 1.15, k));
+    const p = r.atk > 0 ? clamp(1 - r.atk / 0.26, 0, 1) : 0;
+    const ang = Math.sin(p * Math.PI) * 1.75;
+    u.wings.forEach((w, i) => {
+      const s = i ? 1 : -1;
+      const mine = Math.sign(r.atkSide) === s;
+      const tz = r.atk > 0 && mine ? ang : r.windup > 0 && mine ? 0.75 : Math.sin(G.time * 7 + i) * 0.05;
+      w.rotation.z = lerp(w.rotation.z, s * tz, r.atk > 0 && mine ? 0.7 : k);
+      w.rotation.x = lerp(w.rotation.x, r.atk > 0 && mine ? -ang * 0.5 : 0, k);
+    });
+  }
+  // 扭头：左右张望、盯着要扇的对手——这样从背后也能看到长喙和喉囊
+  let look;
+  if (crash) look = 0;
+  else if (r.atk > 0 || r.windup > 0) look = Math.sign(r.atkSide) * 1.25;
+  else if (r.foe && Math.abs(r.foe.z - r.z) < 500 && Math.abs(r.foe.x - r.x) > 0.05) look = Math.sign(r.foe.x - r.x) * 1.1;
+  else { const ph = G.time * 0.55 + (r.def.name.length * 1.7); look = Math.sin(ph) > 0 ? 1.05 : -1.05; }
+  u.head.rotation.y = lerp(u.head.rotation.y, -look, 1 - Math.exp(-dt * 7));
+  u.wheels.forEach((w) => { w.rotation.x -= r.speed * WS * dt / 0.44; });
+  const ps = 1 + r.pouch * 0.32;
+  u.pouch.scale.x = lerp(u.pouch.scale.x, 0.13 * ps, k); u.pouch.scale.y = lerp(u.pouch.scale.y, 0.12 * ps * 1.1, k); u.pouch.scale.z = lerp(u.pouch.scale.z, 0.38 * (1 + r.pouch * 0.07), k);
+  const nitro = r.nitro > 0 && !crash;
+  u.flames.forEach((f) => { f.visible = nitro; if (nitro) { const fl = 0.7 + Math.random() * 0.7; f.scale.set(0.1, 0.6 * fl, 0.1); } });
+  u.stars.visible = (r.stun > 0 && !crash) || (crash && r.fly.t > 1.1);
+  u.stars.rotation.y = G.time * 6;
+  u.warn.visible = r.windup > 0;
+  m.visible = !(r.inv > 0 && Math.floor(G.time * 14) % 2 === 0);
+}
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _A = {}, _B = {};
+function updateCamera(dt) {
+  const P = G.player, crash = P.state === 'crash';
+  trackPos(Math.max(0, P.z - (crash ? 2600 : 1450)), P.x * 0.82, _A);
+  trackPos(P.z + 2300, P.x * 0.6, _B);
+  _v1.set(_A.x, _A.y + (crash ? 4.8 : 3.25), _A.z);
+  _v2.set(_B.x, _B.y + 1.0, _B.z);
+  if (!camInit) { camPos.copy(_v1); camLook.copy(_v2); camInit = true; }
+  camPos.lerp(_v1, 1 - Math.exp(-dt * 9));
+  camLook.lerp(_v2, 1 - Math.exp(-dt * 12));
+  camera.position.copy(camPos);
+  if (G.shake > 0) camera.position.add(_v3.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(G.shake * 0.014));
+  camera.lookAt(camLook);
+  const fov = 62 + clamp(P.speed / BASE_MAX, 0, 1.5) * 8 + (P.nitro > 0 ? 9 : 0);
+  if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = lerp(camera.fov, fov, 1 - Math.exp(-dt * 4)); camera.updateProjectionMatrix(); }
+}
+const _proj = new THREE.Vector3();
+function toScreen(x, y, z) { _proj.set(x, y, z).project(camera); return { x: (_proj.x + 1) / 2 * W, y: (1 - _proj.y) / 2 * H, z: _proj.z }; }
+let lastItemSweep = 0;
+function render3D(dt) {
   G.rf = (G.rf || 0) + 1;
-  ctx.save();
-  if (G.shake > 0) ctx.translate(rand(-G.shake, G.shake) | 0, rand(-G.shake, G.shake) | 0);
-  drawBackground(T, P);
-  const camZ = Math.max(0, P.z - playerZ);
-  const base = segAt(camZ);
-  const basePct = (camZ % SEG) / SEG;
-  const pSeg = segAt(P.z);
-  const pPct = (P.z % SEG) / SEG;
-  const camY = CAM_H + lerp(pSeg.p1.world.y, pSeg.p2.world.y, pPct);
-  const camXbase = P.x * ROAD_W;
-  let maxy = H, x = 0, dx = -(base.curve * basePct);
-  const visible = [];
-  for (let n = 0; n < DRAW; n++) {
-    const seg = G.segs[base.index + n];
-    if (!seg) break;
-    seg.clip = maxy;
-    project(seg.p1, camXbase - x, camY, camZ);
-    project(seg.p2, camXbase - x - dx, camY, camZ);
-    x += dx; dx += seg.curve;
-    if (seg.p1.camera.z <= camDepth) continue;
-    seg.vis = G.rf;
-    visible.push(seg);
-    if (seg.p2.screen.y >= seg.p1.screen.y || seg.p2.screen.y >= maxy) continue;
-    const fog = 1 - Math.exp(-Math.pow(n / DRAW, 2) * T.fogD);
-    const c = seg.color;
-    const a = seg.p1.screen, b = seg.p2.screen;
-    ctx.fillStyle = mixRgb(pal.ground[c], pal.fog, fog);
-    ctx.fillRect(0, b.y, W, a.y - b.y + 1);
-    const r1 = a.w / 7, r2 = b.w / 7;
-    const rc = mixRgb(pal.rumble[c], pal.fog, fog);
-    poly(a.x - a.w - r1, a.y, a.x - a.w, a.y, b.x - b.w, b.y, b.x - b.w - r2, b.y, rc);
-    poly(a.x + a.w + r1, a.y, a.x + a.w, a.y, b.x + b.w, b.y, b.x + b.w + r2, b.y, rc);
-    poly(a.x - a.w, a.y, a.x + a.w, a.y, b.x + b.w, b.y, b.x - b.w, b.y, mixRgb(pal.road[c], pal.fog, fog));
-    if (c === 0) {
-      const l1 = a.w / 40, l2 = b.w / 40, lc = mixRgb(pal.lane, pal.fog, fog);
-      for (let k = 1; k < 3; k++) {
-        const t = k / 3 * 2 - 1;
-        poly(a.x + a.w * t - l1, a.y, a.x + a.w * t + l1, a.y, b.x + b.w * t + l2, b.y, b.x + b.w * t - l2, b.y, lc);
-      }
-    }
-    if (Math.floor(G.finishZ / SEG) === seg.index || seg.index === 22) {
-      const sq = 12;
-      for (let k = 0; k < sq; k++) {
-        const t0 = k / sq * 2 - 1, t1 = (k + 1) / sq * 2 - 1;
-        poly(a.x + a.w * t0, a.y, a.x + a.w * t1, a.y, b.x + b.w * t1, b.y, b.x + b.w * t0, b.y, k % 2 ? '#fff' : '#111');
-      }
-    }
-    maxy = b.y;
+  if (!G.segs.length || !PATH.n) return;
+  const T = G.T, P = G.player;
+  for (const r of G.riders) poseRider(r, dt);
+  for (const t of G.traffic) {
+    if (!t.model) continue;
+    trackPos(t.z, t.x, TP);
+    t.model.position.set(TP.x, TP.y, TP.z); t.model.rotation.y = -TP.h; t.model.rotation.x = TP.p;
   }
-  // 动态物件归到路段
-  for (const seg of visible) seg.ents.length = 0;
-  const addEnt = (e, z) => { const s = G.segs[Math.floor(z / SEG)]; if (s && s.vis === G.rf) s.ents.push(e); };
-  for (const r of G.riders) addEnt({ k: 'r', r, z: r.z }, r.z);
-  for (const t of G.traffic) addEnt({ k: 't', t, z: t.z }, t.z);
-  for (const s of G.shots) addEnt({ k: 's', s, z: s.z }, s.z);
-  for (let i = visible.length - 1; i >= 0; i--) {
-    const seg = visible[i];
-    const n = seg.index - base.index;
-    const fogA = n > DRAW * 0.6 ? clamp(1 - (n - DRAW * 0.6) / (DRAW * 0.4), 0, 1) : 1;
-    for (const p of seg.props) {
-      const Pp = projAt(seg.index * SEG + SEG / 2, p.x);
-      if (Pp) drawSpr(p.img, Pp, p.w, 0, fogA);
-    }
-    for (const it of seg.items) {
-      if (it.taken) continue;
-      const Pp = projAt(it.z, it.x);
-      if (!Pp) continue;
-      if (it.type === 'oil') drawSpr(SPR.oil, Pp, 520, 0, fogA);
-      else drawSpr(it.type === 'gold' ? SPR.gold : SPR.fish, Pp, it.type === 'gold' ? 300 : 210, 0.12 + Math.abs(Math.sin(G.time * 5 + it.z)) * 0.15, fogA);
-    }
-    seg.ents.sort((a, b) => b.z - a.z);
-    for (const e of seg.ents) {
-      if (e.k === 'r') drawRider(e.r);
-      else if (e.k === 't') { const Pp = projAt(e.t.z, e.t.x); if (Pp) drawSpr(SPR[e.t.type], Pp, e.t.ww, 0, fogA); }
-      else { const Pp = projAt(e.s.z, e.s.x); if (Pp) drawSpr(SPR.fish, Pp, 300, 0.3, 1, G.time * 20); }
-    }
+  SHOTS.forEach((m, i) => {
+    const s = G.shots[i];
+    m.visible = !!s;
+    if (s) { trackPos(s.z, s.x, TP); m.position.set(TP.x, TP.y + 1.3, TP.z); m.rotation.set(G.time * 18, -TP.h, 0); }
+  });
+  // 只更新玩家附近的鱼（转圈 + 上下浮）
+  const i0 = Math.max(0, Math.floor(P.z / SEG) - 10), i1 = Math.min(G.segs.length - 1, i0 + 320);
+  for (let i = i0; i <= i1; i++) for (const it of G.segs[i].items) if (!it.hidden && it.type !== 'oil') setItemMatrix(it, G.time);
+  if (G.rf - lastItemSweep > 30) { lastItemSweep = G.rf; for (const it of W3.items) if (it.taken && !it.hidden) setItemMatrix(it, 0); }
+  // 粒子
+  let k = 0;
+  for (let i = PARTS.length - 1; i >= 0; i--) {
+    const q = PARTS[i];
+    q.life -= dt;
+    if (q.life <= 0) { PARTS.splice(i, 1); continue; }
+    if (q.kind === 'feather') { q.v.y -= 2.2 * dt; q.v.multiplyScalar(Math.pow(0.35, dt)); q.v.y = Math.max(q.v.y, -1.2); }
+    else q.v.y -= 16 * dt;
+    q.p.addScaledVector(q.v, dt);
+    q.r.x += q.vr * dt; q.r.z += q.vr * 0.7 * dt;
+    const sc = q.kind === 'feather' ? _s.set(0.2, 0.025, 0.08) : q.kind === 'spark' ? _s.set(0.06, 0.06, 0.18) : _s.setScalar(0.11);
+    _m4.compose(q.p, _q.setFromEuler(q.r), sc);
+    partIM.setMatrixAt(k, _m4); partIM.setColorAt(k, q.c); k++;
   }
-  // 天气 / 速度线
-  if (T.rain) {
-    ctx.strokeStyle = 'rgba(180,200,230,0.45)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let i = 0; i < 140; i++) {
-      const rx = (i * 97.3 + G.frame * (9 + G.wind * 8)) % (W + 100) - 50, ry = (i * 53.7 + G.frame * 22) % H;
-      ctx.moveTo(rx, ry); ctx.lineTo(rx - 6 - G.wind * 20, ry + 18);
+  partIM.count = k;
+  partIM.instanceMatrix.needsUpdate = true;
+  if (partIM.instanceColor) partIM.instanceColor.needsUpdate = true;
+  updateCamera(dt);
+  // 只画玩家附近的路段和物件（雾外的看不见，也不进阴影）
+  const ps = P.z / SEG, ahead = T.fogFar * 1.05 + 40;
+  for (const o of W3.group.children) { const sp = o.userData.span; if (sp) o.visible = sp[1] >= ps - 80 && sp[0] <= ps + ahead; }
+  // 天空、太阳、海跟着相机
+  sky.position.copy(camera.position); stars.position.copy(camera.position);
+  sunDisc.position.copy(camera.position).addScaledVector(SUN_DIR, 1000); sunDisc.lookAt(camera.position);
+  sunGlow.position.copy(sunDisc.position);
+  water.position.x = camera.position.x; water.position.z = camera.position.z;
+  rippleTex.offset.set(camera.position.x / 4000 * 220 + G.time * 0.01, -camera.position.z / 4000 * 220);
+  trackPos(P.z, P.x, TP);
+  sun.position.set(TP.x + SUN_DIR.x * 90, TP.y + SUN_DIR.y * 90, TP.z + SUN_DIR.z * 90);
+  sun.target.position.set(TP.x, TP.y, TP.z); sun.target.updateMatrixWorld();
+  hemi.intensity = (W3.base.hemi || 1) + G.flash * 2.5;
+  if (rain.visible) {
+    const a = rainGeo.attributes.position.array, wind = G.wind * 6;
+    for (let i = 0; i < RAIN_N; i++) {
+      const s = rainSeed[i];
+      s[1] -= 32 * dt; s[0] += wind * dt;
+      if (s[1] < -4) { s[1] += 30; s[0] = rand(-30, 30); }
+      if (s[0] > 30) s[0] -= 60; if (s[0] < -30) s[0] += 60;
+      a[i * 6] = s[0]; a[i * 6 + 1] = s[1]; a[i * 6 + 2] = s[2];
+      a[i * 6 + 3] = s[0] - wind * 0.05; a[i * 6 + 4] = s[1] - 1.1; a[i * 6 + 5] = s[2] + 0.5;
     }
-    ctx.stroke();
+    rainGeo.attributes.position.needsUpdate = true;
+    rain.position.copy(camera.position); rain.rotation.y = -TP.h;
   }
-  if (T.night) {
-    const vg = ctx.createRadialGradient(W / 2, H * 0.85, 60, W / 2, H * 0.7, W * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,10,0.55)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  // 从身后超车的对手贴到镜头前时先隐藏，免得糊满屏幕
+  for (const r of G.riders) if (!r.isPlayer && r.model && r.model.visible && camera.position.distanceTo(r.model.position) < 4.5) r.model.visible = false;
+  // 骑手在屏幕上的位置（给名牌、气泡、飘字用）
+  for (const r of G.riders) {
+    const crash = r.state === 'crash' && r.fly;
+    trackPos(r.z, crash ? r.x + r.fly.x : r.x, TP);
+    const dist = camera.position.distanceTo(_v1.set(TP.x, TP.y, TP.z));
+    const top = toScreen(TP.x, TP.y + 3.0, TP.z), bot = toScreen(TP.x, TP.y, TP.z);
+    if (top.z < 1 && bot.z < 1 && dist < 260 && bot.x > -120 && bot.x < W + 120) {
+      const h = Math.max(6, bot.y - top.y);
+      r.scr = { x: bot.x, y: bot.y, w: h * 0.75, h, vis: G.rf };
+    } else r.scr = null;
   }
+  if (composer) composer.render(); else renderer.render(scene, camera);
+}
+// 速度线、闪电（画在 HUD 层）
+function drawOverlayFX() {
+  const P = G.player;
   const sp = P.speed / BASE_MAX;
   if (P.nitro > 0 || sp > 1.05) {
-    ctx.strokeStyle = P.nitro > 0 ? 'rgba(125,211,252,0.55)' : 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2 + G.frame * 0.13, r0 = 230 + Math.random() * 120;
+    ctx.strokeStyle = P.nitro > 0 ? 'rgba(160,225,255,0.5)' : 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i < 30; i++) {
+      const a = (i / 30) * Math.PI * 2 + G.rf * 0.13, r0 = 250 + Math.random() * 130;
       ctx.moveTo(W / 2 + Math.cos(a) * r0, H * 0.45 + Math.sin(a) * r0 * 0.6);
-      ctx.lineTo(W / 2 + Math.cos(a) * (r0 + 160), H * 0.45 + Math.sin(a) * (r0 + 160) * 0.6);
+      ctx.lineTo(W / 2 + Math.cos(a) * (r0 + 170), H * 0.45 + Math.sin(a) * (r0 + 170) * 0.6);
     }
     ctx.stroke();
   }
-  if (G.flash > 0) { ctx.fillStyle = `rgba(230,240,255,${G.flash * 0.5})`; ctx.fillRect(0, 0, W, H); }
-  // 粒子
-  for (const p of G.parts) {
-    ctx.globalAlpha = clamp(p.life * 2, 0, 1); ctx.fillStyle = p.color;
-    if (p.kind === 'feather') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.size, -p.size * 0.35, p.size * 2, p.size * 0.7); ctx.restore(); }
-    else ctx.fillRect(p.x, p.y, p.size, p.size);
-  }
-  ctx.globalAlpha = 1;
-  ctx.restore();
-  if (G.mode !== 'attract' && G.mode !== 'garage') drawHUD();
-  else drawAttract();
+  if (G.flash > 0) { ctx.fillStyle = `rgba(230,240,255,${G.flash * 0.45})`; ctx.fillRect(0, 0, W, H); }
 }
 
 function textOut(s, x, y, size, color, align = 'center', font = CN, weight = 900) {
@@ -1569,7 +2139,7 @@ function drawHUD() {
   for (let i = 0; i < P.cap; i++) {
     const fx = hx + 40 + i * 30, fy = hy + 24;
     ctx.globalAlpha = i < P.pouch ? 1 : 0.22;
-    ctx.drawImage(SPR.fish, fx, fy, 26, 12);
+    ctx.drawImage(FISH_ICON, fx, fy, 26, 12);
   }
   ctx.globalAlpha = 1;
   if (!isTouch) textOut('J 扇　K 吐　空格 吞', hx, H - 10, 13, 'rgba(255,255,255,0.55)', 'left');
@@ -1607,7 +2177,6 @@ function drawHUD() {
 // =====================================================================
 //  流程 / 界面
 // =====================================================================
-const $ = (id) => document.getElementById(id);
 function showScreen(id) {
   ['garage', 'results', 'pause'].forEach((s) => $(s).classList.toggle('on', s === id));
   const inRace = !id;
@@ -1737,17 +2306,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && (G.
 // =====================================================================
 let last = performance.now(), acc = 0;
 function loop(now) {
-  acc += Math.min(0.1, (now - last) / 1000) * (window.__speed || 1);
+  const real = Math.min(0.1, (now - last) / 1000);
+  acc += real * (window.__speed || 1);
   last = now;
   let steps = 0;
-  while (acc >= DT && steps++ < 600) { update(DT); acc -= DT; }
-  render();
+  while (acc >= DT && steps < 600) { update(DT); acc -= DT; steps++; }
+  // 相机和动画跟着游戏时间走（慢镜头、暂停时也一致）
+  render3D(G.mode === 'paused' || G.mode === 'results' ? 0 : steps * DT);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, hud.width, hud.height);
+  ctx.setTransform(hudScale, 0, 0, hudScale, 0, 0);
+  if (G.mode !== 'attract') drawOverlayFX();
+  if (G.mode !== 'attract' && G.mode !== 'garage') drawHUD(); else drawAttract();
   requestAnimationFrame(loop);
 }
-buildSprites();
+resize();
 showGarage();
+$('loading').remove();
 requestAnimationFrame(loop);
-window.__PR = { G, SAVE: () => SAVE, startRace, keys, press };
+window.__PR = { G, SAVE: () => SAVE, startRace, keys, press, THREE, scene, camera, renderer, modelFor, RIVALS, PLAYER_DEF };
 </script>
 </body>
 </html>

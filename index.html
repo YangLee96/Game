@@ -732,7 +732,6 @@
 
 <script src="./byte-fighter/enemy-sprites.js?v=3" charset="utf-8"></script>
 <script src="./cosmic-shanhai/shanhai-sprites.js?v=1" charset="utf-8"></script>
-<script src="./pelican-rumble/pelican-sprites.js?v=1" charset="utf-8"></script>
 <script>
 (() => {
   'use strict';
@@ -783,7 +782,7 @@
       no: 'CART-03',
       accent: '#ffc53d', accent2: '#ff4d6d',
       cart: '#8a4b12', label: 'linear-gradient(160deg, #ffd34d 0%, #ff9f1c 50%, #22b8ff 100%)',
-      tags: ['伪 3D 竞速', '机车格斗', '鹈鹕', '5 条赛道'],
+      tags: ['3D 竞速', '机车格斗', '鹈鹕', '5 条赛道'],
       desc: '8 只鹈鹕骑机车沿海岸飙车，边飙边扇翅膀。路上捡的鱼存进喉囊：吐出去砸人，或者咕嘟吞下去开氮气。被你扇飞的家伙，下一局会回来找你算账。',
       stats: [['爽快', 10], ['速度', 9], ['动作', 8], ['策略', 4]],
       controls: [['↑↓←→', '驾驶'], ['J', '扇翅膀'], ['K', '吐鱼'], ['Space', '吞鱼加速'], ['P', '暂停']],
@@ -1000,18 +999,24 @@
     drawCartArt();
   }
 
+  // 鹈鹕狂飙的高清 3D 渲染图（从游戏里渲染导出）
+  const PR_ART = (() => {
+    const load = (src) => { const im = new Image(); im.src = src; im.onload = () => { drawCartArt(); if (reduceMotion) drawPreview(1.2); }; return im; };
+    return {
+      riders: Array.from({ length: 8 }, (_, i) => load(`./pelican-rumble/art/rider-${i}.png`)),
+      preview: [load('./pelican-rumble/art/preview-1.jpg'), load('./pelican-rumble/art/preview-2.jpg')]
+    };
+  })();
+  const artReady = (im) => im && im.complete && im.naturalWidth > 0;
+
   // 卡带标签上的像素插画
   function drawCartArt() {
     document.querySelectorAll('canvas[data-art]').forEach(c => {
       const g = c.getContext('2d');
       g.imageSmoothingEnabled = false;
-      if (c.dataset.art === 'pelican-rumble' && window.PRSprites) {
-        // 海平面 + 公路 + 扇翅膀的鹈鹕
-        g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 30, 72, 2);
-        g.fillStyle = 'rgba(15,23,42,0.35)';
-        g.beginPath(); g.moveTo(30, 32); g.lineTo(42, 32); g.lineTo(66, 64); g.lineTo(6, 64); g.closePath(); g.fill();
-        g.drawImage(PRSprites.get(PRSprites.PLAYER).sr, 10, 6, 52, 59);
-        g.fillStyle = '#8ecae6'; g.fillRect(56, 12, 9, 4); g.fillRect(64, 11, 3, 6);
+      if (c.dataset.art === 'pelican-rumble') {
+        g.clearRect(0, 0, c.width, c.height);
+        if (artReady(PR_ART.riders[0])) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(PR_ART.riders[0], 2, -2, 70, 67); }
       } else if (c.dataset.art === 'byte-fighter' && window.HBBSprites) {
         // 楼宇剪影 + 打印机和实习生
         g.fillStyle = 'rgba(15,23,42,0.45)';
@@ -1296,49 +1301,21 @@
 
   // ==================== 实机预览：鹈鹕狂飙 ====================
   function drawPelicanScene(t) {
-    const S = window.PRSprites, hy = 150;
-    const sky = ctx.createLinearGradient(0, 0, 0, hy);
-    sky.addColorStop(0, '#2f8fff'); sky.addColorStop(1, '#bfe9ff');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, PW, hy);
-    ctx.fillStyle = 'rgba(255,246,201,0.35)'; ctx.beginPath(); ctx.arc(480, 64, 46, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff6c9'; ctx.beginPath(); ctx.arc(480, 64, 24, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#2f7f5f';
-    ctx.beginPath(); ctx.moveTo(0, hy - 14);
-    for (let x = 0; x <= PW; x += 20) ctx.lineTo(x, hy - 22 - Math.sin(x * 0.012 + 1) * 14 - Math.sin(x * 0.04) * 5);
-    ctx.lineTo(PW, hy - 14); ctx.fill();
-    px(0, hy - 14, PW, 14, '#1b8fd2');
-    const sway = Math.sin(t * 0.7) * 40;
-    for (let y = hy; y < PH; y += 2) {
-      const d = (y - hy) / (PH - hy);
-      const half = 24 + d * 330, cx = PW / 2 + sway * (1 - d) * (1 - d);
-      const band = Math.floor(1 / (d + 0.04) * 1.2 + t * 14) % 2;
-      px(0, y, PW, 2, band ? '#f1dca7' : '#e9d295');
-      px(cx - half * 1.12, y, half * 0.12, 2, band ? '#ffffff' : '#ff4d4d');
-      px(cx + half, y, half * 0.12, 2, band ? '#ffffff' : '#ff4d4d');
-      px(cx - half, y, half * 2, 2, band ? '#6b6e78' : '#666973');
-      if (band) { px(cx - half / 3 - 1, y, 2 + 4 * d, 2, '#fff'); px(cx + half / 3 - 1, y, 2 + 4 * d, 2, '#fff'); }
+    const ims = PR_ART.preview.filter(artReady);
+    ctx.fillStyle = '#0b0a1f'; ctx.fillRect(0, 0, PW, PH);
+    if (ims.length) {
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      const period = 7, idx = Math.floor(t / period) % ims.length, ph = (t % period) / period;
+      const drawIm = (im, p, alpha) => {
+        const k = Math.max(PW / im.naturalWidth, PH / im.naturalHeight) * (1.04 + p * 0.08);
+        const w = im.naturalWidth * k, h = im.naturalHeight * k;
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(im, (PW - w) / 2, (PH - h) / 2 + 10 - p * 20, w, h);
+      };
+      drawIm(ims[idx], ph, 1);
+      if (ims.length > 1 && ph > 0.88) drawIm(ims[(idx + 1) % ims.length], 0, (ph - 0.88) / 0.12);
+      ctx.restore();
     }
-    // 玩家扇左边的阿炳，右边的铁喙蓄力还手
-    const ph = t % 2.6;
-    const riders = [
-      { def: S.RIVALS[6], x: 0.62, d: 0.55, pose: ph > 1.7 && ph < 2.0 ? 'sl' : 'n', warn: ph > 1.35 && ph < 1.7 },
-      { def: S.RIVALS[0], x: -0.6, d: 0.66, pose: 'l', hit: ph > 0.62 && ph < 1.0 },
-      { def: S.PLAYER, x: 0, d: 0.9, pose: ph > 0.5 && ph < 0.78 ? 'sl' : 'n' }
-    ];
-    riders.forEach((r, i) => {
-      const y = hy + r.d * (PH - hy) + Math.sin(t * 18 + i) * 1.5;
-      const k = 0.8 + r.d * 2.6, w = 56 * k, h = 64 * k;
-      const cx = PW / 2 + sway * (1 - r.d) * (1 - r.d) + r.x * (24 + r.d * 330) + (r.hit ? Math.sin(t * 60) * 4 : 0);
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(cx, y, w * 0.32, w * 0.06, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.drawImage(S.get(r.def)[r.pose], Math.round(cx - w / 2), Math.round(y - h), Math.round(w), Math.round(h));
-      ctx.font = '900 22px monospace'; ctx.textAlign = 'center';
-      if (r.hit) {
-        ctx.fillStyle = '#fff';
-        for (let f = 0; f < 6; f++) ctx.fillRect(cx + Math.cos(f * 1.7 + t * 3) * (ph - 0.62) * 140, y - h * 0.7 + Math.sin(f * 2.3) * (ph - 0.62) * 90 - 10, 6, 3);
-        ctx.lineWidth = 5; ctx.strokeStyle = '#111'; ctx.strokeText('啪！', cx, y - h - 6); ctx.fillStyle = '#ffe08a'; ctx.fillText('啪！', cx, y - h - 6);
-      }
-      if (r.warn) { ctx.fillStyle = '#ff3b3b'; ctx.fillText('!', cx - w * 0.3, y - h - 4); }
-    });
     ctx.font = '900 34px monospace'; ctx.textAlign = 'left';
     ctx.lineWidth = 5; ctx.strokeStyle = '#05040f'; ctx.strokeText('1/8', 16, 44); ctx.fillStyle = '#ffd34d'; ctx.fillText('1/8', 16, 44);
     ctx.font = '900 26px monospace'; ctx.textAlign = 'right';
@@ -1352,7 +1329,7 @@
     if (active !== lastActive) { switchNoise = lastActive === -1 ? 0 : 0.28; lastActive = active; }
     const gid = GAMES[active].id;
     if (gid === 'cosmic-shanhai') drawCosmicScene(t);
-    else if (gid === 'pelican-rumble' && window.PRSprites) drawPelicanScene(t);
+    else if (gid === 'pelican-rumble') drawPelicanScene(t);
     else drawByteScene(t);
     if (switchNoise > 0) {
       const img = ctx.createImageData(160, 100);
@@ -1472,16 +1449,14 @@
     if (!rosterVisible && !force) return;
     const cosmic = rosterId === 'cosmic-shanhai';
     if (rosterId === 'pelican-rumble') {
-      if (!window.PRSprites) return;
       document.querySelectorAll('.boss-card').forEach(card => {
         const c = card.querySelector('canvas'), g = c.getContext('2d');
-        g.imageSmoothingEnabled = false;
         g.clearRect(0, 0, c.width, c.height);
-        const i = Number(card.dataset.i), hot = card.dataset.hot === '1';
-        const pose = hot ? (Math.floor(t * 5) % 2 ? 'sl' : 'sr') : (Math.floor(t * 0.8 + i) % 3 === 0 ? 'l' : 'n');
-        const bob = Math.round(Math.sin(t * 14 + i) * (hot ? 2 : 1));
-        g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(48, 89, 24, 3, 0, 0, Math.PI * 2); g.fill();
-        g.drawImage(PRSprites.get(PRSprites.RIVALS[i])[pose], 10, 2 + bob, 76, 87);
+        const i = Number(card.dataset.i), hot = card.dataset.hot === '1', im = PR_ART.riders[i + 1];
+        if (!artReady(im)) return;
+        const bob = Math.sin(t * (hot ? 16 : 3) + i) * (hot ? 2.5 : 1);
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+        g.drawImage(im, -2, 1 + bob, 100, 96);
       });
       return;
     }
