@@ -189,11 +189,11 @@
         <h3>HOW TO RUMBLE · 操作</h3>
         <div class="howto">
           <p><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 油门 / 刹车 / 转向</p>
-          <p><kbd>J</kbd>/<kbd>Z</kbd> 扇翅膀：自动扇身边最近的对手</p>
+          <p><kbd>J</kbd>/<kbd>Z</kbd> 扇翅膀：自动扇身边最近的对手；捡到武器后改用武器</p>
           <p><kbd>K</kbd>/<kbd>X</kbd> 吐鱼：把喉囊里的鱼吐出去砸前面的人</p>
           <p><kbd>Space</kbd> 吞鱼：咕嘟一口，氮气加速，加速时撞人直接撞飞</p>
           <p><kbd>P</kbd> 暂停　<kbd>M</kbd> 静音</p>
-          <p class="tip">💡 发车倒数到「嘎！」的瞬间按住油门 = 完美起步<br>💡 对手头上冒「！」就是要扇你了，赶紧闪开或者先下手<br>💡 被你扇下车的家伙会记仇，下一局专门来找你</p>
+          <p class="tip">💡 开过发光的「?」箱子能捡到武器：🏄冲浪板 🎣鱼竿 🥥椰子 🌿海带鞭<br>💡 冲上黄黑跳台会飞起来，落到别人头上能踩扁他<br>💡 发车倒数到「嘎！」的瞬间按住油门 = 完美起步<br>💡 对手头上冒「！」就是要扇你了，赶紧闪开或者先下手<br>💡 被你扇下车的家伙会记仇，下一局专门来找你</p>
         </div>
       </div>
     </div>
@@ -299,31 +299,31 @@ const BILLBOARDS = ['吞得下|才是硬道理', '前方鱼摊|请勿抢食', '�
 //  赛道
 // =====================================================================
 const TRACKS = [
-  { name: '椰林海滨大道', en: 'PALM COAST', len: 3400, curvy: 0.8, hilly: 0.25, ai: 0.93,
+  { name: '椰林海滨大道', grassC: ['#7bb35a', '#5e9a45'], rockC: ['#9a8f84', '#776d63'], en: 'PALM COAST', len: 3400, curvy: 0.8, hilly: 0.25, ai: 0.93,
     sky: ['#2e8bff', '#cdeeff'], sea: '#1f9ad6', fog: '#cfeaff', fogNear: 90, fogFar: 640, island: '#3e8f6a',
     ground: ['#ecd8a4', '#d8c287'], road: '#5d6068', rumble: ['#ffffff', '#ff4040'], lane: '#ffffff',
     sunColor: '#fff1d6', sunInt: 2.7, sunDir: [0.45, 0.75, -0.5], hemi: ['#cfe9ff', '#e8d6a8', 1.15], exposure: 1.0, bloom: 0.22,
     props: ['palm', 'palm', 'umbrella', 'board', 'buoy', 'stall', 'house'], traffic: 0.6,
     cardBg: 'linear-gradient(160deg,#38bdf8,#0ea5e9 50%,#f1dca7)' },
-  { name: '夕阳渔港', en: 'SUNSET HARBOR', len: 3900, curvy: 1, hilly: 0.35, ai: 0.95,
+  { name: '夕阳渔港', grassC: ['#9c8a4a', '#7a6a35'], rockC: ['#8f6f5d', '#6c5244'], en: 'SUNSET HARBOR', len: 3900, curvy: 1, hilly: 0.35, ai: 0.95,
     cloud: '#ffc8a8', sky: ['#ff5e62', '#ffcf8a'], sea: '#d9735a', fog: '#ffbf8a', fogNear: 70, fogFar: 520, island: '#7a3446',
     ground: ['#a06c40', '#7f5634'], road: '#4b4651', rumble: ['#ffd54a', '#333333'], lane: '#ffe9a8',
     sunColor: '#ffb36b', sunInt: 2.3, sunDir: [-0.25, 0.28, -0.93], hemi: ['#ffc2a0', '#6b4a3a', 0.95], exposure: 1.05, bloom: 0.42,
     props: ['crate', 'stall', 'lamp', 'boat', 'crate', 'house'], traffic: 0.8,
     cardBg: 'linear-gradient(160deg,#ff5e62,#ff9966 50%,#a97142)' },
-  { name: '跨海大桥', en: 'SEA BRIDGE', len: 4300, curvy: 0.7, hilly: 0.45, ai: 0.97, walls: true,
+  { name: '跨海大桥', grassC: ['#6fa65a', '#4f8a43'], rockC: ['#8a9099', '#6b717a'], en: 'SEA BRIDGE', len: 4300, curvy: 0.7, hilly: 0.45, ai: 0.97, walls: true,
     sky: ['#4ea8ff', '#e6f6ff'], sea: '#1d74b0', fog: '#dff2ff', fogNear: 100, fogFar: 700, island: '#6f97b8',
     ground: ['#1d74b0', '#1d74b0'], road: '#5a5e66', rumble: ['#e8e8e8', '#aab2bc'], lane: '#ffffff',
     sunColor: '#ffffff', sunInt: 2.7, sunDir: [0.5, 0.7, 0.3], hemi: ['#d6ecff', '#5c7fa0', 1.15], exposure: 1.0, bloom: 0.22,
     props: [], traffic: 1.1,
     cardBg: 'linear-gradient(160deg,#58b4ff,#1c79b5 60%,#b5bbc2)' },
-  { name: '灯塔山道·夜', en: 'LIGHTHOUSE NIGHT', len: 4700, curvy: 1.15, hilly: 1, ai: 1.0, night: true, moon: true,
+  { name: '灯塔山道·夜', grassC: ['#24452f', '#173022'], rockC: ['#3c4452', '#2b313c'], en: 'LIGHTHOUSE NIGHT', len: 4700, curvy: 1.15, hilly: 1, ai: 1.0, night: true, moon: true,
     sky: ['#050822', '#1d2357'], sea: '#0c1438', fog: '#0b1030', fogNear: 30, fogFar: 330, island: '#121636',
     ground: ['#1f3d2c', '#142a1e'], road: '#34363f', rumble: ['#dddddd', '#c0392b'], lane: '#dddddd',
     sunColor: '#a9bcff', sunInt: 1.1, sunDir: [-0.4, 0.75, -0.35], hemi: ['#4a5a9a', '#0e1a14', 0.7], exposure: 1.3, bloom: 0.75,
     props: ['pine', 'pine', 'pine', 'rock', 'lamp'], traffic: 0.7,
     cardBg: 'linear-gradient(160deg,#25285e,#070b26 60%,#c0392b)' },
-  { name: '台风之夜·决赛', en: 'TYPHOON FINAL', len: 5200, curvy: 1.2, hilly: 0.7, ai: 1.03, night: true, rain: true, wind: true,
+  { name: '台风之夜·决赛', grassC: ['#2f4234', '#223026'], rockC: ['#434a52', '#30363d'], en: 'TYPHOON FINAL', len: 5200, curvy: 1.2, hilly: 0.7, ai: 1.03, night: true, rain: true, wind: true,
     sky: ['#0f141c', '#363f4e'], sea: '#1b2734', fog: '#2a313d', fogNear: 20, fogFar: 240, island: '#1c2430',
     ground: ['#2b3a31', '#1f2b24'], road: '#2b2e34', rumble: ['#f1c40f', '#222222'], lane: '#cfd4da',
     sunColor: '#c8d6ff', sunInt: 1.0, sunDir: [0.3, 0.8, -0.4], hemi: ['#7a879c', '#1c2222', 0.95], exposure: 1.35, bloom: 0.6,
@@ -332,6 +332,7 @@ const TRACKS = [
 ];
 
 const PROP_INFO = {
+  container: { w: 1250, solid: 0.75 }, crane: { w: 1800, solid: 0.25 },
   palm: { w: 900, solid: 0.12 }, umbrella: { w: 520 }, board: { w: 220, solid: 0.1 }, buoy: { w: 280, solid: 0.1 },
   stall: { w: 1100, solid: 0.6 }, crate: { w: 500, solid: 0.35 }, lamp: { w: 260, solid: 0.08 }, boat: { w: 1400 },
   pine: { w: 760, solid: 0.15 }, rock: { w: 620, solid: 0.4 }, lighthouse: { w: 1300 }, house: { w: 1300, solid: 0.8 },
@@ -511,34 +512,89 @@ function buildTrack(ti) {
   road(0, DRAW + 60, 0, 0, 0);
   const n = segs.length;
 
+  // 景区：每条赛道分成几段不同的风景（沙滩、小渔村、悬崖公路、穿山隧道……）
+  const PLAN = [
+    ['beach', 'village', 'cliff', 'tunnel', 'beach'],
+    ['harbor', 'village', 'cliff', 'tunnel', 'harbor'],
+    ['bridge', 'bridge', 'tunnel', 'bridge'],
+    ['forest', 'cliff', 'tunnel', 'forest', 'cliff'],
+    ['village', 'cliff', 'tunnel', 'harbor', 'cliff']
+  ][ti];
+  const fin = Math.floor(G.finishZ / SEG), TUN = 170;
+  const free = fin - 60 - TUN * PLAN.filter((z) => z === 'tunnel').length;
+  const nonTun = PLAN.filter((z) => z !== 'tunnel').length;
+  let cur = 60;
+  const zoneAt = [];
+  PLAN.forEach((z, k) => {
+    const len = z === 'tunnel' ? TUN : Math.floor(free / nonTun);
+    const side = R2() < 0.5 ? -1 : 1;
+    for (let i = cur; i < cur + len; i++) zoneAt[i] = [z, side];
+    cur += len;
+  });
+  for (let i = 0; i < n; i++) {
+    const zz = zoneAt[i] || (i < 60 ? zoneAt[60] : zoneAt[cur - 1]);
+    segs[i].zone = zz[0]; segs[i].cliffSide = zz[1];
+    segs[i].wall = zz[0] === 'cliff' || zz[0] === 'tunnel' || zz[0] === 'bridge';
+  }
+  const ZP = {
+    beach: [['palm', 'palm', 'palm', 'umbrella', 'board', 'buoy', 'stall'], 0.34],
+    village: [['house', 'house', 'house', 'stall', 'lamp', 'crate', 'palm'], 0.46],
+    harbor: [['container', 'container', 'crate', 'crane', 'lamp', 'stall', 'boat'], 0.42],
+    forest: [T.night ? ['pine', 'pine', 'pine', 'rock', 'lamp'] : ['pine', 'pine', 'palm', 'rock'], 0.5]
+  };
+
   // 路边物件（x 是横向位置，|x| > 1 在路外）
   const prop = (i, type, x) => { if (segs[i]) segs[i].props.push({ type, x, w: PROP_INFO[type].w, solid: PROP_INFO[type].solid || 0 }); };
   for (let i = 30; i < n; i++) {
-    if (T.walls) {
+    const sg = segs[i];
+    if (sg.zone === 'bridge') {
       if (i % 60 === 0) { prop(i, 'pillar', -1.45); prop(i, 'pillar', 1.45); }
       if (i % 9 === 0 && R2() < 0.5) prop(i, 'boat', (R2() < 0.5 ? -1 : 1) * (3 + R2() * 4));
       continue;
     }
-    if (R2() < 0.32) {
+    if (sg.wall) continue;
+    const [list, dens] = ZP[sg.zone] || ZP.beach;
+    if (R2() < dens) {
       const side = R2() < 0.5 ? -1 : 1;
-      const type = T.props[(R2() * T.props.length) | 0];
-      prop(i, type, side * (1.35 + R2() * (type === 'boat' ? 5 : 1.6)));
+      const type = list[(R2() * list.length) | 0];
+      prop(i, type, side * (1.35 + R2() * (type === 'boat' ? 5 : type === 'crane' || type === 'container' ? 2.4 : 1.6)));
     }
-    if (T.night && T.props.includes('lamp') && i % 24 === 0) prop(i, 'lamp', 1.25);
+    if (T.night && i % 24 === 0) prop(i, 'lamp', 1.25);
     if (T.moon && i % 420 === 200) prop(i, 'lighthouse', (R2() < 0.5 ? -1 : 1) * (3.5 + R2() * 2));
   }
   for (let i = 120; i < n - DRAW; i += 160 + ((R2() * 120) | 0)) {
+    if (segs[i].wall) continue;
     segs[i].props.push({ type: 'billboard', x: (R2() < 0.5 ? -1 : 1) * 1.7, idx: (R2() * BILLBOARDS.length) | 0, w: 1500, solid: 0.5 });
   }
-  if (!T.walls) {
-    for (const c of curves) for (let k = 0; k < 4; k++) prop(c.at + k * 4, c.dir > 0 ? 'warnR' : 'warnL', c.dir > 0 ? 1.3 : -1.3);
+  for (const c of curves) {
+    if (segs[c.at] && segs[c.at].wall) continue;
+    for (let k = 0; k < 4; k++) prop(c.at + k * 4, c.dir > 0 ? 'warnR' : 'warnL', c.dir > 0 ? 1.3 : -1.3);
   }
+  // 飞跃跳台：放在平直、非隧道 / 悬崖的路段
+  G.ramps = [];
+  for (const f of [0.28, 0.52, 0.76]) {
+    for (let i = Math.floor(fin * f); i < fin - 80; i++) {
+      let ok = true;
+      for (let k = -25; k < 45 && ok; k++) { const sg = segs[i + k]; if (!sg || Math.abs(sg.curve) > 0.4 || sg.zone === 'tunnel' || sg.zone === 'cliff') ok = false; }
+      if (!ok) continue;
+      for (let k = 0; k < 6; k++) segs[i + k].ramp = (k + 1) / 6;
+      G.ramps.push(i);
+      break;
+    }
+  }
+  // 武器箱：一排 2~3 个
+  const crateRows = [];
+  for (let i = 150; i < fin - 60; i += 230 + ((R2() * 160) | 0)) crateRows.push(i);
 
   // 鱼、金鱼、油污
   const item = (i, type, x) => { if (segs[i]) segs[i].items.push({ type, x, z: i * SEG + SEG / 2, taken: false }); };
   for (let i = 60; i < G.finishZ / SEG - 20; i += 110 + ((R2() * 90) | 0)) {
     const x0 = R2() * 1.4 - 0.7, dx = (R2() - 0.5) * 0.12, cnt = 2 + ((R2() * 3) | 0);
     for (let k = 0; k < cnt; k++) item(i + k * 3, 'fish', clamp(x0 + dx * k, -0.85, 0.85));
+  }
+  for (const i of crateRows) {
+    const lanes = R2() < 0.5 ? [-0.55, 0, 0.55] : [-0.4, 0.4];
+    lanes.forEach((x) => item(i, 'crate', x));
   }
   const golds = 2 + (ti > 2 ? 1 : 0);
   for (let k = 0; k < golds; k++) item((G.finishZ / SEG * (0.25 + 0.6 * k / golds) + R2() * 100) | 0, 'gold', R2() * 1.4 - 0.7);
@@ -557,12 +613,20 @@ function buildTrack(ti) {
   }
 }
 
+// 路上捡的武器（J 键使用；用几次就坏）
+const WEAPONS = {
+  board: { name: '冲浪板', ic: '🏄', uses: 4, dmg: 46, reach: 0.78, dz: 340, kb: 0.26, atk: 0.32, cd: 0.55, word: ['咚！', '拍飞！', '冲浪板暴击！'] },
+  rod: { name: '鱼竿', ic: '🎣', uses: 5, dmg: 20, reach: 1.0, dz: 520, kb: 0.1, yank: true, atk: 0.3, cd: 0.5, word: ['钓到了！', '过来吧你！'] },
+  whip: { name: '海带鞭', ic: '🌿', uses: 5, dmg: 24, reach: 0.66, dz: 320, kb: 0.15, both: true, atk: 0.3, cd: 0.5, word: ['啪啪！', '左右开弓！'] },
+  coco: { name: '椰子', ic: '🥥', uses: 3, throw: true, dmg: 34, cd: 0.45 }
+};
+const WEAPON_KEYS = Object.keys(WEAPONS);
 function makeRider(def, isPlayer) {
   return {
     def, name: def.name, isPlayer, z: 0, prevZ: 0, x: 0, speed: 0, maxSpeed: BASE_MAX, accel: BASE_MAX / 4.2,
     hp: def.hp, maxHp: def.hp, dmg: 12, state: 'ride', crashT: 0, fly: null, stun: 0, wobble: 0, nitro: 0, inv: 0,
     atk: 0, atkSide: 1, atkHit: true, atkCd: 1.5, windup: 0, steer: 0, targetX: 0, thinkT: 0, pouch: 0, cap: 3,
-    kos: 0, finished: false, finishTime: 0, place: 0, scr: null, foe: null, ramCd: 0
+    kos: 0, finished: false, finishTime: 0, place: 0, scr: null, foe: null, ramCd: 0, weapon: null, air: null, lift: 0, atkDur: 0.26
   };
 }
 
@@ -648,43 +712,91 @@ function near(r) { return r.isPlayer || (r.scr && G.rf - r.scr.vis <= 2); }
 //  战斗
 // =====================================================================
 function startAttack(r, side) {
-  if (r.atk > 0 || r.state !== 'ride') return;
-  r.atk = 0.26; r.atkSide = side; r.atkHit = false;
-  r.atkCd = r.isPlayer ? 0.38 : r.atkCd;
+  if (r.atk > 0 || r.state !== 'ride' || r.air) return;
+  const w = r.weapon ? WEAPONS[r.weapon.type] : null;
+  r.atkSide = side;
+  if (w && w.throw) { throwCoconut(r); return; }
+  r.atk = r.atkDur = w ? w.atk : 0.26; r.atkHit = false;
+  r.atkCd = r.isPlayer ? (w ? w.cd : 0.38) : r.atkCd;
   if (r.isPlayer) AU.whiff();
 }
-function slapTargets(r) {
+function slapTargets(r, side, reach, dzMax) {
   let best = null, bd = 1e9;
   for (const o of G.riders) {
-    if (o === r || o.state !== 'ride' || o.inv > 0 || o.finished) continue;
-    const dz = Math.abs(o.z - r.z), dx = (o.x - r.x) * r.atkSide;
-    if (dz < 300 && dx > 0.03 && dx < 0.6) { const d = dz / 300 + dx; if (d < bd) { bd = d; best = o; } }
+    if (o === r || o.state !== 'ride' || o.inv > 0 || o.finished || (o.air && o.air.h > 1.2)) continue;
+    const dz = Math.abs(o.z - r.z), dx = (o.x - r.x) * side;
+    if (dz < dzMax && dx > 0.03 && dx < reach) { const d = dz / dzMax + dx; if (d < bd) { bd = d; best = o; } }
   }
   return best;
 }
 function resolveSlap(r) {
-  const o = slapTargets(r);
-  if (!o) return;
-  hurt(o, r.isPlayer ? PL.slap : r.dmg, r, r.atkSide, 'slap');
+  const w = r.weapon ? WEAPONS[r.weapon.type] : null;
+  const sides = w && w.both ? [-1, 1] : [r.atkSide];
+  let hit = false;
+  for (const sd of sides) {
+    const o = slapTargets(r, sd, w ? w.reach : 0.6, w ? w.dz : 300);
+    if (!o) continue;
+    hit = true;
+    const dmg = w ? w.dmg * (r.isPlayer ? 1 + 0.2 * SAVE.upg.wing : 0.8) : (r.isPlayer ? PL.slap : r.dmg);
+    if (w && w.yank) o.speed *= 0.6;
+    hurt(o, dmg, r, sd, w ? 'weapon' : 'slap', w);
+    if (w && o.state === 'ride') o.x += sd * (w.kb - 0.13);
+  }
+  if (hit && w) useWeapon(r);
 }
-function hurt(o, dmg, by, side, kind) {
+function useWeapon(r) {
+  if (!r.weapon) return;
+  r.weapon.uses--;
+  if (r.weapon.uses <= 0) {
+    const n = WEAPONS[r.weapon.type].name;
+    r.weapon = null;
+    if (r.isPlayer) txt(W / 2, H * 0.62, n === '椰子' ? '椰子扔完了' : `${n}用坏了！`, '#ffb4a2', 28, 0.9);
+  }
+}
+function throwCoconut(r) {
+  G.shots.push({ z: r.z + 150, x: r.x, speed: r.speed + BASE_MAX * 0.55, owner: r, life: 1.4, kind: 'coco' });
+  r.atk = r.atkDur = 0.22; r.atkHit = true;
+  r.atkCd = r.isPlayer ? WEAPONS.coco.cd : rand(1.2, 2.2);
+  useWeapon(r);
+  if (r.isPlayer || near(r)) AU.spit();
+}
+function giveWeapon(r) {
+  const type = pick(WEAPON_KEYS);
+  r.weapon = { type, uses: WEAPONS[type].uses };
+  if (r.isPlayer) { const w = WEAPONS[type]; txt(W / 2, H * 0.5, `拿到 ${w.ic} ${w.name}！`, '#ffd34d', 42, 1.2, true); AU.gold(); }
+  else if (near(r) && Math.random() < 0.5) bubble(r, pick(['嘿嘿，有家伙了！', '这下好玩了～', '看我的新玩具！']), 1.6);
+}
+// 跳台落地：砸到正下方的对手就「踩扁」
+function land(r) {
+  r.air = null; r.lift = 0;
+  splats(r, 10, '#d8c9a3');
+  if (r.isPlayer) { G.shake = Math.max(G.shake, 9); AU.tone(90, 0.18, 'sine', 0.35, 0, 40); }
+  for (const o of G.riders) {
+    if (o === r || o.state !== 'ride' || o.air || o.inv > 0) continue;
+    if (Math.abs(o.z - r.z) < 280 && Math.abs(o.x - r.x) < 0.32) {
+      o.stun = Math.max(o.stun, 0.9);
+      hurt(o, 32, r, Math.sign(o.x - r.x) || 1, 'stomp');
+    }
+  }
+}
+function hurt(o, dmg, by, side, kind, w) {
   if (o.state !== 'ride' || o.inv > 0) return;
   o.hp -= dmg; o.x += side * 0.13; o.wobble = 0.4; o.speed *= 0.93;
   if (G.stats) { if (by && by.isPlayer) G.stats.landed++; if (o.isPlayer) G.stats.taken++; }
   const involved = o.isPlayer || (by && by.isPlayer);
   const s = scrOf(o);
-  feathers(o, kind === 'ram' ? 16 : 9, o.def.jacket ? '#333' : '#ffffff');
+  feathers(o, kind === 'ram' || kind === 'weapon' || kind === 'stomp' ? 16 : 9, o.def.jacket ? '#333' : '#ffffff');
   if (involved) {
-    G.hitstop = kind === 'ram' ? 0.045 : 0.025;
+    G.hitstop = kind === 'ram' || kind === 'stomp' || kind === 'weapon' ? 0.045 : 0.025;
     G.shake = Math.max(G.shake, o.isPlayer ? 10 : 6);
     AU.slap();
-    if (by && by.isPlayer) txt(s.x + rand(-20, 20), s.y - s.h * 0.9, kind === 'ram' ? '撞飞！' : kind === 'spit' ? '啪叽！' : pick(['啪！', '啪！', '啪啪！', '嘎！']), '#ffe08a', 34);
+    if (by && by.isPlayer) txt(s.x + rand(-20, 20), s.y - s.h * 0.9, kind === 'ram' ? '撞飞！' : kind === 'spit' ? '啪叽！' : kind === 'coco' ? '椰子爆头！' : kind === 'stomp' ? '踩扁！' : kind === 'weapon' ? pick(w.word) : pick(['啪！', '啪！', '啪啪！', '嘎！']), kind === 'weapon' || kind === 'stomp' ? '#ffd34d' : '#ffe08a', kind === 'weapon' || kind === 'stomp' ? 40 : 34);
     if (o.isPlayer) { AU.honk(1.1); txt(W / 2 + rand(-40, 40), H * 0.55, `-${Math.round(dmg)}`, '#ff6b6b', 30); }
   } else if (near(o) && Math.random() < 0.5) AU.honk(0.8 + Math.random() * 0.4);
   if (o.hp <= 0) knockOut(o, by, side);
 }
 function knockOut(o, by, side, why) {
-  o.state = 'crash'; o.hp = 0; o.atk = 0; o.windup = 0; o.nitro = 0;
+  o.state = 'crash'; o.hp = 0; o.atk = 0; o.windup = 0; o.nitro = 0; o.weapon = null; o.air = null; o.lift = 0;
   if (G.stats && !o.isPlayer && !by) G.stats.aiCrash = (G.stats.aiCrash || 0) + 1;
   o.crashT = o.isPlayer ? 2.3 : 3.2;
   o.fly = { t: 0, x: 0, vx: side * 1.6, spin: side * 10, rot: 0, bx: 0, bvx: side * 0.7 };
@@ -794,6 +906,13 @@ function autoInput(r) {
     if (Math.abs(foe.z - r.z) < 900) tx = foe.x + (r.x < foe.x ? -0.3 : 0.3);
   }
   if (brawling) tx = P.x + (r.x < P.x ? -0.3 : 0.3);
+  if (!r.weapon && !brawling) {
+    const i0 = Math.floor(r.z / SEG);
+    for (let i = i0 + 1; i < i0 + 14 && i < G.segs.length; i++) {
+      const c = G.segs[i].items.find((it) => it.type === 'crate' && !it.taken && Math.abs(it.x - r.x) < 0.5);
+      if (c) { tx = c.x; break; }
+    }
+  }
   const ob = obstacleAhead(r);
   if (ob) {
     // 往空间大的一侧绕：贴着路边那侧过不去就换另一侧
@@ -826,11 +945,15 @@ function autoInput(r) {
   if (foe && r.atkCd <= 0 && r.windup <= 0 && r.atk <= 0 && r.state === 'ride') {
     const dz = Math.abs(foe.z - r.z), dx = foe.x - r.x;
     const want = foe.isPlayer ? Math.max(brawling ? 0.45 : 0, aggro) * (1 + (r.grudge || 0) * 0.4) : aggro * 0.45;
-    if (dz < 260 && Math.abs(dx) < 0.55 && Math.abs(dx) > 0.04 && Math.random() < want * (brawling ? 0.2 : 0.06)) {
+    const wpn = r.weapon && !WEAPONS[r.weapon.type].throw ? WEAPONS[r.weapon.type] : null;
+    if (dz < (wpn ? wpn.dz - 40 : 260) && Math.abs(dx) < (wpn ? wpn.reach - 0.05 : 0.55) && Math.abs(dx) > 0.04 && Math.random() < want * (brawling ? 0.2 : 0.06)) {
       r.atkSide = Math.sign(dx);
       if (r.isPlayer) { startAttack(r, r.atkSide); r.atkCd = 0.5; }
       else { r.windup = 0.34; r.atkCd = rand(0.8, 1.7) / (0.5 + aggro); r.atkFoe = foe; if (foe.isPlayer && G.stats) G.stats.aiAtk = (G.stats.aiAtk || 0) + 1; }
     }
+  }
+  if (r.weapon && r.weapon.type === 'coco' && foe && foe.z > r.z && foe.z - r.z < 3000 && Math.abs(foe.x - r.x) < 0.16 && r.atkCd <= 0 && r.windup <= 0 && Math.random() < 0.05) {
+    if (r.isPlayer) startAttack(r, 1); else { r.windup = 0.3; r.atkSide = 1; }
   }
   if (r.def.spitter && r.pouch > 0 && foe && foe.z > r.z && foe.z - r.z < 2400 && Math.abs(foe.x - r.x) < 0.14 && Math.random() < 0.03) {
     spit(r);
@@ -859,20 +982,32 @@ function updRider(r, dt, inp) {
   if (r.windup > 0) { r.windup -= dt; if (r.windup <= 0) startAttack(r, r.atkSide); }
   if (r.atk > 0) { r.atk -= dt; if (!r.atkHit && r.atk < 0.15) { r.atkHit = true; resolveSlap(r); } }
   const seg = segAt(r.z), sp = r.speed / r.maxSpeed;
+  // 跳台：冲上坡道抬高，冲出坡口就腾空
+  if (r.air) {
+    r.air.vy -= 22 * dt; r.air.h += r.air.vy * dt;
+    if (r.air.h <= 0) land(r);
+  } else if (seg.ramp) r.lift = seg.ramp * 0.95;
+  else if (r.lift > 0) {
+    if (r.speed > BASE_MAX * 0.35) {
+      r.air = { h: r.lift, vy: r.speed * WS * 0.16 + 2 };
+      if (r.isPlayer) { txt(W / 2, H * 0.34, '飞——！', '#7dd3fc', 46, 1, true); AU.gulp(); }
+    }
+    r.lift = 0;
+  }
   const max = r.maxSpeed * (r.nitro > 0 ? 1.38 : 1) * (r.stun > 0 ? 0.55 : 1);
   const st = r.stun > 0 ? Math.sin(G.time * 18) * 0.7 : inp.steer;
   r.steer = lerp(r.steer, st, Math.min(1, dt * 12));
-  r.x += r.steer * dt * 2.6 * Math.min(1, sp * 1.3 + 0.15);
-  if (r.isPlayer) r.x -= dt * 2 * sp * sp * seg.curve * CENTRI * (isTouch ? 0.65 : 1);
+  r.x += r.steer * dt * 2.6 * Math.min(1, sp * 1.3 + 0.15) * (r.air ? 0.3 : 1);
+  if (r.isPlayer && !r.air) r.x -= dt * 2 * sp * sp * seg.curve * CENTRI * (isTouch ? 0.65 : 1);
   if (r.wobble > 0) r.x += Math.sin(G.time * 38) * dt * 0.9 * r.wobble;
   if (G.T.wind) r.x += G.wind * dt * sp;
   if (inp.acc) r.speed += r.accel * dt * (r.nitro > 0 ? 2.4 : 1);
   else if (inp.brake) r.speed -= r.maxSpeed * 1.3 * dt;
   else r.speed -= r.maxSpeed / 5 * dt;
-  if (Math.abs(r.x) > 1.03 && !G.T.walls && r.speed > max * 0.4) r.speed -= r.maxSpeed * 0.85 * dt;
+  if (Math.abs(r.x) > 1.03 && !seg.wall && !r.air && r.speed > max * 0.4) r.speed -= r.maxSpeed * 0.85 * dt;
   if (r.speed > max) r.speed = Math.max(max, r.speed - r.maxSpeed * 0.7 * dt);
   r.speed = clamp(r.speed, 0, r.maxSpeed * 1.6);
-  if (G.T.walls && Math.abs(r.x) > 1.08) {
+  if (seg.wall && Math.abs(r.x) > 1.08) {
     r.x = Math.sign(r.x) * 1.08; r.speed *= Math.pow(0.4, dt); r.hp -= 10 * dt;
     if (r.isPlayer) { G.shake = Math.max(G.shake, 3); if (G.frame % 6 === 0) { AU.scrape(); sparks(r, 5); } }
     if (r.hp <= 0) knockOut(r, null, -Math.sign(r.x), 'crash');
@@ -886,10 +1021,10 @@ function collisions(dt) {
   // 骑手之间碰撞 / 氮气撞人
   for (let i = 0; i < rs.length; i++) {
     const a = rs[i];
-    if (a.state !== 'ride') continue;
+    if (a.state !== 'ride' || a.air) continue;
     for (let j = i + 1; j < rs.length; j++) {
       const b = rs[j];
-      if (b.state !== 'ride') continue;
+      if (b.state !== 'ride' || b.air) continue;
       const dz = b.z - a.z, dx = b.x - a.x;
       if (Math.abs(dz) < 170 && Math.abs(dx) < 0.24) {
         const push = (0.24 - Math.abs(dx)) * 0.5 * (dx >= 0 ? 1 : -1);
@@ -906,12 +1041,13 @@ function collisions(dt) {
     if (r.state !== 'ride') continue;
     for (const t of G.traffic) {
       const dz = t.z - r.z;
+      if (r.air && r.air.h > 1.5) break;
       if (dz > -40 && dz < 140 && Math.abs(t.x - r.x) < t.w / 2 + 0.1 && r.speed > t.speed) {
         if (r.speed - t.speed > BASE_MAX * 0.3 && r.inv <= 0 && r.nitro <= 0) knockOut(r, null, Math.sign(r.x - t.x) || 1, 'crash');
         else { r.speed = t.speed * 0.85; r.z = Math.min(r.z, t.z - 60); if (r.isPlayer) { G.shake = 6; AU.slap(); } }
       }
     }
-    if (Math.abs(r.x) > 1.05 && !G.T.walls) {
+    if (Math.abs(r.x) > 1.05 && !segAt(r.z).wall && !r.air) {
       const seg = segAt(r.z);
       for (const p of seg.props) {
         if (!p.solid) continue;
@@ -938,7 +1074,11 @@ function collisions(dt) {
           }
           continue;
         }
-        if (dx > 0.24) continue;
+        if (it.type === 'crate') {
+          if (dx < 0.28 && !r.air && !r.weapon) { it.taken = true; giveWeapon(r); }
+          continue;
+        }
+        if (dx > 0.24 || r.air) continue;
         if (!r.isPlayer && !(r.def.spitter && it.type === 'fish')) continue;
         it.taken = true;
         if (it.type === 'gold') {
@@ -959,12 +1099,12 @@ function updShots(dt) {
     for (const o of G.riders) {
       if (o === s.owner || o.state !== 'ride' || o.inv > 0) continue;
       if (Math.abs(o.z - s.z) < 170 && Math.abs(o.x - s.x) < 0.22) {
-        o.stun = 1.2;
-        const sc = scrOf(o);
-        splats(o, 14);
+        const coco = s.kind === 'coco';
+        o.stun = coco ? 1.4 : 1.2;
+        splats(o, 14, coco ? '#6b4423' : '#f4a261');
         if (s.owner.isPlayer || o.isPlayer) AU.splat();
-        hurt(o, 22, s.owner, Math.sign(o.x - s.x) || 1, 'spit');
-        if (o.isPlayer) txt(W / 2, H * 0.5, '被咸鱼糊脸！', '#ffb4a2', 32);
+        hurt(o, coco ? WEAPONS.coco.dmg : 22, s.owner, Math.sign(o.x - s.x) || 1, coco ? 'coco' : 'spit');
+        if (o.isPlayer) txt(W / 2, H * 0.5, coco ? '被椰子砸中！' : '被咸鱼糊脸！', '#ffb4a2', 32);
         s.life = 0; break;
       }
     }
@@ -1168,6 +1308,7 @@ function paint(geo, color) {
   g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
   return g;
 }
+function shadeHex(hex, k) { _c.set(hex); if (k < 0) _c.multiplyScalar(1 + k); else _c.lerp(new THREE.Color('#ffffff'), k); return '#' + _c.getHexString(); }
 function part(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   const g = paint(geo, color);
   _q.setFromEuler(_e.set(rx, ry, rz));
@@ -1209,7 +1350,49 @@ GEO.fish = merge([
 GEO.oil = new THREE.CircleGeometry(1, 28);
 Object.values(GEO).forEach((g) => { g.userData.keep = true; });
 const FLAME = new THREE.MeshBasicMaterial({ color: '#7fdcff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+// 村子上空的彩旗串
+GEO.bunting = merge((() => {
+  const ps = [];
+  for (const sx of [-1, 1]) ps.push(part(Cy(0.07, 0.09, 7.4, 6), '#e8e8e8', sx * (HALF + 1.3), 3.7, 0));
+  const cols = ['#e63946', '#ffd166', '#06d6a0', '#118ab2', '#ff8fab', '#ffffff'];
+  for (let k = 0; k <= 16; k++) {
+    const t = k / 16, x = lerp(-(HALF + 1.3), HALF + 1.3, t), y = 7 - Math.sin(t * Math.PI) * 1.1;
+    ps.push(part(Co(0.26, 0.55, 3), cols[k % cols.length], x, y - 0.32, 0, Math.PI, 0, 0, 1, 1, 0.25));
+  }
+  ps.push(part(Bx(HALF * 2 + 2.6, 0.03, 0.03), '#dddddd', 0, 6.6, 0));
+  return ps;
+})());
+GEO.tuft = merge([0, 1, 2, 3].map((k) => part(Co(0.07, 0.7 + (k % 2) * 0.25, 4), (x, y) => (y > 0.1 ? '#7fbf4d' : '#4f8a34'), Math.cos(k * 1.7) * 0.12, 0.35, Math.sin(k * 1.7) * 0.12, Math.cos(k * 2.3) * 0.25, 0, Math.sin(k * 2.3) * 0.25)));
+GEO.dune = merge([0, 1, 2, 3].map((k) => part(Co(0.05, 0.8 + (k % 2) * 0.3, 4), (x, y) => (y > 0.1 ? '#d6c27a' : '#a8935a'), Math.cos(k * 1.7) * 0.12, 0.4, Math.sin(k * 1.7) * 0.12, Math.cos(k * 2.3) * 0.3, 0, Math.sin(k * 2.3) * 0.3)));
+GEO.flower = merge([
+  part(Cy(0.015, 0.015, 0.5, 4), '#4f8a34', 0, 0.25, 0),
+  ...[0, 1, 2, 3, 4].map((k) => part(Sp(0.07, 6, 4), '#ff7aa2', Math.cos(k * 1.26) * 0.08, 0.52, Math.sin(k * 1.26) * 0.08)),
+  part(Sp(0.05, 6, 4), '#ffd166', 0, 0.54, 0)
+]);
+GEO.crate = new THREE.BoxGeometry(1.15, 1.15, 1.15);
+GEO.crate.userData.keep = true;
+GEO.gullBody = merge([part(Sp(1, 10, 8), '#f5f5f5', 0, 0, 0, 0, 0, 0, 0.14, 0.12, 0.42), part(Co(0.05, 0.18, 6), '#f4a261', 0, 0.02, -0.5, -Math.PI / 2, 0, 0, 1, 1, 1), part(Co(0.12, 0.25, 4), '#d0d4d8', 0, 0, 0.45, Math.PI / 2, 0, 0, 1, 1, 0.3)]);
+GEO.gullWing = merge([part(Sp(1, 10, 6), (x) => (Math.abs(x) > 0.7 ? '#2b2d33' : '#cfd4da'), 0.45, 0, 0, 0, 0, 0, 0.5, 0.03, 0.16)]);
+// 武器模型（挂在翅膀上）
+const WGEO = {
+  board: merge([part(Sp(1, 18, 10), (x) => (Math.abs(x) < 0.15 ? '#f72585' : '#4cc9f0'), 0, -1.0, 0.3, 0, 0, 0, 0.06, 0.95, 0.27)]),
+  rod: merge([part(Cy(0.018, 0.03, 2.8, 6), '#4a3220', 0, 0.2, -1.0, -1.15, 0, 0, 1, 1, 1), part(Cy(0.08, 0.08, 0.08, 10), '#c0c6cc', 0.06, -0.38, -0.02, 0, 0, Math.PI / 2), part(Cy(0.004, 0.004, 1.4, 3), '#eeeeee', 0, 0.6, -2.3, 0.3, 0, 0)]),
+  coco: merge([part(Sp(0.2, 14, 10), (x, y) => (y < -0.1 ? '#4e3218' : '#6b4423'), 0, -0.55, 0.42), part(Sp(0.03, 6, 4), '#2a1a0c', 0.08, -0.45, 0.28)]),
+  whipL: null, whipR: null
+};
+for (const s2 of [-1, 1]) {
+  const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.42, 0.42), new THREE.Vector3(s2 * 0.25, -0.95, 0.7), new THREE.Vector3(s2 * 0.12, -1.45, 1.0), new THREE.Vector3(s2 * 0.42, -1.9, 1.25)]), 18, 0.05, 6, false);
+  WGEO[s2 < 0 ? 'whipL' : 'whipR'] = merge([part(tube, '#2f8f46'), part(Sp(1, 8, 6), '#3fa65a', s2 * 0.42, -1.95, 1.28, 0, 0, 0, 0.12, 0.05, 0.2)]);
+}
+Object.values(WGEO).forEach((g) => { g.userData.keep = true; });
+const qTex = canvasTex(128, 128, (g) => {
+  const grd = g.createLinearGradient(0, 0, 128, 128); grd.addColorStop(0, '#ffcf3f'); grd.addColorStop(1, '#ff7b1c');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#7a3b00'; g.lineWidth = 8; g.strokeRect(4, 4, 120, 120);
+  g.fillStyle = '#ffffff'; g.font = '900 92px sans-serif'; g.textAlign = 'center'; g.lineWidth = 8; g.strokeText('?', 64, 98); g.fillText('?', 64, 98);
+});
 const MAT = {
+  crate: new THREE.MeshStandardMaterial({ map: qTex, emissive: '#ff9f1c', emissiveMap: qTex, emissiveIntensity: 0.55, roughness: 0.4 }),
   fish: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.45 }),
   gold: new THREE.MeshStandardMaterial({ color: '#ffcc33', roughness: 0.2, metalness: 1, emissive: '#8a5a00', emissiveIntensity: 0.7 }),
   oil: new THREE.MeshPhysicalMaterial({ color: '#191325', roughness: 0.05, metalness: 0.3, iridescence: 1, iridescenceIOR: 1.7 })
@@ -1292,6 +1475,18 @@ function propGeo(type) {
       }
       break;
     }
+    case 'container': {
+      const cols = ['#d1495b', '#00798c', '#edae49', '#30638e', '#66a182'];
+      const c1 = cols[(Math.random() * cols.length) | 0], c2 = cols[(Math.random() * cols.length) | 0];
+      ps.push(part(Bx(6, 2.6, 2.4), (x, y) => (Math.floor((x + 3) / 0.3) % 2 ? c1 : shadeHex(c1, -0.15)), 0, 1.3, 0));
+      ps.push(part(Bx(6, 2.6, 2.4), (x, y) => (Math.floor((x + 3) / 0.3) % 2 ? c2 : shadeHex(c2, -0.15)), 0.4, 3.9, 0.1, 0, 0.12, 0));
+      break;
+    }
+    case 'crane':
+      ps.push(part(Bx(0.8, 22, 0.8), '#e9a23b', -3, 11, 0), part(Bx(0.8, 22, 0.8), '#e9a23b', 3, 11, 0));
+      ps.push(part(Bx(7, 0.8, 0.8), '#e9a23b', 0, 14, 0), part(Bx(1, 1, 24), '#e9a23b', 0, 22.4, -6));
+      ps.push(part(Bx(2.6, 2.2, 2.6), '#c0392b', 0, 23.2, 4), part(Cy(0.04, 0.04, 9, 4), '#333333', 0, 18, -16));
+      break;
     case 'pillar':
       ps.push(part(Bx(1.5, 34, 1.5), '#c4ccd6', 0, 17, 0), part(Bx(2, 1.4, 2), '#c2410c', 0, 34.7, 0));
       ps.push(part(Bx(0.5, 0.5, 0.5), '#ff3b3b', 0, 35.6, 0));
@@ -1659,6 +1854,14 @@ function buildRiderModel(def) {
     const piv = new THREE.Group(); piv.position.set(s * 0.36, 0.7, 0.06); bird.add(piv);
     addMesh(piv, GEO.sphere, wingM, s * 0.0, -0.18, 0.1, 0.35, 0, 0, 0.085, 0.32, 0.46);
     addMesh(piv, GEO.sphere, black, s * 0.01, -0.36, 0.44, 0.7, 0, 0, 0.065, 0.13, 0.2);
+    const wset = {};
+    for (const type of WEAPON_KEYS) {
+      const g2 = type === 'whip' ? (s < 0 ? WGEO.whipL : WGEO.whipR) : WGEO[type];
+      const wm = new THREE.Mesh(g2, VCOL); wm.castShadow = true; wm.visible = false; wm.userData.noOutline = true;
+      if (type === 'board' || type === 'rod' || type === 'coco') wm.position.x = s * 0.08;
+      piv.add(wm); wset[type] = wm;
+    }
+    piv.userData.weapons = wset;
     wings.push(piv);
   }
   for (const s of [-1, 1]) {
@@ -1834,29 +2037,108 @@ function buildWorld() {
   const addMeshTo = (geo, m, recv = true) => { const me = new THREE.Mesh(geo, m); me.receiveShadow = recv; me.userData.span = [spanA, spanB]; grp.add(me); return me; };
   let spanA = 0, spanB = 0;
   const concrete = ownMat(new THREE.MeshStandardMaterial({ color: '#b8bec7', roughness: 0.85, side: THREE.DoubleSide }));
-  for (let a = 0; a < n; a += CH) {
-    const b = Math.min(n, a + CH);
+  const zoneOf = (i) => G.segs[Math.min(i, n - 1)].zone;
+  const railM = mat('#d6dce4', { metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide });
+  const rails = (a, b, sides) => { for (const sd of sides) for (const hy of [0.55, 0.95]) { const o = sd * HALF * 1.12; addMeshTo(strip(a, b, 2, [{ o, dy: hy }, { o, dy: hy + 0.14 }], 10), railM, false); } };
+  const mirror = (cols, sd) => (sd > 0 ? cols : cols.slice().reverse().map((c) => ({ ...c, o: -c.o })));
+  const grassA = new THREE.Color(T.grassC[0]), grassB = new THREE.Color(T.grassC[1]);
+  const rockA = new THREE.Color(T.rockC[0]), rockB = new THREE.Color(T.rockC[1]);
+  const pave = [new THREE.Color('#a3a4a8'), new THREE.Color('#86888d')];
+  const noise = (base, amp, k) => (i, cy) => base + (hash(i * 3.1 + k * 17) - 0.5) * amp;
+  const tunnelM = ownMat(new THREE.MeshStandardMaterial({ color: '#d4d7dc', roughness: 0.75, emissive: '#2a2c30', side: THREE.DoubleSide }));
+  const RW = HALF + 1.5, ARCH = 5.6;
+  const archY = (t) => ARCH * Math.pow(Math.sin(t), 0.55);
+  const moundCols = [[-70, -2.5], [-34, 9], [-17, 14], [-(RW + 0.6), 8], [0, 8.6], [RW + 0.6, 8], [17, 14], [34, 9], [70, -2.5]];
+  const tunnelLights = [];
+  const portals = [];
+  for (let a = 0; a < n;) {
+    let b = a;
+    const z = zoneOf(a);
+    while (b < n && zoneOf(b) === z && b - a < CH) b++;
     spanA = a; spanB = b;
     addMeshTo(strip(a, b, 1, [{ o: -HALF, u: 0, dy: 0.02 }, { o: HALF, u: 1, dy: 0.02 }], 24), roadM);
     addMeshTo(strip(a, b, 1, [{ o: -HALF - 0.9, u: 0, dy: 0.05 }, { o: -HALF, u: 1, dy: 0.05 }], 4), curbM);
     addMeshTo(strip(a, b, 1, [{ o: HALF, u: 0, dy: 0.05 }, { o: HALF + 0.9, u: 1, dy: 0.05 }], 4), curbM);
-    if (T.walls) {
+    if (z === 'bridge') {
       addMeshTo(strip(a, b, 2, [{ o: -HALF - 1.7, dy: 0.04 }, { o: -HALF - 0.9, dy: 0.04 }], 10), concrete);
       addMeshTo(strip(a, b, 2, [{ o: HALF + 0.9, dy: 0.04 }, { o: HALF + 1.7, dy: 0.04 }], 10), concrete);
       addMeshTo(strip(a, b, 2, [{ o: -HALF - 1.7, dy: -1.8 }, { o: -HALF - 1.7, dy: 0.04 }], 10), concrete, false);
       addMeshTo(strip(a, b, 2, [{ o: HALF + 1.7, dy: 0.04 }, { o: HALF + 1.7, dy: -1.8 }], 10), concrete, false);
       addMeshTo(strip(a, b, 2, [{ o: -HALF - 1.7, dy: -1.8 }, { o: HALF + 1.7, dy: -1.8 }], 10), concrete, false);
-      const railM = mat('#d6dce4', { metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide });
-      for (const s of [-1, 1]) for (const hy of [0.55, 0.95]) {
-        const o = s * HALF * 1.12;
-        addMeshTo(strip(a, b, 2, [{ o, dy: hy }, { o, dy: hy + 0.14 }], 10), railM, false);
-      }
+      rails(a, b, [-1, 1]);
+    } else if (z === 'cliff') {
+      // 一侧岩壁直上，一侧陡坡下海，海那边有护栏
+      const sd = G.segs[a].cliffSide;
+      const wall = [{ o: HALF + 0.9, dy: 0, c: grassA }, { o: HALF + 2.4, dy: 0.2, c: grassB }, { o: HALF + 3.6, dy: noise(3.5, 2.5, 1), c: rockA },
+        { o: HALF + 6.5, dy: noise(11, 4, 2), c: rockB }, { o: HALF + 10.5, dy: noise(19, 5, 3), c: rockA }, { o: HALF + 18, dy: noise(27, 6, 4), c: rockB }, { o: HALF + 40, dy: noise(32, 8, 5), c: grassB }];
+      const drop = [{ o: HALF + 0.9, dy: 0, c: grassA }, { o: HALF + 3, dy: -0.3, c: grassA }, { o: HALF + 5.5, dy: noise(-6, 2, 6), c: rockA }, { o: HALF + 14, dy: seaRel, c: rockB }, { o: HALF + 30, dy: (i, cy) => seaY - cy - 3, c: rockB }];
+      addMeshTo(strip(a, b, 2, mirror(wall, sd), 7, true, 0.1), VCOL_FLAT);
+      addMeshTo(strip(a, b, 2, mirror(drop, -sd), 7, true, 0.08), VCOL_FLAT);
+      rails(a, b, [-sd]);
+    } else if (z === 'tunnel') {
+      const arch = [];
+      for (let k = 0; k <= 16; k++) { const t = Math.PI - k / 16 * Math.PI; arch.push({ o: Math.cos(t) * RW, dy: 0.04 + archY(t), u: k / 16 }); }
+      const tm = addMeshTo(strip(a, b, 2, arch, 8), tunnelM);
+      tm.castShadow = true;
+      const mound = moundCols.map(([o, dy], k) => ({ o, dy: Math.abs(o) > 60 ? (i, cy) => Math.min(dy, seaY - cy + 1) : noise(dy, 1.6, k + 9), c: Math.abs(o) < 20 ? rockA : grassA }));
+      const mm = addMeshTo(strip(a, b, 2, mound, 9, true, 0.08), VCOL_FLAT);
+      mm.castShadow = true;
+      for (let i = a + 4; i < b; i += 10) tunnelLights.push(i);
+      if (a === 0 || zoneOf(a - 1) !== 'tunnel') portals.push(a);
+      if (b >= n || zoneOf(b) !== 'tunnel') portals.push(b);
     } else {
-      const L = [{ o: -HALF - 85, dy: seaRel, c: g2 }, { o: -HALF - 30, dy: -1.6, c: g2 }, { o: -HALF - 9, dy: -0.3, c: g1 }, { o: -HALF - 0.9, dy: 0, c: g1 }].map((c) => ({ ...c, u: c.o / 7 }));
+      const [ga, gb] = z === 'village' || z === 'forest' ? [grassA, grassB] : z === 'harbor' ? pave : [g1, g2];
+      const L = [{ o: -HALF - 85, dy: seaRel, c: gb }, { o: -HALF - 30, dy: -1.6, c: gb }, { o: -HALF - 9, dy: -0.3, c: ga }, { o: -HALF - 0.9, dy: 0, c: ga }].map((c) => ({ ...c, u: c.o / 7 }));
       const Rr = L.slice().reverse().map((c) => ({ ...c, o: -c.o }));
       addMeshTo(strip(a, b, 2, L, 7, true, 0.025), GROUND);
       addMeshTo(strip(a, b, 2, Rr, 7, true, 0.025), GROUND);
     }
+    a = b;
+  }
+  // 隧道口：山体截面挖出拱形洞口
+  const portalShape = (() => {
+    const sh = new THREE.Shape();
+    sh.moveTo(moundCols[0][0], -3);
+    moundCols.forEach(([o, dy]) => sh.lineTo(o, dy + 0.6));
+    sh.lineTo(moundCols[moundCols.length - 1][0], -3);
+    sh.lineTo(RW, -3); sh.lineTo(RW, 0);
+    const hole = [];
+    for (let k = 0; k <= 20; k++) { const t = k / 20 * Math.PI; hole.push([Math.cos(t) * (RW + 0.2), archY(t) + 0.2]); }
+    hole.forEach(([x, y]) => sh.lineTo(x, y));
+    sh.lineTo(-RW, -3);
+    sh.closePath();
+    return sh;
+  })();
+  const portalM = ownMat(new THREE.MeshStandardMaterial({ color: '#8d877d', roughness: 0.95, side: THREE.DoubleSide }));
+  for (const pi of portals) {
+    trackPos(pi * SEG, 0, TP);
+    const pm = new THREE.Mesh(new THREE.ShapeGeometry(portalShape), portalM);
+    pm.position.set(TP.x, TP.y, TP.z); pm.rotation.y = -TP.h; pm.castShadow = true; pm.receiveShadow = true; pm.userData.span = [pi - 5, pi + 5];
+    grp.add(pm);
+  }
+  if (tunnelLights.length) {
+    const tl = new THREE.InstancedMesh(GEO.box, new THREE.MeshBasicMaterial({ color: '#fff1c0' }), tunnelLights.length * 2);
+    tunnelLights.forEach((i, k) => {
+      for (const sd of [0, 1]) {
+        const t = sd ? Math.PI * 0.62 : Math.PI * 0.38;
+        trackPos(i * SEG, Math.cos(t) * RW / HALF, TP);
+        _q.setFromEuler(_e.set(0, -TP.h, (sd ? -1 : 1) * 0.6));
+        _m4.compose(_p.set(TP.x, TP.y + archY(t) - 0.1, TP.z), _q, _s.set(0.3, 0.08, 2.2));
+        tl.setMatrixAt(k * 2 + sd, _m4);
+      }
+    });
+    grp.add(tl);
+  }
+  // 跳台
+  const rampTex = canvasTex(128, 64, (g) => { g.fillStyle = '#ffd60a'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#111'; for (let x = -64; x < 128; x += 32) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 16, 64); g.lineTo(x + 48, 0); g.lineTo(x + 32, 0); g.fill(); } }, true);
+  const rampM = ownMat(new THREE.MeshStandardMaterial({ map: rampTex, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }));
+  for (const ri of G.ramps || []) {
+    spanA = ri; spanB = ri + 6;
+    addMeshTo(strip(ri, ri + 6, 1, [{ o: -HALF + 0.2, u: 0, dy: (i) => 0.04 + (i - ri) / 6 * 0.95 }, { o: HALF - 0.2, u: 3, dy: (i) => 0.04 + (i - ri) / 6 * 0.95 }], 3), rampM);
+    addMeshTo(strip(ri + 6, ri + 6, 1, [{ o: -HALF + 0.2, dy: 0.02 }, { o: -HALF + 0.2, dy: 0.99 }], 3), rampM, false);
+    trackPos((ri + 6) * SEG, 0, TP);
+    const lip = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 - 0.4, 0.97), rampM);
+    lip.position.set(TP.x, TP.y + 0.5, TP.z); lip.rotation.y = -TP.h; lip.userData.span = [ri, ri + 6]; grp.add(lip);
   }
   // 起终点：地面棋盘格 + 拱门
   const gateAt = (segI, label) => {
@@ -1915,6 +2197,33 @@ function buildWorld() {
     im.receiveShadow = false;
     grp.add(im);
   }
+  // 村子和渔港上空的彩旗、路边的草丛和野花
+  const decor = { bunting: [], tuft: [], dune: [], flower: [] };
+  for (let i = 30; i < n - 40; i++) {
+    const zz = G.segs[i].zone;
+    if ((zz === 'village' || zz === 'harbor') && i % 38 === 12) decor.bunting.push([i, 0, 0, 1]);
+    if (zz === 'village' || zz === 'forest') {
+      for (let k = 0; k < 3; k++) { const sd = hash(i * 7 + k) < 0.5 ? -1 : 1, lat = sd * (1.25 + hash(i * 11 + k) * 2.6); decor[hash(i * 13 + k) < 0.22 && !T.night ? 'flower' : 'tuft'].push([i + hash(i + k), lat, hash(i * 5 + k) * 6, 0.8 + hash(i * 3 + k) * 0.7]); }
+    } else if (zz === 'beach') {
+      for (let k = 0; k < 2; k++) { const sd = hash(i * 7 + k) < 0.5 ? -1 : 1, lat = sd * (1.3 + hash(i * 11 + k) * 2.4); decor.dune.push([i + hash(i + k), lat, hash(i * 5 + k) * 6, 0.8 + hash(i * 3 + k) * 0.8]); }
+    }
+  }
+  for (const type in decor) {
+    const all = decor[type];
+    for (let c0 = 0; c0 < n; c0 += CHUNK) {
+      const list = all.filter(([i]) => i >= c0 && i < c0 + CHUNK);
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(GEO[type], VCOL, list.length);
+      list.forEach(([i, lat, yaw, sc], k) => {
+        trackPos(i * SEG, lat, TP);
+        _q.setFromEuler(_e.set(0, type === 'bunting' ? -TP.h : yaw, 0));
+        _m4.compose(_p.set(TP.x, TP.y + (type === 'bunting' ? 0 : terrainDy(lat * HALF)), TP.z), _q, _s.set(sc, sc, sc));
+        im.setMatrixAt(k, _m4);
+      });
+      im.castShadow = type === 'bunting'; im.userData.span = [c0, c0 + CHUNK];
+      grp.add(im);
+    }
+  }
   if (T.walls) {
     // 桥墩
     const piers = [];
@@ -1949,6 +2258,19 @@ function buildWorld() {
       if (T.walls && s > 0 && R3() < 0.7) city.push([x, z, rad]); else isl.push([x, z, rad, 18 + R3() * 70]);
     }
   }
+  const sails = [];
+  for (let i = 60; i < n; i += 70) {
+    if (R3() < 0.4) continue;
+    const sd = G.segs[i].zone === 'cliff' ? -G.segs[i].cliffSide : (R3() < 0.5 ? -1 : 1);
+    const lat = sd * (24 + R3() * 50), h = PATH.h[i];
+    const x = PATH.x[i] + Math.cos(h) * lat * HALF, z = PATH.z[i] + Math.sin(h) * lat * HALF;
+    if (clear(x, z, 10)) sails.push([x, z, R3() * 6]);
+  }
+  if (sails.length) {
+    const bim = new THREE.InstancedMesh(propGeo('boat'), VCOL, sails.length);
+    sails.forEach(([x, z, yaw], k) => { _q.setFromEuler(_e.set(0, yaw, 0)); _m4.compose(_p.set(x, seaY + 0.2, z), _q, _s.set(1.4, 1.4, 1.4)); bim.setMatrixAt(k, _m4); });
+    grp.add(bim);
+  }
   if (isl.length) {
     const ig = merge([part(Co(1, 1, 8), T.island, 0, 0.5, 0)]);
     ig.userData.keep = false;
@@ -1965,7 +2287,7 @@ function buildWorld() {
   }
   // 鱼 / 金鱼 / 油污
   W3.items = [];
-  const lists = { fish: [], gold: [], oil: [] };
+  const lists = { fish: [], gold: [], oil: [], crate: [] };
   G.segs.forEach((s) => s.items.forEach((it) => lists[it.type].push(it)));
   const mkIM = (geo, m, list) => {
     const im = new THREE.InstancedMesh(geo, m, Math.max(1, list.length));
@@ -1975,7 +2297,7 @@ function buildWorld() {
     grp.add(im);
     return im;
   };
-  mkIM(GEO.fish, MAT.fish, lists.fish); mkIM(GEO.fish, MAT.gold, lists.gold); mkIM(GEO.oil, MAT.oil, lists.oil);
+  mkIM(GEO.fish, MAT.fish, lists.fish); mkIM(GEO.fish, MAT.gold, lists.gold); mkIM(GEO.oil, MAT.oil, lists.oil); mkIM(GEO.crate, MAT.crate, lists.crate);
   // 车流
   const used = { truck: 0, trike: 0 };
   TRAFFIC_POOL.truck.concat(TRAFFIC_POOL.trike).forEach((m) => { m.visible = false; });
@@ -1990,7 +2312,8 @@ function buildWorld() {
   for (const r of G.riders) { r.model = modelFor(r.def); r.model.visible = true; }
   const P = G.player;
   if (headlight.parent) headlight.parent.remove(headlight);
-  if (T.night) { const u = P.model.userData; u.bikeLean.add(headlight); headlight.position.set(0, 1.15, -1.1); u.bikeLean.add(headlight.target); headlight.target.position.set(0, 0, -14); }
+  { const u = P.model.userData; u.bikeLean.add(headlight); headlight.position.set(0, 1.15, -1.1); u.bikeLean.add(headlight.target); headlight.target.position.set(0, 0, -14); headlight.intensity = T.night ? 60 : 0; }
+  W3.base.sun = T.sunInt; W3.dark = 0;
   SHOTS.forEach((m) => { m.visible = false; });
   PARTS.length = 0;
   camInit = false;
@@ -2000,7 +2323,8 @@ function warmup() {
   const restore = [];
   const show = (o) => { restore.push([o, o.visible]); o.visible = true; };
   SHOTS.forEach(show);
-  MODELS.forEach((m) => { const u = m.userData; show(m); u.flames.forEach(show); show(u.stars); show(u.warn); });
+  MODELS.forEach((m) => { const u = m.userData; show(m); u.flames.forEach(show); show(u.stars); show(u.warn); u.wings.forEach((w) => Object.values(w.userData.weapons).forEach(show)); });
+  GULLS.forEach(show);
   TRAFFIC_POOL.truck.concat(TRAFFIC_POOL.trike).forEach(show);
   if (W3.group) W3.group.children.forEach(show);
   OUTLINE_MESHES.forEach(show);
@@ -2019,9 +2343,9 @@ function setItemMatrix(it, t) {
       _q.premultiply(_q2.setFromEuler(_e.set(0, -TP.h, 0)));
       _m4.compose(_p.set(TP.x, TP.y + 0.06, TP.z), _q, _s.set(2.2, 1.4, 1));
     } else {
-      const bob = 0.6 + Math.sin(t * 4 + it.z) * 0.15;
+      const bob = (it.type === 'crate' ? 0.9 : 0.6) + Math.sin(t * 4 + it.z) * 0.15;
       _q.setFromEuler(_e.set(0, -TP.h + t * 2.5 + it.z, 0));
-      const sc = it.type === 'gold' ? 1.9 : 1.5;
+      const sc = it.type === 'gold' ? 1.9 : it.type === 'crate' ? 1 : 1.5;
       _m4.compose(_p.set(TP.x, TP.y + bob, TP.z), _q, _s.set(sc, sc, sc));
     }
   }
@@ -2036,8 +2360,9 @@ function poseRider(r, dt) {
   const u = m.userData;
   const crash = r.state === 'crash' && r.fly;
   trackPos(r.z, crash ? r.x + r.fly.bx : r.x, TP);
-  m.position.set(TP.x, TP.y, TP.z);
-  m.rotation.y = -TP.h; m.rotation.x = crash ? 0 : TP.p;
+  const up = crash ? 0 : r.air ? r.air.h : r.lift;
+  m.position.set(TP.x, TP.y + up, TP.z);
+  m.rotation.y = -TP.h; m.rotation.x = crash ? 0 : r.air ? clamp(r.air.vy * 0.035, -0.4, 0.4) : r.lift > 0 ? TP.p + 0.16 : TP.p;
   const k = 1 - Math.exp(-dt * 12);
   const wob = r.wobble > 0 ? Math.sin(G.time * 30) * 0.28 * r.wobble : 0;
   const roll = -r.steer * 0.32 + wob;
@@ -2053,7 +2378,7 @@ function poseRider(r, dt) {
     u.bikeLean.rotation.z = lerp(u.bikeLean.rotation.z, roll, k); u.bikeLean.position.y = lerp(u.bikeLean.position.y, 0, k);
     u.birdLean.position.set(0, Math.abs(Math.sin(G.time * 20 + r.z * 0.001)) * 0.03 * Math.min(1, r.speed / BASE_MAX), 0);
     u.birdLean.rotation.set(0, 0, lerp(u.birdLean.rotation.z, roll * 1.15, k));
-    const p = r.atk > 0 ? clamp(1 - r.atk / 0.26, 0, 1) : 0;
+    const p = r.atk > 0 ? clamp(1 - r.atk / (r.atkDur || 0.26), 0, 1) : 0;
     const ang = Math.sin(p * Math.PI) * 1.75;
     u.wings.forEach((w, i) => {
       const s = i ? 1 : -1;
@@ -2078,15 +2403,46 @@ function poseRider(r, dt) {
   u.stars.visible = (r.stun > 0 && !crash) || (crash && r.fly.t > 1.1);
   u.stars.rotation.y = G.time * 6;
   u.warn.visible = r.windup > 0;
+  if (r.atk > 0 || r.windup > 0) r.wSide = Math.sign(r.atkSide) || 1;
+  const wside = r.wSide || 1;
+  u.wings.forEach((w, i) => { const sd = i ? 1 : -1, ws = w.userData.weapons; for (const t in ws) ws[t].visible = !!r.weapon && !crash && r.weapon.type === t && sd === wside; });
   m.visible = !(r.inv > 0 && Math.floor(G.time * 14) % 2 === 0);
+}
+// 海鸥：在玩家前方的天空里慢慢飞，被超过后在前面重新出现
+const GULLS = Array.from({ length: 12 }, (_, k) => {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(GEO.gullBody, VCOL); g.add(body);
+  const wl = new THREE.Mesh(GEO.gullWing, VCOL), wr = new THREE.Mesh(GEO.gullWing, VCOL);
+  wr.scale.x = -1; wl.position.x = 0.08; wr.position.x = -0.08; g.add(wl, wr);
+  g.userData = { wl, wr, z: 0, x: 0, h: 0, ph: Math.random() * 6, sp: 0.55 + Math.random() * 0.15 };
+  g.scale.setScalar(2.2); g.visible = false; scene.add(g);
+  return g;
+});
+function updateGulls(dt) {
+  const P = G.player, T = G.T;
+  const on = !T.night && !T.rain;
+  for (const g of GULLS) {
+    const u = g.userData;
+    g.visible = on;
+    if (!on) continue;
+    if (!u.z || u.z < P.z - 3000 || u.z > P.z + 90000) { u.z = P.z + rand(16000, 60000); u.x = rand(-4, 4); u.h = rand(10, 28); }
+    u.z += Math.max(P.speed, BASE_MAX * 0.6) * u.sp * dt;
+    u.ph += dt * 7;
+    trackPos(u.z, u.x, TP);
+    g.position.set(TP.x, TP.y + u.h + Math.sin(u.ph * 0.3) * 1.5, TP.z);
+    g.rotation.set(0, -TP.h, Math.sin(u.ph * 0.25) * 0.2);
+    const f = Math.sin(u.ph) * 0.6;
+    u.wl.rotation.z = f; u.wr.rotation.z = -f;
+  }
 }
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _A = {}, _B = {};
 function updateCamera(dt) {
   const P = G.player, crash = P.state === 'crash';
   trackPos(Math.max(0, P.z - (crash ? 2600 : 1450)), P.x * 0.82, _A);
   trackPos(P.z + 2300, P.x * 0.6, _B);
-  _v1.set(_A.x, _A.y + (crash ? 4.8 : 3.25), _A.z);
-  _v2.set(_B.x, _B.y + 1.0, _B.z);
+  const airH = P.air ? P.air.h * 0.65 : 0;
+  _v1.set(_A.x, _A.y + (crash ? 4.8 : 3.25) + airH, _A.z);
+  _v2.set(_B.x, _B.y + 1.0 + airH * 0.5, _B.z);
   if (!camInit) { camPos.copy(_v1); camLook.copy(_v2); camInit = true; }
   camPos.lerp(_v1, 1 - Math.exp(-dt * 9));
   camLook.lerp(_v2, 1 - Math.exp(-dt * 12));
@@ -2148,7 +2504,12 @@ function render3D(dt) {
   trackPos(P.z, P.x, TP);
   sun.position.set(TP.x + SUN_DIR.x * 90, TP.y + SUN_DIR.y * 90, TP.z + SUN_DIR.z * 90);
   sun.target.position.set(TP.x, TP.y, TP.z); sun.target.updateMatrixWorld();
-  hemi.intensity = (W3.base.hemi || 1) + G.flash * 2.5;
+  const inTunnel = segAt(P.z).zone === 'tunnel';
+  W3.dark = lerp(W3.dark || 0, inTunnel ? 1 : 0, 1 - Math.exp(-dt * 4));
+  hemi.intensity = (W3.base.hemi || 1) * (1 - W3.dark * 0.45) + G.flash * 2.5;
+  sun.intensity = (W3.base.sun || 2) * (1 - W3.dark * 0.75);
+  headlight.intensity = T.night ? 60 : W3.dark * 70;
+  updateGulls(dt);
   if (rain.visible) {
     const a = rainGeo.attributes.position.array, wind = G.wind * 6;
     for (let i = 0; i < RAIN_N; i++) {
@@ -2169,7 +2530,8 @@ function render3D(dt) {
     const crash = r.state === 'crash' && r.fly;
     trackPos(r.z, crash ? r.x + r.fly.x : r.x, TP);
     const dist = camera.position.distanceTo(_v1.set(TP.x, TP.y, TP.z));
-    const top = toScreen(TP.x, TP.y + 3.0, TP.z), bot = toScreen(TP.x, TP.y, TP.z);
+    const up = !crash && r.air ? r.air.h : 0;
+    const top = toScreen(TP.x, TP.y + 3.0 + up, TP.z), bot = toScreen(TP.x, TP.y + up, TP.z);
     if (top.z < 1 && bot.z < 1 && dist < 260 && bot.x > -120 && bot.x < W + 120) {
       const h = Math.max(6, bot.y - top.y);
       r.scr = { x: bot.x, y: bot.y, w: h * 0.75, h, vis: G.rf };
@@ -2276,7 +2638,9 @@ function drawHUD() {
     ctx.drawImage(FISH_ICON, fx, fy, 26, 12);
   }
   ctx.globalAlpha = 1;
-  if (!isTouch) textOut('J 扇　K 吐　空格 吞', hx, H - 10, 13, 'rgba(255,255,255,0.55)', 'left');
+  const wy = isTouch ? hy + 64 : hy - 34;
+  if (P.weapon) { const w = WEAPONS[P.weapon.type]; textOut(`${w.ic} ${w.name} ×${P.weapon.uses}`, hx, wy, 20, '#ffd34d', 'left'); }
+  if (!isTouch) textOut(P.weapon ? 'J 用武器　K 吐　空格 吞' : 'J 扇　K 吐　空格 吞', hx, H - 10, 13, 'rgba(255,255,255,0.55)', 'left');
   // 速度（触屏时放在进度条下面）
   const kmh = Math.round(P.speed / BASE_MAX * 220);
   const sx = isTouch ? W / 2 + 40 : W - 90, sy = isTouch ? 92 : H - 28;
