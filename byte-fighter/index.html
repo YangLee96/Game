@@ -603,6 +603,7 @@
 </div>
 
 <script src="enemy-sprites.js?v=3" charset="utf-8"></script>
+<script src="hd-pixel.js?v=1" charset="utf-8"></script>
 <script>
 (() => {
 'use strict';
@@ -1003,6 +1004,7 @@ function spawnText(x, y, text, color = '#fff', size = 14) {
 }
 
 function spawnSparks(x, y, color, count = 6) {
+  if (window.HBBHD) HBBHD.flash(x, y, color, 50 + count * 5);
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2, s = 70 + Math.random() * 140;
     particles.push({ kind: 'dot', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, color, life: 0.28, maxLife: 0.28, sz: 4 });
@@ -2115,6 +2117,8 @@ function updateBoss(dt) {
 function px(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
 
 function drawArena() {
+  // 高精度像素渲染层（hd-pixel.js）：窗外、地毯、绿植、电梯；加载失败时退回下面的老画法
+  if (window.HBBHD) { HBBHD.drawArena(ctx, floor, FLOOR_THEMES[floor], worldTime, floorPhase, elevatorOpen); return; }
   const th = FLOOR_THEMES[floor];
   const g = ctx.createLinearGradient(0, 0, 0, 170);
   g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
@@ -2162,6 +2166,7 @@ function drawArena() {
 }
 
 function drawObstacle(o) {
+  if (window.HBBHD) { HBBHD.drawObstacle(ctx, o, worldTime, floor); return; }
   px(o.x + 4, o.y + o.h - 4, o.w, 8, 'rgba(15,23,42,0.22)');
   if (o.type === 'server') {
     px(o.x, o.y - 24, o.w, o.h + 24, '#0f172a');
@@ -2427,6 +2432,16 @@ function render() {
     const m = shakeMag * (shakeTimer / shakeDur);
     ctx.translate((Math.random() - 0.5) * m * 2, (Math.random() - 0.5) * m * 2);
   }
+  // 有人走过 / 冲刺过：在地毯上刷出痕迹
+  if (window.HBBHD) {
+    const actors = gameState === 'TITLE' ? titleParade.slice() : enemies.slice();
+    if (player) actors.push(player);
+    if (boss) actors.push(boss);
+    for (const a of actors) {
+      if (a._hx !== undefined) HBBHD.brush(a.x, a.y, a.x - a._hx, a.y - a._hy, a === player && player.dashTimer > 0 || a === boss);
+      a._hx = a.x; a._hy = a.y;
+    }
+  }
   drawArena();
 
   spawnMarks.forEach(m => {
@@ -2598,6 +2613,9 @@ function render() {
       px(p.x - 4, p.y - 4, 8, 8, p.color || (p.fromPlayer ? '#38bdf8' : '#f43f5e'));
     }
   });
+
+  // 光影后期：光柱、灰尘、夜间照明、辉光、暗角（在对白气泡和飘字之前，保证文字清晰）
+  if (window.HBBHD) HBBHD.post(ctx, floor, worldTime, { obstacles, player, boss, projectiles });
 
   const talkers = gameState === 'TITLE' ? titleParade : enemies;
   talkers.forEach(e => {
