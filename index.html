@@ -742,7 +742,8 @@
   </div>
 </div>
 
-<script src="./byte-fighter/enemy-sprites.js?v=3" charset="utf-8"></script>
+<script src="./byte-fighter/enemy-sprites.js?v=4" charset="utf-8"></script>
+<script src="./byte-fighter/pixel.js?v=1" charset="utf-8"></script>
 <script src="./cosmic-shanhai/shanhai-sprites.js?v=1" charset="utf-8"></script>
 <script>
 (() => {
@@ -795,7 +796,7 @@
       accent: '#ffc53d', accent2: '#ff4d6d',
       cart: '#8a4b12', label: 'linear-gradient(160deg, #ffd34d 0%, #ff9f1c 50%, #22b8ff 100%)',
       tags: ['3D 竞速', '机车格斗', '鹈鹕', '5 条赛道'],
-      desc: '8 只鹈鹕骑机车沿海岸飙车，边飙边扇翅膀。路上捡的鱼存进喉囊：吐出去砸人，或者咕嘟吞下去开氮气。被你扇飞的家伙，下一局会回来找你算账。',
+      desc: '8 只鹈鹕骑摩托比赛，可以漂移、扇人、吐鱼、开氮气。5 条赛道，能联机。被你扇飞的对手下一局会记仇。',
       stats: [['爽快', 10], ['速度', 9], ['动作', 8], ['策略', 4]],
       controls: [['↑↓←→', '驾驶'], ['点左/右', '往那边扇'], ['右键', '吐鱼'], ['Space', '吞鱼加速'], ['P', '暂停']],
       readProgress() {
@@ -1016,7 +1017,7 @@
     const load = (src) => { const im = new Image(); im.src = src; im.onload = () => { drawCartArt(); if (reduceMotion) drawPreview(1.2); }; return im; };
     return {
       riders: Array.from({ length: 8 }, (_, i) => load(`./pelican-rumble/art/rider-${i}.png`)),
-      preview: [load('./pelican-rumble/art/preview-1.jpg'), load('./pelican-rumble/art/preview-2.jpg')]
+      preview: [load('./pelican-rumble/art/preview-1.jpg?v=2'), load('./pelican-rumble/art/preview-2.jpg?v=2')]
     };
   })();
   const artReady = (im) => im && im.complete && im.naturalWidth > 0;
@@ -1168,76 +1169,26 @@
 
   function px(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
 
-  function drawHero(x, y, facing, walk, swinging) {
-    ctx.save();
-    ctx.translate(Math.round(x), Math.round(y));
-    ctx.scale(facing * 1.6, 1.6);
-    const leg = Math.round(Math.sin(walk) * 3);
-    ctx.fillStyle = 'rgba(15,23,42,0.35)';
-    ctx.beginPath(); ctx.ellipse(0, 0, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
-    px(-7, -10 + leg, 5, 10, '#0f172a'); px(2, -10 - leg, 5, 10, '#0f172a');
-    px(-10, -30, 20, 21, '#0f172a'); px(-8, -28, 16, 17, '#0284c7'); px(-3, -28, 6, 15, '#f8fafc');
-    px(1, -22, 4, 6, '#38bdf8');
-    px(-9, -46, 18, 17, '#0f172a'); px(-7, -44, 14, 13, '#fde68a'); px(-9, -48, 18, 6, '#1e293b');
-    px(2, -39, 3, 3, '#0f172a');
-    const off = swinging ? 6 : 0;
-    px(7 + off, -25, 19, 6, '#0f172a'); px(9 + off, -24, 15, 4, '#facc15');
-    ctx.restore();
-  }
-
+  // 直接用游戏里的场景层和角色：320×200 的像素画面整数放大 2 倍
   function drawByteScene(t) {
-    const sky = ctx.createLinearGradient(0, 0, 0, 128);
-    sky.addColorStop(0, '#38bdf8'); sky.addColorStop(1, '#e0f2fe');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, PW, 128);
-    const cloudX = (t * 22) % (PW + 160) - 80;
-    px(cloudX, 24, 72, 14, 'rgba(255,255,255,0.65)'); px(cloudX + 16, 14, 38, 10, 'rgba(255,255,255,0.65)');
-    for (let i = 0; i < 12; i++) { const bh = 34 + ((i * 29) % 52); px(i * 58, 128 - bh, 48, bh, 'rgba(51,65,85,0.28)'); }
-    px(0, 114, PW, 46, '#e2e8f0'); px(0, 112, PW, 4, '#334155');
-    ['#3b82f6', '#06b6d4', '#14b8a6', '#34d399'].forEach((c, i) => px(48 + i * 10, 124, 7, 22, c));
-    px(PW / 2 - 36, 94, 72, 66, '#334155'); px(PW / 2 - 30, 100, 60, 56, '#64748b'); px(PW / 2 - 1, 100, 2, 56, '#1e293b');
-    px(0, 160, PW, PH - 160, '#f1f5f9');
-    ctx.fillStyle = '#cbd5e1';
-    for (let x = 0; x < PW; x += 48) ctx.fillRect(x, 160, 1, PH - 160);
-    for (let y = 160; y < PH; y += 48) ctx.fillRect(0, y, PW, 1);
-    px(70, 200, 106, 36, '#334155'); px(74, 204, 98, 24, '#e2e8f0'); px(88, 194, 18, 12, '#0f172a'); px(90, 196, 14, 8, '#38bdf8');
-
-    const S = window.HBBSprites;
-    const cycle = t % 2.4;
-    const swinging = cycle > 0.7 && cycle < 1.05;
-    const hitFlash = cycle > 0.8 && cycle < 0.96 ? 1 : 0;
-    const heroX = 215 + Math.sin(t * 2.1) * 26, heroY = 312 + Math.cos(t * 1.7) * 12;
-
-    // 背景里冲撞的扫地机器人（带猫）
-    const botX = 80 + ((t * 70) % 480);
-    const actors = [];
-    if (S) {
-      actors.push({ y: 262, draw: () => S.drawEnemy(ctx, { kind: 'bot', x: botX, y: 262, facing: 1, tier: 3, uid: 4, walkAnim: t * 9, moving: true, scale: 1.5 }, t) });
-      actors.push({ y: 300, draw: () => S.drawEnemy(ctx, { kind: 'pm', x: 420 + Math.sin(t * 1.8) * 12, y: 300, facing: -1, tier: 2, uid: 2, walkAnim: t * 7, moving: true, hitFlash, windup: (t % 3.2) > 2.6 ? 1 : 0, talkT: 1, scale: 1.5 }, t) });
-      const slamPhase = t % 3.6;
-      actors.push({ y: 252, draw: () => S.drawEnemy(ctx, { kind: 'brute', x: 540, y: 252, facing: -1, tier: 3, uid: 7, walkAnim: t * 5, moving: false, slamT: slamPhase > 2.8 ? 3.6 - slamPhase : 0, windup: slamPhase > 2.8 ? (slamPhase - 2.8) / 0.8 : 0, scale: 1.25 }, t) });
-      actors.push({ y: 372, draw: () => S.drawEnemy(ctx, { kind: 'bug', x: 330 + Math.sin(t * 3) * 30, y: 372, facing: Math.cos(t * 3) > 0 ? 1 : -1, tier: 2, uid: 1, walkAnim: t * 10, moving: true, scale: 1.6 }, t) });
-    }
-    actors.push({ y: heroY, draw: () => drawHero(heroX, heroY, 1, t * 9, swinging) });
-    actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
-
-    if (swinging) {
-      ctx.save(); ctx.translate(heroX + 18, heroY - 28);
-      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 7;
-      ctx.beginPath(); ctx.arc(0, 0, 54, -0.95, 0.85); ctx.stroke();
-      ctx.restore();
-    }
-    if (cycle >= 0.82 && cycle < 1.45) {
-      const lift = (cycle - 0.82) * 34;
-      ctx.font = '900 18px ui-monospace, monospace'; ctx.textAlign = 'center';
-      ctx.fillStyle = '#0f172a'; ctx.fillText('184!', 422, 196 - lift);
-      ctx.fillStyle = '#facc15'; ctx.fillText('184!', 420, 194 - lift);
-    }
-    // 对话气泡轮播
-    if (S) {
-      const lines = [['pm', 420, 300 - 90, '这个需求很简单', '#a855f7'], ['brute', 540, 252 - 122, '再来一组！', '#ef4444'], ['bot', botX, 262 - 60, '滴滴——', '#38bdf8']];
-      const k = Math.floor(t / 2.2) % lines.length;
-      if ((t % 2.2) < 1.7) { const L = lines[k]; S.drawBubble(ctx, L[1], L[2], L[3], L[4]); }
-    }
+    const S = window.HBBSprites, X = window.PX;
+    if (!S || !X) return;
+    X.mount(ctx, 320, 200, 2, 480, 205);
+    const g = X.begin(0, 0), cyc = t % 2.4, sw = cyc > 0.7 && cyc < 0.95 ? 1 - (cyc - 0.7) / 0.25 : 0, hit = cyc > 0.76 && cyc < 0.9 ? 1 : 0;
+    const hx = 566 + Math.sin(t * 2.1) * 10, hy = 352, slam = t % 3.6, botX = 440 + ((t * 60) % 420);
+    X.arena(1, t, 'WAVES', 0);
+    const A = [
+      [262, () => S.drawEnemy(g, { kind: 'bot', x: botX, y: 262, facing: 1, tier: 3, uid: 4, walkAnim: t * 9, moving: true }, t)],
+      [354, () => S.drawEnemy(g, { kind: 'pm', x: 632 + hit * 4, y: 354, facing: -1, tier: 2, uid: 2, walkAnim: t * 7, moving: true, hitFlash: hit, windup: slam > 2.8 ? 1 : 0, talkT: 1 }, t)],
+      [316, () => S.drawEnemy(g, { kind: 'brute', x: 742, y: 316, facing: -1, tier: 3, uid: 7, walkAnim: t * 5, moving: false, slamT: slam > 2.8 ? 3.6 - slam : 0, windup: slam > 2.8 ? (slam - 2.8) / 0.8 : 0 }, t)],
+      [390, () => S.drawEnemy(g, { kind: 'bug', x: 690 + Math.sin(t * 3) * 22, y: 390, facing: Math.cos(t * 3) > 0 ? 1 : -1, tier: 2, uid: 1, walkAnim: t * 10, moving: true }, t)],
+      [hy, () => { S.ring(g, hx, hy, 18, 7, 2, '#67e8f9'); S.drawHero(g, { x: hx, y: hy, facing: 1, aim: 0.05, walkAnim: t * 9, moving: true, weapon: 'sword', slash: sw }, t); if (sw > 0) S.drawSlash(g, hx, hy - 20, 0.05, 78, 1 - sw, true, '#f59e0b'); }]
+    ];
+    A.sort((a, b) => a[0] - b[0]).forEach(a => a[1]());
+    if (cyc > 0.78 && cyc < 1.4) X.number(636, 292 - (cyc - 0.78) * 24, '184', '#fde047', true);
+    const c = X.end(), lines = [[632, 288, '这个需求很简单', '#a855f7'], [742, 214, '再来一组！', '#ef4444'], [botX, 224, '滴滴——', '#38bdf8']], L = lines[Math.floor(t / 2.2) % 3];
+    if (t % 2.2 < 1.7) S.drawBubble(c, L[0], L[1], L[2], L[3]);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.textBaseline = 'alphabetic';
     px(12, 12, 132, 34, '#0f172a');
     ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.strokeRect(12, 12, 132, 34);
     ctx.fillStyle = '#fb7185'; ctx.font = '900 16px sans-serif'; ctx.textAlign = 'left';

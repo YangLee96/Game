@@ -76,33 +76,163 @@
     }
   }
 
-  function painter(ctx, flash, silhouette) {
-    return (x, y, w, h, c) => {
-      ctx.fillStyle = silhouette ? (typeof c === 'string' && c.startsWith('rgba') ? 'rgba(0,0,0,0)' : '#3b4a66')
-        : (flash && c !== OL) ? '#ffffff' : c;
-      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  // ==================== 像素光栅 ====================
+  // 所有角色先栅格化到同一个 1:1 像素网格，再统一做一遍「像素画收尾」：
+  // 圆角、单像素外描边、左上光源的明暗、彩色内描边。最后不插值地贴到画布上。
+  const RW = 240, RH = 190, OX = 120, OY = 158;
+  const RGB = new Uint8ClampedArray(RW * RH * 4), KIND = new Uint8Array(RW * RH), KIND2 = new Uint8Array(RW * RH);  // 0 空 1 实心 2 描边 3 半透明特效
+  let bx0 = RW, by0 = RH, bx1 = 0, by1 = 0;
+  const colorCache = new Map();
+  function parse(c) {
+    let v = colorCache.get(c);
+    if (v) return v;
+    if (c[0] === '#') {
+      const h = c.length === 4 ? c.replace(/[0-9a-f]/gi, '$&$&') : c, n = parseInt(h.slice(1), 16);
+      v = [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1];
+    } else { const m = c.match(/[\d.]+/g).map(Number); v = [m[0], m[1], m[2], m[3] === undefined ? 1 : m[3]]; }
+    if (colorCache.size > 800) colorCache.clear();
+    colorCache.set(c, v);
+    return v;
+  }
+  const NAVY = [15, 23, 42];
+  function clearRaster() {
+    if (bx1 > bx0) for (let y = by0; y < by1; y++) { KIND.fill(0, y * RW + bx0, y * RW + bx1); RGB.fill(0, (y * RW + bx0) * 4, (y * RW + bx1) * 4); }
+    bx0 = RW; by0 = RH; bx1 = 0; by1 = 0;
+  }
+  // 假的 ctx：精灵函数里的 translate / rotate 记下来，栅格化和贴图时再用
+  function raster(sc, face, flash, silhouette) {
+    clearRaster();
+    const st = { tx: 0, ty: 0, rot: 0 };
+    const g = { translate(x, y) { st.tx += x; st.ty += y; }, rotate(a) { st.rot += a; }, save() {}, restore() {} };
+    const p = (x, y, w, h, c) => {
+      const v = parse(c);
+      if (silhouette && v[3] < 1) return;
+      let x0 = Math.round((x + st.tx) * sc), x1 = Math.round((x + st.tx + w) * sc);
+      let y0 = Math.round((y + st.ty) * sc), y1 = Math.round((y + st.ty + h) * sc);
+      if (x1 <= x0) x1 = x0 + 1;
+      if (y1 <= y0) y1 = y0 + 1;
+      if (face < 0) { const a = -x1; x1 = -x0; x0 = a; }
+      x0 = Math.max(1, x0 + OX); x1 = Math.min(RW - 1, x1 + OX); y0 = Math.max(1, y0 + OY); y1 = Math.min(RH - 1, y1 + OY);
+      if (x0 >= x1 || y0 >= y1) return;
+      if (x0 < bx0) bx0 = x0; if (y0 < by0) by0 = y0; if (x1 > bx1) bx1 = x1; if (y1 > by1) by1 = y1;
+      const isOL = c === OL, a = v[3];
+      let r = v[0], gg = v[1], b = v[2];
+      if (silhouette) { r = isOL ? 30 : 59; gg = isOL ? 41 : 74; b = isOL ? 59 : 102; }
+      else if (flash && !isOL && a === 1) r = gg = b = 255;
+      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
+        const k = yy * RW + xx, o = k * 4;
+        if (a < 1) {
+          if (KIND[k] && KIND[k] !== 3) { RGB[o] += (r - RGB[o]) * a; RGB[o + 1] += (gg - RGB[o + 1]) * a; RGB[o + 2] += (b - RGB[o + 2]) * a; }
+          else { RGB[o] = r; RGB[o + 1] = gg; RGB[o + 2] = b; RGB[o + 3] = Math.max(RGB[o + 3], a * 255); KIND[k] = 3; }
+        } else { RGB[o] = r; RGB[o + 1] = gg; RGB[o + 2] = b; RGB[o + 3] = 255; KIND[k] = isOL ? 2 : 1; }
+      }
     };
+    return { g, p, st };
+  }
+  const solid = (k) => KIND[k] === 1 || KIND[k] === 2;
+  function finish(plain) {
+    if (bx1 <= bx0) return;
+    const D = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    // 1. 圆角：剪掉外轮廓的直角，再把里面那一格补成描边
+    KIND2.set(KIND);
+    for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) {
+      const k = y * RW + x;
+      if (KIND2[k] !== 2) continue;
+      for (const [dx, dy] of D) {
+        const sx = dx, sy = dy * RW, em = (q) => KIND2[q] === 0 || KIND2[q] === 3;
+        if (!(em(k + sx) && em(k + sy) && em(k + sx + sy))) continue;
+        const ol = (q) => KIND2[q] === 2;
+        if (!(ol(k - sx) && ol(k - sy))) continue;
+        KIND[k] = 0; RGB[k * 4 + 3] = 0;
+        if (KIND2[k - sx - sy] === 1 && ol(k - sx * 2) && ol(k - sx * 3) && ol(k - sx * 4) && ol(k - sx * 5) && ol(k - sy * 2) && ol(k - sy * 3) && ol(k - sy * 4) && ol(k - sy * 5)) {
+          const q = k - sx - sy; KIND[q] = 2; RGB[q * 4] = NAVY[0]; RGB[q * 4 + 1] = NAVY[1]; RGB[q * 4 + 2] = NAVY[2];
+        }
+        break;
+      }
+    }
+    if (plain) return;
+    // 2. 明暗：贴着上 / 左描边的像素提亮，贴着下 / 右的压暗；小零件不动，免得糊掉细节
+    KIND2.set(KIND);
+    const edge = (q) => KIND2[q] !== 1;
+    const run = (k, d, n) => { for (let i = 1; i <= n; i++) if (KIND2[k + d * i] !== 1) return false; return true; };
+    const tone = (o, r, gg, b, a) => { RGB[o] += (r - RGB[o]) * a; RGB[o + 1] += (gg - RGB[o + 1]) * a; RGB[o + 2] += (b - RGB[o + 2]) * a; };
+    for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) {
+      const k = y * RW + x, o = k * 4;
+      if (KIND2[k] !== 1) continue;
+      const up = edge(k - RW), dn = edge(k + RW), lf = edge(k - 1), rt = edge(k + 1);
+      if (up && run(k, RW, 4)) tone(o, 255, 246, 214, 0.34);
+      else if (lf && run(k, 1, 4)) tone(o, 255, 246, 214, 0.2);
+      else if (dn && run(k, -RW, 4)) tone(o, 38, 20, 78, 0.34);
+      else if (rt && run(k, -1, 4)) tone(o, 38, 20, 78, 0.26);
+      else if (edge(k + RW * 2) && run(k, -RW, 6)) tone(o, 38, 20, 78, 0.16);
+      else if (edge(k + 2) && run(k, -1, 6)) tone(o, 38, 20, 78, 0.12);
+    }
+    // 3. 内描边换成旁边颜色的深色，外轮廓保持深蓝
+    for (let y = by0; y < by1; y++) for (let x = bx0; x < bx1; x++) {
+      const k = y * RW + x, o = k * 4;
+      if (KIND2[k] !== 2) continue;
+      if (!solid(k - 1) || !solid(k + 1) || !solid(k - RW) || !solid(k + RW)) continue;
+      let r = 0, gg = 0, b = 0, n = 0;
+      for (const q of [k - 1, k + 1, k - RW, k + RW]) if (KIND2[q] === 1) { r += RGB[q * 4]; gg += RGB[q * 4 + 1]; b += RGB[q * 4 + 2]; n++; }
+      if (n) { RGB[o] = NAVY[0] * 0.55 + (r / n) * 0.3; RGB[o + 1] = NAVY[1] * 0.55 + (gg / n) * 0.26; RGB[o + 2] = NAVY[2] * 0.6 + (b / n) * 0.34; }
+    }
+  }
+  const makeCv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  let outCv = null, outG = null;
+  // 把光栅贴到画布。带旋转 / 压扁时用最近邻采样，像素不糊
+  function stamp(ctx, rot, sx, sy) {
+    if (bx1 <= bx0) return;
+    if (!outCv) { outCv = makeCv(RW, RH); outG = outCv.getContext('2d', { willReadFrequently: true }); }
+    const w = bx1 - bx0, h = by1 - by0;
+    const img = outG.createImageData(w, h);
+    for (let y = 0; y < h; y++) img.data.set(RGB.subarray(((by0 + y) * RW + bx0) * 4, ((by0 + y) * RW + bx1) * 4), y * w * 4);
+    outG.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    if (rot) ctx.rotate(rot);
+    if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
+    ctx.drawImage(outCv, 0, 0, w, h, bx0 - OX, by0 - OY, w, h);
+  }
+  function snapshot() {
+    const w = bx1 - bx0, h = by1 - by0, d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) d.set(RGB.subarray(((by0 + y) * RW + bx0) * 4, ((by0 + y) * RW + bx1) * 4), y * w * 4);
+    return { w, h, ox: OX - bx0, oy: OY - by0, d };
   }
 
-  function shadow(ctx, rx, ry) {
-    ctx.fillStyle = 'rgba(15,23,42,0.3)';
-    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  // 像素椭圆：一行一行填，没有抗锯齿的毛边
+  function disc(ctx, x, y, rx, ry, color) {
+    ctx.fillStyle = color;
+    x = Math.round(x); y = Math.round(y);
+    for (let j = -Math.floor(ry); j <= Math.floor(ry); j++) {
+      const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j * j) / ((ry + 0.35) * (ry + 0.35)))));
+      if (w > 0) ctx.fillRect(x - w, y + j, w * 2, 1);
+    }
   }
+  function ring(ctx, x, y, rx, ry, th, color) {
+    ctx.fillStyle = color;
+    x = Math.round(x); y = Math.round(y);
+    const half = (r, q, j) => (Math.abs(j) > q ? 0 : Math.round(r * Math.sqrt(Math.max(0, 1 - (j * j) / ((q + 0.35) * (q + 0.35))))));
+    const R = Math.floor(ry), th2 = th * (ry / rx) < 1 ? 1 : th * (ry / rx);
+    for (let j = -R; j <= R; j++) {
+      const a = half(rx, ry, j), b = half(rx - th, ry - th2, j);
+      if (b <= 0) { ctx.fillRect(x - a, y + j, a * 2, 1); continue; }
+      const w = Math.max(1, a - b);
+      ctx.fillRect(x - a, y + j, w, 1); ctx.fillRect(x + a - w, y + j, w, 1);
+    }
+  }
+  function shadow(ctx, rx, ry) { disc(ctx, 0, 0, rx + 2, ry + 1, 'rgba(15,16,40,0.16)'); disc(ctx, 0, 0, rx, ry, 'rgba(15,16,40,0.3)'); }
 
   // T4 精英光环
   function eliteAura(ctx, t, rx) {
-    const pulse = 0.45 + Math.sin(t * 8) * 0.25;
-    ctx.strokeStyle = `rgba(239,68,68,${pulse})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(0, 0, rx + 4, (rx + 4) * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
+    ring(ctx, 0, 0, rx + 5, (rx + 5) * 0.36, 2, Math.floor(t * 8) % 2 ? '#ef4444' : '#f97316');
   }
 
   // ==================== 通用人形骨架 ====================
   function humanoid(p, o) {
     const lg = o.moving ? Math.round(Math.sin(o.walk) * 3) : 0;
     // 腿
-    p(-6, -11 + lg, 5, 11, OL); p(-5, -10 + lg, 3, 7, o.pants); p(-6, -2 + lg, 6, 2, o.shoe || '#1f2937');
-    p(1, -11 - lg, 5, 11, OL);  p(2, -10 - lg, 3, 7, o.pants);  p(1, -2 - lg, 6, 2, o.shoe || '#1f2937');
+    const la = Math.max(0, lg), lb = Math.max(0, -lg);   // 抬起来的那只脚
+    p(-7, -11, 6, 11 - la, OL); p(-6, -11, 4, 8 - la, o.pants); p(-7, -3 - la, 7, 3, OL); p(-6, -3 - la, 5, 2, o.shoe || '#475569');
+    p(1, -11, 6, 11 - lb, OL);  p(2, -11, 4, 8 - lb, o.pants);  p(1, -3 - lb, 7, 3, OL);  p(2, -3 - lb, 5, 2, o.shoe || '#475569');
     // 后臂
     const arm = o.moving ? Math.round(Math.sin(o.walk + Math.PI) * 2) : 0;
     p(-11, -27 + arm, 4, 12, OL); p(-10, -26 + arm, 2, 10, o.topShade);
@@ -111,6 +241,9 @@
     // 头
     p(-8, -44, 16, 16, OL); p(-7, -43, 14, 14, o.skin || '#fde68a');
     p(-7, -31, 14, 2, o.skinShade || '#f5c66b');
+    p(-4, -38, 2, 3, o.skinShade || '#f0b458');      // 耳朵
+    p(-10, -17 + arm, 2, 2, o.skin || '#fde68a');     // 后手
+    p(-8, -11, 16, 1, o.belt || '#1f2937');
   }
 
   // ==================== 1. 野生Bug精 ====================
@@ -354,8 +487,9 @@
     const crouch = slam ? Math.round(wind * 3) : 0;
     ctx.translate(0, crouch);
     // 粗腿 + 白跑鞋
-    p(-10, -14 + lg, 8, 14, OL); p(-9, -13 + lg, 6, 10, '#1e293b'); p(-10, -3 + lg, 8, 3, '#f8fafc');
-    p(2, -14 - lg, 8, 14, OL);  p(3, -13 - lg, 6, 10, '#1e293b');  p(2, -3 - lg, 9, 3, '#f8fafc');
+    const la = Math.max(0, lg), lb = Math.max(0, -lg);
+    p(-10, -14, 8, 14 - la, OL); p(-9, -13, 6, 10 - la, '#1e293b'); p(-10, -3 - la, 8, 3, '#f8fafc');
+    p(2, -14, 8, 14 - lb, OL);  p(3, -13, 6, 10 - lb, '#1e293b');  p(2, -3 - lb, 9, 3, '#f8fafc');
     // 躯干（背心 + 露出的大块肌肉）
     p(-14, -36, 28, 24, OL); p(-13, -35, 26, 22, skin);
     p(-8, -35, 16, 22, top); p(-8, -35, 2, 3, skin); p(6, -35, 2, 3, skin);
@@ -446,7 +580,7 @@
   function frontArm(p, color, pose) {
     if (pose === 'up') { p(5, -48, 4, 21, OL); p(6, -47, 2, 19, color); }
     else if (pose === 'forward') { p(5, -28, 12, 4, OL); p(6, -27, 10, 2, color); }
-    else { p(5, -27, 4, 11, OL); p(6, -26, 2, 9, color); }
+    else { p(5, -27, 4, 11, OL); p(6, -26, 2, 7, color); p(6, -19, 2, 2, '#fde68a'); }
   }
   function casting(b) { return b.state === 'ATTACK' && Math.hypot(b.vx || 0, b.vy || 0) < 120; }
 
@@ -666,33 +800,200 @@
   }
 
   function drawBoss(ctx, b, t) {
-    const fn = BOSS_DRAWERS[b.floor];
+    const fn = b.muscleForm ? muscleBoss : BOSS_DRAWERS[b.floor];
     if (!fn) return;
-    const sc = bossScale(b);
+    const sc = b.muscleForm ? 1.7 * (b.scale || 1) : bossScale(b);
     ctx.save();
     ctx.translate(Math.round(b.x), Math.round(b.y));
     if (b.alpha != null) ctx.globalAlpha = b.alpha;
     if (!b.silhouette) {
-      shadow(ctx, 20, 7);
-      if (b.phase2 && b.floor === 9) {
-        const pulse = 0.4 + Math.sin(t * 10) * 0.25;
-        ctx.strokeStyle = `rgba(239,68,68,${pulse})`; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(0, -36, 34, 50, 0, 0, Math.PI * 2); ctx.stroke();
-      }
+      shadow(ctx, Math.round(18 * sc), Math.round(6 * sc));
+      if (b.muscleForm) ring(ctx, 0, 0, 44 + Math.sin(t * 10) * 3, 15, 2, '#fde047');
+      if (b.phase2 && b.floor === 9) ring(ctx, 0, 0, 36 + Math.sin(t * 10) * 3, 13, 3, '#ef4444');
     }
     let rot = 0;
-    if (b.state === 'CHARGE_PREP') {
-      ctx.translate(Math.round((Math.random() - 0.5) * 3), 2);
-      rot = 0.1;
-    } else if (b.state === 'ATTACK' && !casting(b)) {
-      rot = 0.18;
+    if (b.state === 'CHARGE_PREP') { ctx.translate(Math.round((Math.random() - 0.5) * 3), 2); rot = 0.1; }
+    else if (b.state === 'ATTACK' && !casting(b)) rot = 0.18;
+    const hit = (b.hitFlash || 0) > 0, face = b.facing < 0 ? -1 : 1;
+    const flash = hit || b.state === 'CHARGE_PREP' && Math.floor(t * 10) % 2 === 0;
+    const r = raster(sc, face, flash, !!b.silhouette);
+    fn(r.g, r.p, b, t);
+    finish(flash || b.silhouette);
+    stamp(ctx, (rot + r.st.rot) * face, hit ? 1.06 : 1, hit ? 0.93 : 1);
+    ctx.restore();
+  }
+
+  // 10F 第二形态：爆肌
+  function muscleBoss(ctx, p, b, t) {
+    const skin = '#f0b48c', sh = '#cf8a62', dk = '#a8623f';
+    const lg = Math.round(Math.sin(b.walkAnim || 0) * 3), br = Math.round(Math.sin(t * 5));
+    const up = b.state === 'ATTACK' || b.state === 'CHARGE_PREP';
+    const la = Math.max(0, lg), lb = Math.max(0, -lg);
+    p(-9, -13, 8, 13 - la, OL); p(-8, -12, 6, 9 - la, '#1e293b'); p(-9, -3 - la, 9, 3, '#f8fafc');
+    p(1, -13, 8, 13 - lb, OL); p(2, -12, 6, 9 - lb, '#1e293b'); p(1, -3 - lb, 9, 3, '#f8fafc');
+    ctx.translate(0, br);
+    if (up) { p(-21, -54, 9, 22, OL); p(-20, -53, 7, 20, skin); p(-20, -44, 7, 3, sh); p(-22, -59, 10, 8, OL); p(-21, -58, 8, 6, '#fde047'); }
+    else { p(-22, -36, 9, 20, OL); p(-21, -35, 7, 18, skin); p(-21, -28, 7, 2, sh); p(-23, -20, 10, 8, OL); p(-22, -19, 8, 6, '#fde047'); }
+    p(-15, -37, 30, 17, OL); p(-14, -36, 28, 15, skin);
+    p(-10, -23, 20, 12, OL); p(-9, -24, 18, 12, skin);
+    p(-12, -34, 11, 7, '#f8c7a2'); p(1, -34, 11, 7, '#f8c7a2'); p(-12, -28, 11, 1, dk); p(1, -28, 11, 1, dk); p(-1, -34, 2, 8, sh);
+    for (let k = 0; k < 3; k++) { p(-6, -25 + k * 4, 5, 3, '#f8c7a2'); p(1, -25 + k * 4, 5, 3, '#f8c7a2'); p(-6, -22 + k * 4, 5, 1, dk); p(1, -22 + k * 4, 5, 1, dk); }
+    p(-9, -13, 18, 2, '#111827'); p(-2, -13, 4, 2, '#fde047');
+    p(-5, -39, 10, 4, sh);
+    p(-8, -54, 16, 16, OL); p(-7, -53, 14, 14, skin); p(-7, -40, 14, 1, sh);
+    p(-8, -56, 16, 5, OL); p(-7, -55, 14, 4, '#1f2937'); p(-8, -52, 3, 5, '#1f2937');
+    p(1, -47, 3, 3, '#ffffff'); p(5, -47, 2, 3, '#ffffff'); p(2, -46, 2, 2, '#ef4444'); p(6, -46, 1, 2, '#ef4444'); p(0, -49, 4, 1, OL); p(5, -49, 3, 1, OL);
+    p(2, -42, 5, 1, OL);
+    if (up) { p(12, -54, 9, 22, OL); p(13, -53, 7, 20, skin); p(13, -44, 7, 3, sh); p(12, -59, 10, 8, OL); p(13, -58, 8, 6, '#fde047'); }
+    else { p(13, -36, 9, 20, OL); p(14, -35, 7, 18, skin); p(14, -28, 7, 2, sh); p(13, -20, 10, 8, OL); p(14, -19, 8, 6, '#fde047'); }
+  }
+
+  // ==================== 主角 ====================
+  function hero(ctx, p, h, t) {
+    const hood = h.tint || '#0ea5e9', hoodD = h.tint || '#0369a1', hoodL = h.tint || '#38bdf8', jean = h.tint || '#334155', skin = h.tint || '#ffdcb0', skinD = h.tint || '#eeb27a', hair = h.tint || '#2b1f3a', hairL = h.tint || '#574a78', white = h.tint || '#f8fafc';
+    const w = h.walkAnim || 0, m = h.moving;
+    const a = m ? Math.sin(w) : 0, lift = m ? Math.max(0, Math.cos(w)) * 2 : 0, lift2 = m ? Math.max(0, -Math.cos(w)) * 2 : 0;
+    const bob = m ? Math.round(Math.abs(Math.cos(w)) * 1.4) : (Math.sin(t * 3.2) > 0.2 ? 0 : 1);
+    // 腿和球鞋
+    const foot = (x, l) => { x = Math.round(x); l = Math.round(l);
+      p(x - 3, -11 - l, 7, 9, OL); p(x - 2, -11 - l, 5, 8, jean);
+      p(x - 3, -4 - l, 9, 4, OL); p(x - 2, -4 - l, 7, 2, '#ef4444'); p(x - 2, -2 - l, 7, 1, white); };
+    foot(-4 - a * 4, lift2); foot(3 + a * 4, lift);
+    ctx.translate(0, bob);
+    // 双肩包
+    p(-14, -30, 8, 17, OL); p(-13, -29, 7, 15, '#f59e0b'); p(-13, -22, 6, 1, '#b45309'); p(-12, -20, 3, 4, '#fbbf24');
+    // 卫衣
+    p(-10, -30, 20, 20, OL); p(-9, -29, 18, 18, hood); p(-9, -14, 18, 3, hoodD);
+    p(-9, -29, 4, 13, hoodD); p(-2, -21, 9, 6, hoodD); p(-1, -20, 7, 4, hood);
+    p(1, -29, 1, 6, white); p(5, -29, 1, 6, white);
+    p(6, -26, 2, 7, '#facc15'); p(5, -20, 4, 5, white); p(6, -19, 2, 1, '#3b82f6'); p(6, -17, 2, 1, '#94a3b8');
+    // 后面那只手
+    p(-9, -26 + Math.round(-a * 2), 5, 12, OL); p(-8, -25 + Math.round(-a * 2), 3, 8, hoodL); p(-8, -17 + Math.round(-a * 2), 3, 2, skin);
+    // 帽兜
+    p(-11, -33, 17, 5, OL); p(-10, -32, 15, 3, hoodL);
+    // 头
+    p(-10, -49, 21, 19, OL); p(-9, -48, 19, 17, skin); p(-9, -33, 19, 2, skinD);
+    // 头发：后脑、刘海、一撮翘起来的呆毛
+    p(-11, -53, 21, 10, OL); p(-10, -52, 19, 8, hair); p(-10, -45, 6, 9, hair); p(-4, -45, 3, 4, hair); p(1, -45, 3, 2, hair); p(6, -45, 3, 3, hair);
+    p(-3, -57, 5, 5, OL); p(-2, -56, 3, 4, hair); p(1, -57, 4, 3, OL); p(1, -56, 3, 2, hair);
+    p(-6, -51, 9, 2, hairL); p(-8, -49, 3, 1, hairL);
+    // 耳机
+    p(-7, -44, 6, 9, OL); p(-6, -43, 4, 7, '#22d3ee'); p(-6, -43, 1, 7, '#a5f3fc'); p(-6, -54, 12, 2, OL); p(-5, -54, 10, 1, '#0891b2');
+    // 眼睛会眨
+    const blink = (t % 3.4) < 0.12;
+    if (blink) { p(1, -39, 3, 1, OL); p(7, -39, 2, 1, OL); }
+    else { p(1, -42, 3, 5, OL); p(1, -42, 1, 2, white); p(7, -42, 2, 5, OL); p(7, -42, 1, 2, white); }
+    p(0, -44, 4, 1, hair); p(7, -44, 3, 1, hair);
+    p(-1, -36, 2, 1, '#fb9c8c'); p(8, -36, 2, 1, '#fb9c8c');
+    if (h.slash > 0) { p(4, -35, 3, 2, '#7f1d1d'); } else p(4, -35, 3, 1, '#a8623f');
+  }
+
+  // 武器：握柄在原点，朝右。先画好再按角度做最近邻旋转并缓存
+  const WEAPON_ART = {
+    keyboard(p) { p(-3, -4, 28, 9, OL); p(-2, -3, 26, 7, '#475569'); for (let i = 0; i < 8; i++) { p(-1 + i * 3, -2, 2, 2, i % 3 ? '#e2e8f0' : '#38bdf8'); p(-1 + i * 3, 1, 2, 2, i === 5 ? '#f43f5e' : '#cbd5e1'); } p(-8, 0, 6, 1, '#94a3b8'); },
+    stapler(p) { p(-2, -5, 22, 5, OL); p(-1, -4, 20, 3, '#f97316'); p(-1, -4, 20, 1, '#fdba74'); p(-2, 0, 20, 4, OL); p(-1, 1, 18, 2, '#64748b'); p(17, -1, 4, 3, OL); p(18, 0, 2, 1, '#e2e8f0'); p(-3, -3, 3, 6, OL); },
+    thermos(p) { p(-2, -4, 21, 9, OL); p(-1, -3, 14, 7, '#ef4444'); p(-1, -3, 14, 2, '#fca5a5'); p(9, -3, 1, 7, '#7f1d1d'); p(13, -3, 5, 7, '#cbd5e1'); p(13, -3, 5, 2, '#f8fafc'); p(18, -2, 2, 5, OL); },
+    chair(p) { p(-2, -1, 14, 3, OL); p(-1, 0, 12, 1, '#94a3b8'); p(10, -9, 6, 19, OL); p(11, -8, 4, 17, '#a855f7'); p(15, 5, 14, 5, OL); p(16, 6, 12, 3, '#7e22ce'); p(15, -11, 3, 23, OL); p(26, -9, 4, 4, OL); p(26, 9, 4, 4, OL); p(16, -9, 12, 2, '#64748b'); },
+    monitor(p) { p(-2, -2, 9, 5, OL); p(-1, -1, 8, 3, '#64748b'); p(6, -11, 9, 23, OL); p(7, -10, 7, 21, '#0f766e'); p(8, -9, 5, 19, '#2dd4bf'); p(9, -7, 3, 2, '#ccfbf1'); p(9, -3, 3, 1, '#0f766e'); p(9, 0, 3, 3, '#99f6e4'); p(15, -9, 8, 19, OL); p(16, -8, 6, 17, '#0f766e'); p(17, -7, 4, 15, '#5eead4'); },
+    laser(p) { p(-3, -3, 19, 6, OL); p(-2, -2, 17, 4, '#334155'); p(-2, -2, 17, 1, '#94a3b8'); p(3, -2, 3, 2, '#ef4444'); p(15, -2, 3, 4, OL); p(15, -1, 2, 2, '#22d3ee'); },
+    sword(p) { p(-7, -2, 10, 5, OL); p(-6, -1, 8, 3, '#92400e'); p(-8, -3, 3, 7, OL); p(-7, -2, 1, 5, '#f59e0b'); p(2, -7, 5, 15, OL); p(3, -6, 3, 13, '#f59e0b'); p(3, -6, 1, 13, '#fde68a'); p(6, -5, 33, 11, OL); p(7, -4, 30, 9, '#fde047'); p(7, -4, 30, 2, '#fffbeb'); p(7, 0, 28, 1, '#ca8a04'); p(7, 3, 28, 2, '#eab308'); p(37, -3, 4, 7, OL); p(37, -2, 3, 5, '#fde047'); p(40, -1, 3, 3, OL); },
+    fist(p) { p(-3, -4, 9, 9, OL); p(-2, -3, 7, 7, '#ffdcb0'); p(1, -1, 4, 1, '#d9956b'); p(1, 1, 4, 1, '#d9956b'); p(-3, -3, 3, 7, '#38bdf8'); }
+  };
+  const PROJ_ART = {
+    doc(p) { p(-9, -11, 18, 22, OL); p(-8, -10, 16, 20, '#f8fafc'); p(-6, -7, 11, 1, '#64748b'); p(-6, -4, 12, 1, '#94a3b8'); p(-6, -1, 8, 1, '#94a3b8'); p(-6, 3, 9, 5, '#ef4444'); p(-5, 5, 7, 1, '#fecaca'); },
+    pot(p) { p(-9, -11, 18, 22, OL); p(-11, -9, 22, 18, OL); p(-8, -10, 16, 20, '#374151'); p(-10, -8, 20, 16, '#374151'); p(-6, -7, 12, 14, '#1f2937'); p(-6, -7, 5, 2, '#6b7280'); p(10, -3, 13, 6, OL); p(11, -2, 11, 4, '#92400e'); },
+    paper(p) { p(-7, -6, 14, 12, OL); p(-6, -5, 12, 10, '#f8fafc'); p(-4, -3, 8, 1, '#94a3b8'); p(-4, 0, 6, 1, '#94a3b8'); p(2, 2, 4, 3, '#cbd5e1'); },
+    fist(p) { p(-11, -10, 22, 20, OL); p(-10, -9, 20, 18, '#f97316'); p(-8, -7, 14, 14, '#fdba74'); p(-2, -6, 8, 2, '#c2410c'); p(-2, -2, 8, 2, '#c2410c'); p(-2, 2, 8, 2, '#c2410c'); },
+    prism(p) { p(-7, -3, 14, 6, OL); p(-5, -5, 10, 10, OL); p(-3, -7, 6, 14, OL); p(-5, -2, 10, 4, '#34d399'); p(-3, -5, 6, 10, '#34d399'); p(-3, -5, 3, 6, '#a7f3d0'); p(1, 1, 3, 3, '#059669'); },
+    orb(p) { p(-8, -5, 16, 10, OL); p(-5, -8, 10, 16, OL); p(-7, -4, 14, 8, '#f43f5e'); p(-4, -7, 8, 14, '#f43f5e'); p(-4, -5, 6, 5, '#fecdd3'); p(-3, -4, 2, 2, '#ffffff'); },
+    staple(p) { p(-7, -3, 14, 6, OL); p(-6, -2, 12, 4, '#cbd5e1'); p(-6, -2, 12, 1, '#ffffff'); p(4, -1, 2, 2, '#f97316'); },
+    laser(p) { p(-13, -2, 26, 4, '#0891b2'); p(-11, -1, 24, 2, '#a5f3fc'); p(4, -1, 9, 2, '#ffffff'); },
+    wave(p) { p(-4, -17, 7, 34, OL); p(0, -13, 8, 26, OL); p(4, -8, 7, 16, OL); p(-3, -16, 5, 32, '#38bdf8'); p(1, -12, 6, 24, '#38bdf8'); p(5, -7, 5, 14, '#bae6fd'); p(3, -8, 3, 16, '#ffffff'); },
+    goldwave(p) { p(-4, -17, 7, 34, OL); p(0, -13, 8, 26, OL); p(4, -8, 7, 16, OL); p(-3, -16, 5, 32, '#f59e0b'); p(1, -12, 6, 24, '#fde047'); p(5, -7, 5, 14, '#fef9c3'); p(3, -8, 3, 16, '#ffffff'); }
+  };
+  const artBase = {}, artRot = new Map(), QN = 32;
+  function rotated(kind, table, ang) {
+    const q = ((Math.round(ang / (Math.PI * 2) * QN) % QN) + QN) % QN, key = (table === PROJ_ART ? 'p' : 'w') + kind + q, bk = (table === PROJ_ART ? 'p' : 'w') + kind;
+    let c = artRot.get(key);
+    if (c) return c;
+    let b = artBase[bk];
+    if (!b) { const r = raster(1, 1, false, false); table[kind](r.p); finish(kind === 'laser'); b = artBase[bk] = snapshot(); }
+    const R = Math.ceil(Math.hypot(Math.max(b.ox, b.w - b.ox), Math.max(b.oy, b.h - b.oy))) + 1, n = R * 2 + 1;
+    c = makeCv(n, n); c.R = R;
+    const g = c.getContext('2d'), img = g.createImageData(n, n), a = q / QN * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const dx = x - R, dy = y - R, u = Math.round(dx * cs + dy * sn) + b.ox, v = Math.round(-dx * sn + dy * cs) + b.oy;
+      if (u < 0 || v < 0 || u >= b.w || v >= b.h) continue;
+      const o = (v * b.w + u) * 4, d = (y * n + x) * 4;
+      img.data[d] = b.d[o]; img.data[d + 1] = b.d[o + 1]; img.data[d + 2] = b.d[o + 2]; img.data[d + 3] = b.d[o + 3];
     }
-    let sx = 1, sy = 1;
-    if ((b.hitFlash || 0) > 0) { sx = 1.06; sy = 0.93; }
-    ctx.scale((b.facing || 1) * sc * sx, sc * sy);
-    if (rot) ctx.rotate(rot);
-    const p = painter(ctx, (b.hitFlash || 0) > 0 || b.state === 'CHARGE_PREP' && Math.floor(t * 10) % 2 === 0, !!b.silhouette);
-    fn(ctx, p, b, t);
+    g.putImageData(img, 0, 0);
+    artRot.set(key, c);
+    return c;
+  }
+  function blitRot(ctx, table, kind, x, y, ang) {
+    const c = rotated(kind, table, ang);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, Math.round(x) - c.R, Math.round(y) - c.R);
+  }
+  function drawWeapon(ctx, id, x, y, ang) { blitRot(ctx, WEAPON_ART, WEAPON_ART[id] ? id : 'fist', x, y, ang); }
+
+  // 挥砍：月牙形的像素刀光，随进度从头扫到尾
+  const slashCache = new Map();
+  function drawSlash(ctx, x, y, ang, R, prog, heavy, color) {
+    const f = Math.min(4, Math.floor(prog * 5)), q = ((Math.round(ang / (Math.PI * 2) * 24) % 24) + 24) % 24;
+    R = Math.round(R / 6) * 6;
+    const key = `${f}|${q}|${R}|${heavy ? 1 : 0}|${color}`;
+    let c = slashCache.get(key);
+    if (!c) {
+      const n = R * 2 + 5, m = R + 2, col = parse(color), a0 = q / 24 * Math.PI * 2;
+      c = makeCv(n, n); c.m = m;
+      const g = c.getContext('2d'), img = g.createImageData(n, n);
+      const head = -1.25 + (f + 1) * 0.56, tail = head - (f < 1 ? 0.9 : f < 3 ? 1.9 : 1.2), thick = heavy ? 0.42 : 0.3;
+      for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) {
+        const dx = xx - m, dy = yy - m, r = Math.hypot(dx, dy);
+        if (r > R || r < R * 0.4) continue;
+        let a = Math.atan2(dy, dx) - a0;
+        while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2;
+        if (a > head || a < tail) continue;
+        const u = (a - tail) / (head - tail), w = R * thick * Math.pow(u, 0.8) * (f === 4 ? 0.5 : 1), inn = R - w;
+        if (r < inn) continue;
+        const e = (r - inn) / Math.max(1, w);
+        let px = e > 0.72 ? [255, 255, 255] : e > 0.36 ? [(col[0] + 255) / 2, (col[1] + 255) / 2, (col[2] + 255) / 2] : col;
+        if (f >= 3 && ((xx + yy) & 1) && u < 0.6) continue;     // 收尾用棋盘格抖动淡出
+        const d = (yy * n + xx) * 4;
+        img.data[d] = px[0]; img.data[d + 1] = px[1]; img.data[d + 2] = px[2]; img.data[d + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      if (slashCache.size > 160) slashCache.clear();
+      slashCache.set(key, c);
+    }
+    ctx.drawImage(c, Math.round(x) - c.m, Math.round(y) - c.m);
+  }
+
+  // h: { x, y, facing, aim, walkAnim, moving, weapon, slash(剩余 0~1), dash, alpha, tint, hurt }
+  function drawHero(ctx, h, t) {
+    ctx.save();
+    ctx.translate(Math.round(h.x), Math.round(h.y));
+    if (h.alpha != null) ctx.globalAlpha = h.alpha;
+    if (!h.tint) shadow(ctx, 14, 5);
+    const face = h.facing < 0 ? -1 : 1;
+    let ang = h.aim === undefined ? (face > 0 ? 0 : Math.PI) : h.aim;
+    const sw = h.slash > 0 ? 1 - h.slash : -1;
+    const hold = ang + (sw >= 0 ? (-1.35 + sw * 2.5) : (h.weapon ? -0.35 * face : 0)) * (sw >= 0 ? 1 : 1);
+    const reach = sw >= 0 ? 15 : 9, hx = Math.cos(hold) * reach + face * 3, hy = -21 + Math.sin(hold) * reach * 0.7;
+    const behind = Math.sin(hold) < -0.35;
+    const weapon = () => {
+      if (h.tint) return;
+      drawWeapon(ctx, h.weapon || 'fist', hx, hy, hold);
+      if (h.weapon) { ctx.fillStyle = OL; ctx.fillRect(Math.round(hx) - 3, Math.round(hy) - 3, 6, 6); ctx.fillStyle = '#ffdcb0'; ctx.fillRect(Math.round(hx) - 2, Math.round(hy) - 2, 4, 4); }
+    };
+    if (behind) weapon();
+    const r = raster(1, face, !!h.hurt, false);
+    hero(r.g, r.p, h, t);
+    finish(!!h.tint || !!h.hurt);
+    ctx.save(); stamp(ctx, h.dash ? 0.22 * face : 0, 1, 1); ctx.restore();
+    if (!behind) weapon();
     ctx.restore();
   }
 
@@ -713,14 +1014,15 @@
     let sx = 1, sy = 1;
     if ((e.spawnT || 0) > 0) {
       const k = 1 - e.spawnT / 0.3;
-      const s = k < 0.7 ? k / 0.7 * 1.15 : 1.15 - (k - 0.7) / 0.3 * 0.15;
-      sx = s; sy = s;
+      sx = sy = k < 0.7 ? k / 0.7 * 1.15 : 1.15 - (k - 0.7) / 0.3 * 0.15;
     }
     if ((e.hitFlash || 0) > 0) { sx *= 1.08; sy *= 0.9; }
     if (e.squash != null) { sx *= 1 + (1 - e.squash) * 0.6; sy *= e.squash; }
-    ctx.scale((e.facing || 1) * sc * sx, sc * sy);
-    const p = painter(ctx, (e.hitFlash || 0) > 0);
-    fn(ctx, p, e, t);
+    const face = e.facing < 0 ? -1 : 1, flash = (e.hitFlash || 0) > 0;
+    const r = raster(sc, face, flash, false);
+    fn(r.g, r.p, e, t);
+    finish(flash);
+    stamp(ctx, r.st.rot * face, sx, sy);
     ctx.restore();
   }
 
@@ -747,32 +1049,17 @@
     ctx.restore();
   }
 
-  // 敌方弹幕造型
+  // 弹幕造型（敌我共用）
   function drawProjectile(ctx, p, t) {
-    const P = painter(ctx, false);
-    if (p.kind === 'doc') {
-      ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y));
-      ctx.rotate(Math.sin(t * 10 + p.x * 0.01) * 0.35);
-      P(-8, -10, 16, 20, OL); P(-7, -9, 14, 18, '#f8fafc');
-      P(-5, -6, 10, 1, '#94a3b8'); P(-5, -3, 10, 1, '#94a3b8'); P(-5, 0, 7, 1, '#94a3b8');
-      P(-5, 3, 9, 4, '#ef4444');
-      ctx.restore();
-      return true;
-    }
-    if (p.kind === 'pot') {
-      ctx.save(); ctx.translate(Math.round(p.x), Math.round(p.y));
-      ctx.rotate(t * 14);
-      ctx.fillStyle = OL; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#374151'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#6b7280'; ctx.fillRect(-4, -5, 3, 3);
-      P(8, -2, 9, 4, OL); P(9, -1, 7, 2, '#78350f');
-      ctx.restore();
-      return true;
-    }
-    return false;
+    let kind = p.kind === 'wave' && p.color === '#fde047' ? 'goldwave' : p.kind;
+    if (!PROJ_ART[kind]) kind = 'orb';
+    const dir = Math.atan2(p.vy || 0, p.vx || 0);
+    const ang = kind === 'pot' ? t * 14 : kind === 'doc' ? Math.sin(t * 10 + p.x * 0.01) * 0.35 : kind === 'paper' || kind === 'prism' ? t * 7 : kind === 'orb' ? 0 : dir;
+    blitRot(ctx, PROJ_ART, kind, p.x, p.y, ang);
+    return true;
   }
 
   function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
-  root.HBBSprites = { ROSTER, drawEnemy, drawBubble, drawProjectile, topY, pick, SCALES, drawBoss, bossTopY };
+  root.HBBSprites = { drawHero, drawWeapon, drawSlash, disc, ring, ROSTER, drawEnemy, drawBubble, drawProjectile, topY, pick, SCALES, drawBoss, bossTopY };
 })(typeof window !== 'undefined' ? window : this);
