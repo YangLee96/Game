@@ -4,6 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>热血字节 - HOT-BLOODED BYTE</title>
+<meta name="description" content="2.5D 像素动作肉鸽：拿起机械键盘和黄金期权大剑，从 1F 一路打到 10F。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="热血字节 - HOT-BLOODED BYTE">
+<meta property="og:description" content="2.5D 像素动作肉鸽：拿起机械键盘和黄金期权大剑，从 1F 一路打到 10F。">
+<meta property="og:url" content="https://game.dada.you/byte-fighter/">
+<meta property="og:image" content="https://game.dada.you/assets/og/byte-fighter.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   html, body {
@@ -96,7 +105,7 @@
     transition: background 0.1s, color 0.1s;
   }
   .diff-btn.active {
-    background: #0ea5e9; color: #ffffff; border-color: #020617;
+    background: #0274b0; color: #ffffff; border-color: #020617;
   }
   .diff-btn.hell.active {
     background: #e11d48; color: #fde047; border-color: #020617;
@@ -105,12 +114,12 @@
   .cta-group { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
   .btn-start {
     padding: 13px 38px; border-radius: 4px; border: 2.5px solid #020617;
-    background: #0ea5e9;
+    background: #0274b0;
     color: #fff; font-size: clamp(16px, 1.6vw, 20px); font-weight: 900; letter-spacing: 2px;
     cursor: pointer; box-shadow: 4px 4px 0 #020617, inset 0 2px 0 #7dd3fc;
     transition: transform 0.08s, box-shadow 0.08s, background 0.1s;
   }
-  .btn-start:hover { background: #0284c7; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #020617, inset 0 2px 0 #7dd3fc; }
+  .btn-start:hover { background: #0369a1; transform: translate(-1px, -1px); box-shadow: 5px 5px 0 #020617, inset 0 2px 0 #7dd3fc; }
   .btn-start:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #020617; }
   .btn-ghost {
     padding: 13px 22px; border-radius: 4px; border: 2.5px solid #020617;
@@ -355,10 +364,10 @@
   .btn-main {
     padding: 9px 20px; border-radius: 4px; border: 2px solid #020617;
     box-shadow: 3px 3px 0 #020617, inset 0 1.5px 0 #7dd3fc;
-    background: #0ea5e9; color: #fff;
+    background: #0274b0; color: #fff;
     font-size: 13px; font-weight: 900; cursor: pointer;
   }
-  .btn-main:hover { background: #0284c7; }
+  .btn-main:hover { background: #0369a1; }
   .btn-main:disabled { opacity: 0.6; cursor: default; }
   .btn-sub {
     padding: 9px 16px; border-radius: 4px; border: 2px solid #020617;
@@ -621,7 +630,7 @@
   <div id="touch-ui">
     <div class="touch-pad" id="touch-stick"><div class="touch-knob" id="touch-knob"></div></div>
     <div class="touch-acts">
-      <button class="t-btn" id="t-atk" style="background:rgba(14,165,233,0.85);">攻击</button>
+      <button class="t-btn" id="t-atk" style="background:rgba(2,116,176,0.92);">攻击</button>
       <button class="t-btn" id="t-ult" style="background:rgba(245,158,11,0.85);">大招</button>
       <button class="t-btn" id="t-dash">闪避</button>
       <button class="t-btn" id="t-pick">拾取</button>
