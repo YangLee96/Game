@@ -42,9 +42,10 @@
     display: flex; flex-direction: row; align-items: center; justify-content: space-between;
     gap: 24px; padding: 4.5% 4.5% 3.5%;
     background: radial-gradient(circle at 38% 45%, rgba(15, 23, 42, 0.16) 0%, rgba(5, 9, 18, 0.68) 100%);
-    transition: opacity 0.24s ease, transform 0.24s ease;
+    transition: opacity 0.24s ease, transform 0.24s ease, visibility 0s;
   }
-  #title-overlay.fade-out { opacity: 0; transform: scale(1.03); pointer-events: none; }
+  /* visibility: hidden 让淡出后的按钮不能再被键盘触发（否则死亡界面按空格会点到「开始游戏」） */
+  #title-overlay.fade-out { opacity: 0; transform: scale(1.03); pointer-events: none; visibility: hidden; transition: opacity 0.24s ease, transform 0.24s ease, visibility 0s 0.24s; }
   .back-lobby-link {
     position: absolute; top: 14px; left: 16px; z-index: 25;
     padding: 5px 11px; border-radius: 4px;
@@ -408,6 +409,32 @@
     .lb-panel { width: 92%; max-height: 44%; }
     .cards-grid { grid-template-columns: 1fr; }
     .dex-grid, .mob-grid { grid-template-columns: 1fr; }
+  }
+  /* 手机竖屏：掌机布局。画面在上、按键在下；标题、弹窗、HUD 用 fixed 脱离 16:9 画框，不再被裁掉 */
+  @media (orientation: portrait) and (max-width: 760px) {
+    body { align-items: flex-start; }
+    #game-wrap { margin-top: 132px; }
+    #title-overlay {
+      position: fixed; justify-content: center; gap: 22px; padding: 56px 16px 20px; overflow-y: auto;
+      background: rgba(5, 9, 18, 0.72);
+    }
+    .title-left { flex: none; width: 100%; height: auto; gap: 26px; padding: 0; }
+    .logo-title { font-size: 54px; }
+    .btn-start { font-size: 20px; }
+    .btn-ghost { font-size: 16px; }
+    .controls-bar { display: none; }
+    .lb-panel { width: 100%; max-height: none; }
+    .modal-backdrop { position: fixed; }
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    #hud-tl { position: fixed; top: 8px; left: 8px; min-width: 0; width: 42vw; }
+    #hud-tr { position: fixed; top: 8px; right: 10px; flex-wrap: wrap; justify-content: flex-end; width: 50vw; }
+    #hud-tc { position: fixed; top: 92px; left: 8px; transform: none; flex-direction: row; white-space: nowrap; }
+    #hud-bl { position: fixed; top: calc(132px + 56.25vw + 10px); bottom: auto; left: 8px; }
+    #hud-boss { position: fixed; top: calc(132px + 56.25vw + 78px); bottom: auto; width: calc(100vw - 20px); }
+    #touch-ui { position: fixed; }
+    .touch-pad { bottom: 34px; left: 22px; }
+    .touch-acts { bottom: 30px; right: 20px; grid-template-columns: repeat(2, 62px); gap: 10px; }
+    .t-btn { width: 62px; height: 62px; font-size: 14px; }
   }
 </style>
 </head>
@@ -2879,6 +2906,7 @@ function openEndModal(victory) {
 
 function startRun() {
   audio.init();
+  if (document.activeElement) document.activeElement.blur();  // 空格是闪避键，别让焦点留在按钮上
   mouse.down = false;
   totalRuns++;
   localStorage.setItem('hbb10_runs', String(totalRuns));
