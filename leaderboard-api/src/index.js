@@ -226,7 +226,10 @@ async function listQuotes(url, env) {
     if (r.updated_at > newest) newest = r.updated_at;
   }
 
-  const isFresh = !force && bySym.size >= QUOTE_SYMBOLS.length && (now - newest) < QUOTE_TTL_SEC;
+  const isFresh = bySym.size >= QUOTE_SYMBOLS.length && (
+    force ? (now - newest) < 30 : (now - newest) < QUOTE_TTL_SEC
+  );
+  if (force) publicHeaders['Cache-Control'] = 'no-store';
   if (!isFresh) {
     const fetched = await Promise.allSettled(QUOTE_SYMBOLS.map(fetchYahooQuote));
     const stmts = [];
