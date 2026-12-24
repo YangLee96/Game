@@ -37,10 +37,10 @@ const ALLOWED_ORIGINS = new Set([
 const HIT_SITES = new Set(['lab', 'game']);
 const BOT_UA_RE = /bot|spider|crawler|headless|lighthouse|pagespeed|curl|wget|python|httpie|scrapy|slurp|facebookexternalhit|bytespider|googlebot|bingbot|yandex|baiduspider|duckduckbot|semrush|ahrefs|mj12bot|petalbot/i;
 
-// AI 产业全景已上市标的（美股 / ADR 优先 + 非美股正股）
+// AI 产业全景与财报解读已上市标的（美股 / ADR 优先 + 非美股正股）
 const QUOTE_SYMBOLS = [
   'NVDA', 'AMD', 'AVGO', 'ARM', 'ASML', 'TSM', 'TSLA', 'GOOGL', 'MSFT', 'AMZN',
-  'CRWV', 'NBIS', 'MBLY', 'BABA', 'BIDU', 'ANT', 'CBRS',
+  'AAPL', 'META', 'CRWV', 'NBIS', 'MBLY', 'BABA', 'BIDU', 'ANT', 'CBRS',
   '1024.HK', '0100.HK', '688836.SS', '000660.KS', '005930.KS', '035420.KS'
 ];
 const QUOTE_TTL_SEC = 300;
