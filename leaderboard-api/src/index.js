@@ -1,8 +1,9 @@
-// dada.you 轻量后端 API（全网排行榜 + 站点访问统计）
+// dada.you 轻量后端 API（全网排行榜 + 站点访问统计 + AI 公司行情缓存）
 //   GET  /scores?game=byte-fighter&limit=20            → { ok, total, rows: [...] }
 //   GET  /scores?game=cosmic-shanhai&stage=0&limit=10  （星海山海按星域分榜，stage 0-4）
 //   POST /scores  { game, stage, name, anon, score, time, grade, hell, retries } → { ok, id, rank, total }
 //   POST /hit     { site, path, ref }                  → 204（静默访问计数，统计通过 D1 查询）
+//   GET  /quotes                                       → { ok, updatedAt, quotes: { NVDA: {...} } }
 
 const GAMES = {
   'byte-fighter': {
@@ -36,6 +37,14 @@ const ALLOWED_ORIGINS = new Set([
 const HIT_SITES = new Set(['lab', 'game']);
 const BOT_UA_RE = /bot|spider|crawler|headless|lighthouse|pagespeed|curl|wget|python|httpie|scrapy|slurp|facebookexternalhit|bytespider|googlebot|bingbot|yandex|baiduspider|duckduckbot|semrush|ahrefs|mj12bot|petalbot/i;
 
+// AI 产业全景已上市标的（美股 / ADR 优先 + 4 只非美股正股）
+const QUOTE_SYMBOLS = [
+  'NVDA', 'AMD', 'AVGO', 'ARM', 'ASML', 'TSM', 'TSLA', 'GOOGL', 'MSFT', 'AMZN',
+  'CRWV', 'NBIS', 'MBLY', 'BABA', 'BIDU',
+  '1024.HK', '000660.KS', '005930.KS', '035420.KS'
+];
+const QUOTE_TTL_SEC = 300;
+
 const BLOCKED_WORDS = [
   'fuck', 'shit', 'bitch', 'cunt', 'nigger', 'nmsl', 'cnm', 'wdnmd',
   '傻逼', '傻b', '煞笔', '沙比', '操你', '草泥马', '你妈', '尼玛', '妈的', '狗日', '贱人', '去死',
@@ -62,6 +71,9 @@ export default {
       if (url.pathname === '/hit' && request.method === 'POST') {
         if (!ALLOWED_ORIGINS.has(origin)) return new Response(null, { status: 403, headers: cors });
         return await recordHit(request, env, origin, cors);
+      }
+      if (url.pathname === '/quotes' && request.method === 'GET') {
+        return await listQuotes(url, env);
       }
       if (url.pathname === '/' || url.pathname === '/health') return json({ ok: true, service: 'dada-leaderboard' }, 200, cors);
       return json({ ok: false, error: 'not found' }, 404, cors);
@@ -193,6 +205,142 @@ function normalizeRef(raw) {
   } catch {
     return '';
   }
+}
+
+async function listQuotes(url, env) {
+  const publicHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'public, max-age=180, stale-while-revalidate=300'
+  };
+  const now = Math.floor(Date.now() / 1000);
+  const force = url.searchParams.get('fresh') === '1';
+
+  const { results: cachedRows } = await env.DB.prepare(
+    'SELECT symbol, price, change_val, change_pct, currency, exchange, market_time, spark, updated_at FROM stock_quotes'
+  ).all();
+
+  const bySym = new Map();
+  let newest = 0;
+  for (const r of cachedRows || []) {
+    bySym.set(r.symbol, r);
+    if (r.updated_at > newest) newest = r.updated_at;
+  }
+
+  const isFresh = !force && bySym.size >= QUOTE_SYMBOLS.length && (now - newest) < QUOTE_TTL_SEC;
+  if (!isFresh) {
+    const fetched = await Promise.allSettled(QUOTE_SYMBOLS.map(fetchYahooQuote));
+    const stmts = [];
+    for (const r of fetched) {
+      if (r.status !== 'fulfilled' || !r.value) continue;
+      const q = r.value;
+      const row = {
+        symbol: q.symbol,
+        price: q.price,
+        change_val: q.change,
+        change_pct: q.changePct,
+        currency: q.currency,
+        exchange: q.exchange,
+        market_time: q.marketTime,
+        spark: JSON.stringify(q.spark),
+        updated_at: now
+      };
+      bySym.set(q.symbol, row);
+      stmts.push(
+        env.DB.prepare(
+          `INSERT INTO stock_quotes (symbol, price, change_val, change_pct, currency, exchange, market_time, spark, updated_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+           ON CONFLICT(symbol) DO UPDATE SET
+             price=excluded.price, change_val=excluded.change_val, change_pct=excluded.change_pct,
+             currency=excluded.currency, exchange=excluded.exchange, market_time=excluded.market_time,
+             spark=excluded.spark, updated_at=excluded.updated_at`
+        ).bind(row.symbol, row.price, row.change_val, row.change_pct, row.currency, row.exchange, row.market_time, row.spark, row.updated_at)
+      );
+    }
+    if (stmts.length) {
+      await env.DB.batch(stmts);
+      newest = now;
+    }
+  }
+
+  const quotes = {};
+  for (const sym of QUOTE_SYMBOLS) {
+    const r = bySym.get(sym);
+    if (!r) continue;
+    let spark = [];
+    try { spark = JSON.parse(r.spark || '[]'); } catch {}
+    quotes[sym] = {
+      p: r.price,
+      c: r.change_val,
+      pct: r.change_pct,
+      cur: r.currency,
+      ex: r.exchange,
+      t: r.market_time,
+      s: spark
+    };
+  }
+  return json({ ok: true, updatedAt: newest || now, count: Object.keys(quotes).length, quotes }, 200, publicHeaders);
+}
+
+async function fetchYahooQuote(symbol) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`,
+      { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; dada-lab/1.0)' }, signal: ctl.signal }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const item = data && data.chart && data.chart.result && data.chart.result[0];
+    if (!item || !item.meta || typeof item.meta.regularMarketPrice !== 'number') return null;
+
+    const m = item.meta;
+    const price = roundNum(m.regularMarketPrice);
+    const closes = ((item.indicators && item.indicators.quote && item.indicators.quote[0] && item.indicators.quote[0].close) || [])
+      .filter(v => typeof v === 'number' && Number.isFinite(v))
+      .map(roundNum);
+
+    // 优先使用 Yahoo 官方提供的当日涨跌幅与涨跌额，兜底再用最近两个有效收盘价差值
+    let changePct = typeof m.regularMarketChangePercent === 'number' ? m.regularMarketChangePercent
+      : (typeof m.fulldayChangePercent === 'number' ? m.fulldayChangePercent : null);
+    let change = typeof m.fulldayChange === 'number' ? m.fulldayChange : null;
+    if (changePct === null && closes.length >= 2) {
+      const prev = closes[closes.length - 2];
+      if (prev) {
+        change = price - prev;
+        changePct = (change / prev) * 100;
+      }
+    }
+    if (change === null && changePct !== null) {
+      const prev = price / (1 + changePct / 100);
+      change = price - prev;
+    }
+
+    // 保证折线末端与最新价一致（处理已收盘市场最后一个 K 线为 null 的情况）
+    const spark = closes.slice(-22);
+    if (!spark.length || Math.abs(spark[spark.length - 1] - price) > price * 0.0005) {
+      spark.push(price);
+    }
+
+    return {
+      symbol,
+      price,
+      change: roundNum(change || 0),
+      changePct: Math.round((changePct || 0) * 100) / 100,
+      currency: String(m.currency || 'USD'),
+      exchange: String(m.fullExchangeName || m.exchangeName || ''),
+      marketTime: Number(m.regularMarketTime || 0),
+      spark
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function roundNum(v) {
+  return Math.abs(v) >= 1000 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100;
 }
 
 const INVISIBLE_RE = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff<>]', 'g');
