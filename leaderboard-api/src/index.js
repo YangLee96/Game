@@ -1,7 +1,8 @@
-// game.dada.you 全网排行榜 API
+// dada.you 轻量后端 API（全网排行榜 + 站点访问统计）
 //   GET  /scores?game=byte-fighter&limit=20            → { ok, total, rows: [...] }
 //   GET  /scores?game=cosmic-shanhai&stage=0&limit=10  （星海山海按星域分榜，stage 0-4）
 //   POST /scores  { game, stage, name, anon, score, time, grade, hell, retries } → { ok, id, rank, total }
+//   POST /hit     { site, path, ref }                  → 204（静默访问计数，统计通过 D1 查询）
 
 const GAMES = {
   'byte-fighter': {
@@ -25,11 +26,15 @@ const GAMES = {
 };
 
 const ALLOWED_ORIGINS = new Set([
+  'https://lab.dada.you',
   'https://game.dada.you',
   'https://game.dada-leaderboard.workers.dev',
   'http://localhost:8765',
   'http://127.0.0.1:8765'
 ]);
+
+const HIT_SITES = new Set(['lab', 'game']);
+const BOT_UA_RE = /bot|spider|crawler|headless|lighthouse|pagespeed|curl|wget|python|httpie|scrapy|slurp|facebookexternalhit|bytespider|googlebot|bingbot|yandex|baiduspider|duckduckbot|semrush|ahrefs|mj12bot|petalbot/i;
 
 const BLOCKED_WORDS = [
   'fuck', 'shit', 'bitch', 'cunt', 'nigger', 'nmsl', 'cnm', 'wdnmd',
@@ -53,6 +58,10 @@ export default {
         // 必须带允许的 Origin：不带 Origin 的脚本/curl 直接提交一律拒绝
         if (!ALLOWED_ORIGINS.has(origin)) return json({ ok: false, error: '来源不被允许' }, 403, cors);
         return await submitScore(request, env, cors);
+      }
+      if (url.pathname === '/hit' && request.method === 'POST') {
+        if (!ALLOWED_ORIGINS.has(origin)) return new Response(null, { status: 403, headers: cors });
+        return await recordHit(request, env, origin, cors);
       }
       if (url.pathname === '/' || url.pathname === '/health') return json({ ok: true, service: 'dada-leaderboard' }, 200, cors);
       return json({ ok: false, error: 'not found' }, 404, cors);
@@ -125,6 +134,65 @@ async function submitScore(request, env, cors) {
   const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM scores WHERE game = ?1 AND stage = ?2').bind(body.game, stage).first('n');
 
   return json({ ok: true, id, rank, total, name }, 201, cors);
+}
+
+async function recordHit(request, env, origin, cors) {
+  const ua = request.headers.get('User-Agent') || '';
+  if (!ua || BOT_UA_RE.test(ua)) return new Response(null, { status: 204, headers: cors });
+
+  let body;
+  try {
+    const raw = (await request.text()).slice(0, 512);
+    body = JSON.parse(raw);
+  } catch {
+    return new Response(null, { status: 400, headers: cors });
+  }
+
+  const fallbackSite = origin.includes('lab.dada.you') ? 'lab' : 'game';
+  const site = HIT_SITES.has(body && body.site) ? body.site : fallbackSite;
+  const path = normalizePath(body && body.path);
+  if (!path) return new Response(null, { status: 400, headers: cors });
+  const ref = normalizeRef(body && body.ref);
+
+  const now = Math.floor(Date.now() / 1000);
+  const day = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+  const ip = request.headers.get('CF-Connecting-IP') || 'local';
+  const visitorHash = (await sha256(`${env.IP_SALT || 'dada-arcade'}:${day}:${ip}:${ua.slice(0, 80)}`)).slice(0, 24);
+
+  const recent = await env.DB.prepare(
+    `SELECT SUM(path = ?2 AND created_at > ?3) AS dup, COUNT(*) AS day_cnt
+       FROM pageviews WHERE visitor_hash = ?1 AND day = ?4`
+  ).bind(visitorHash, path, now - 10, day).first();
+  if ((recent && recent.dup) > 0 || (recent && recent.day_cnt) >= 200) {
+    return new Response(null, { status: 204, headers: cors });
+  }
+
+  const country = String((request.cf && request.cf.country) || '').slice(0, 8);
+  await env.DB.prepare(
+    `INSERT INTO pageviews (site, path, day, visitor_hash, referrer, country, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+  ).bind(site, path, day, visitorHash, ref, country, now).run();
+
+  return new Response(null, { status: 204, headers: cors });
+}
+
+function normalizePath(raw) {
+  let p = String(raw || '').split(/[?#]/)[0].trim();
+  if (!p.startsWith('/')) return '';
+  p = p.replace(/\/index\.html$/i, '/').replace(/\/{2,}/g, '/');
+  return p.slice(0, 120);
+}
+
+function normalizeRef(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try {
+    const host = new URL(s).hostname.toLowerCase();
+    if (!host || host === 'dada.you' || host.endsWith('.dada.you')) return '';
+    return host.slice(0, 80);
+  } catch {
+    return '';
+  }
 }
 
 const INVISIBLE_RE = new RegExp('[\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202f\\u2060-\\u206f\\ufeff<>]', 'g');

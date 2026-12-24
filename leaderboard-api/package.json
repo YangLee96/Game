@@ -6,7 +6,8 @@
     "dev": "wrangler dev --port 8787",
     "deploy": "wrangler deploy",
     "db:init:local": "wrangler d1 migrations apply dada-leaderboard --local",
-    "db:init:remote": "wrangler d1 migrations apply dada-leaderboard --remote"
+    "db:init:remote": "wrangler d1 migrations apply dada-leaderboard --remote",
+    "stats": "node scripts/stats.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.171.0"
